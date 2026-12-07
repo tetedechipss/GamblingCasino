@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
-import { dealtBy, patronDeals, pileCap, tables } from '../sim/game.ts';
+import { dealtBy, isCheating, isThirsty, patronDeals, pileCap, tables } from '../sim/game.ts';
 import { bodyRect, dealerPoint, ownedMask, rotatedSize, seatPoints, shapeCells, SUB } from '../sim/grid.ts';
 import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent } from '../sim/types.ts';
 import type { Controls } from './controls.ts';
@@ -43,6 +43,9 @@ interface CharView {
   cropped: boolean;
   /** Prochain petit effet propre au client (monnaie bizarre…), en ms. */
   fxAt: number;
+  /** Petite icône au-dessus de la tête (soif) et étiquette (tricheur). */
+  icon: Phaser.GameObjects.Image | null;
+  tag: Phaser.GameObjects.Text | null;
 }
 
 /** Comment dessiner un personnage à cette image. */
@@ -59,6 +62,7 @@ interface EqView {
   pile: Phaser.GameObjects.Image;
   full: Phaser.GameObjects.Text;
   noDealer: Phaser.GameObjects.Text;
+  broken: Phaser.GameObjects.Image;
   stools: Phaser.GameObjects.Image[];
   dealerStool: Phaser.GameObjects.Image | null;
   mat: Phaser.GameObjects.Image | null;
@@ -77,6 +81,8 @@ export class RoomScene extends Phaser.Scene {
   private charTex = new Map<string, { key: string; mode: CharMode }>();
   private failed = new Set<string>();
   private overlay!: Phaser.GameObjects.Graphics;
+  /** Barres de progression (réparation, expulsion), redessinées à chaque image. */
+  private bars!: Phaser.GameObjects.Graphics;
   private ghost!: Phaser.GameObjects.Image;
   private player!: CharView;
   private decor: Phaser.GameObjects.GameObject[] = [];
@@ -105,7 +111,7 @@ export class RoomScene extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => this.failed.add(file.key));
     for (const f of ['floor_0', 'floor_1', 'floor_2', 'wall_brick', 'wall_top', 'doorway', 'pipe_h', 'bulb', 'dealer_mat'])
       this.load.image(f, `${BASE}assets/tiles/${f}.png`);
-    for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3']) this.load.image(f, `${BASE}assets/fx/${f}.png`);
+    for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'soif', 'panne']) this.load.image(f, `${BASE}assets/fx/${f}.png`);
     this.load.image('stool', `${BASE}assets/equipment/stool.png`);
     this.load.image('char:patron', `${BASE}assets/characters/patron.png`);
     this.load.image('char:fallback', `${BASE}assets/characters/fallback.png`);
@@ -119,6 +125,7 @@ export class RoomScene extends Phaser.Scene {
     this.prepareCharacters();
     this.makeGlowTexture();
     this.overlay = this.add.graphics().setDepth(9000);
+    this.bars = this.add.graphics().setDepth(9700);
     this.ghost = this.add.image(0, 0, 'coin').setVisible(false).setDepth(9001).setAlpha(0.8);
     this.player = this.makeChar(this.charTex.get('patron')!);
     this.session.onEvents((ev) => this.pendingEvents.push(...ev));
@@ -364,6 +371,7 @@ export class RoomScene extends Phaser.Scene {
     const dir = this.controls.direction();
     if (dir.dx || dir.dy) s.movePlayer(dir.dx * PLAYER_SPEED * dt, dir.dy * PLAYER_SPEED * dt);
 
+    this.bars.clear();
     // Simulation
     const before = new Map<string, { x: number; y: number }>();
     for (const cl of s.state.clients) before.set(`c${cl.id}`, { x: cl.x, y: cl.y });
@@ -397,6 +405,7 @@ export class RoomScene extends Phaser.Scene {
           pile: this.add.image(0, 0, 'pile_1').setVisible(false),
           full: this.makeText('PLEIN !', 10, '#ff5a5a').setOrigin(0.5, 1).setVisible(false),
           noDealer: this.makeText('Pas de croupier !', 11, '#ffb84a').setOrigin(0.5, 1).setVisible(false),
+          broken: this.add.image(0, 0, 'panne').setOrigin(0.5, 1).setVisible(false).setDepth(9450),
           stools: def.places.map(() => this.add.image(0, 0, 'stool').setOrigin(0.5, 1)),
           dealerStool: def.croupier ? this.add.image(0, 0, 'stool').setOrigin(0.5, 1) : null,
           mat: def.croupier ? this.add.image(0, 0, 'dealer_mat').setDepth(0.5) : null,
@@ -433,7 +442,15 @@ export class RoomScene extends Phaser.Scene {
       for (const st of v.stools) st.setAlpha(a);
       v.dealerStool?.setAlpha(a);
       if (selected) v.sprite.setTint(0xfff2a0);
+      else if (e.panne) v.sprite.setTint(Math.floor(this.time.now / 400) % 2 ? 0x8a7a8a : 0xb0a0b0);
       else v.sprite.clearTint();
+      // En panne : clé qui sautille au-dessus, et barre de réparation si le patron s'en occupe.
+      v.broken.setVisible(e.panne && !moving);
+      if (e.panne) {
+        const top = v.sprite.y - v.sprite.displayHeight * v.sprite.originY;
+        v.broken.setPosition(v.sprite.x, top - 2 + Math.round(Math.sin(this.time.now / 180) * 2));
+        if (e.reparation > 0) this.progressBar(v.sprite.x, top - 22, e.reparation, 0xffd84a);
+      }
       // Place du croupier : verte quand quelqu'un distribue, clignote quand des clients attendent.
       if (v.mat) {
         const dealt = dealtBy(s.state, s.content, e);
@@ -455,6 +472,7 @@ export class RoomScene extends Phaser.Scene {
         v.pile.destroy();
         v.full.destroy();
         v.noDealer.destroy();
+        v.broken.destroy();
         v.mat?.destroy();
         v.dealerStool?.destroy();
         for (const st of v.stools) st.destroy();
@@ -487,13 +505,61 @@ export class RoomScene extends Phaser.Scene {
   private makeChar(t: { key: string; mode: CharMode }): CharView {
     const shadow = this.add.image(0, 0, 'shadow').setOrigin(0.5, 0.5);
     const sprite = this.add.sprite(0, 0, t.key, t.mode === 'sheet' ? 'f0' : undefined).setOrigin(0.5, 1);
-    return { sprite, shadow, tex: t.key, mode: t.mode, px: 0, py: 0, x: 0, y: 0, bubble: null, bubbleW: 0, bubbleUntil: 0, phase: Math.random() * 10, cropped: false, fxAt: 0 };
+    return {
+      sprite,
+      shadow,
+      tex: t.key,
+      mode: t.mode,
+      px: 0,
+      py: 0,
+      x: 0,
+      y: 0,
+      bubble: null,
+      bubbleW: 0,
+      bubbleUntil: 0,
+      phase: Math.random() * 10,
+      cropped: false,
+      fxAt: 0,
+      icon: null,
+      tag: null,
+    };
   }
 
   private destroyChar(v: CharView): void {
     v.sprite.destroy();
     v.shadow.destroy();
     v.bubble?.destroy();
+    v.icon?.destroy();
+    v.tag?.destroy();
+  }
+
+  /** Icône de soif et étiquette « Tricheur ! » au-dessus d'un client. */
+  private clientMarks(v: CharView, thirsty: boolean, cheating: boolean, expulsion: number): void {
+    const head = v.sprite.y - 30;
+    if (thirsty && !v.icon) v.icon = this.add.image(0, 0, 'soif').setOrigin(0.5, 1).setDepth(9450);
+    if (!thirsty && v.icon) {
+      v.icon.destroy();
+      v.icon = null;
+    }
+    v.icon?.setPosition(v.sprite.x + 9, head + Math.round(Math.sin(this.time.now / 200 + v.phase) * 1.5)).setVisible(!v.bubble);
+    if (cheating && !v.tag) v.tag = this.makeText('Tricheur !', 10, '#ff6a6a').setOrigin(0.5, 1).setDepth(9450);
+    if (!cheating && v.tag) {
+      v.tag.destroy();
+      v.tag = null;
+    }
+    if (v.tag) {
+      v.tag.setPosition(v.sprite.x, head - 2).setVisible(!v.bubble);
+      if (expulsion > 0) this.progressBar(v.sprite.x, head - 16, expulsion, 0xff6a6a);
+    }
+  }
+
+  private progressBar(x: number, y: number, k: number, color: number): void {
+    const g = this.bars;
+    const w = 22;
+    g.fillStyle(0x1a1020, 0.9);
+    g.fillRect(Math.round(x - w / 2 - 1), Math.round(y - 1), w + 2, 5);
+    g.fillStyle(color, 1);
+    g.fillRect(Math.round(x - w / 2), Math.round(y), Math.round(w * Math.min(1, k)), 3);
   }
 
   /** Profondeur d'une personne assise (client ou croupier) à cet équipement. */
@@ -533,7 +599,9 @@ export class RoomScene extends Phaser.Scene {
       const seat = cl.seat;
       const depth = seat && cl.sit > 0 ? this.sitterDepth(seat.uid, (def, e) => seatPoints(def, e.x, e.y, e.rot)[seat.index] ?? null, seat.index) : undefined;
       update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, { moving: cl.path.length > 0 && cl.sit === 0, sit: cl.sit, ...(depth !== undefined ? { depth } : {}) });
-      if (cl.earning) this.clientFx(cl.npcId, this.chars.get(`c${cl.id}`)!);
+      const view = this.chars.get(`c${cl.id}`)!;
+      if (cl.earning) this.clientFx(cl.npcId, view);
+      this.clientMarks(view, isThirsty(cl), isCheating(cl), cl.expulsion);
     }
     for (const m of s.state.staff) {
       const depth = m.sit > 0 && m.targetUid !== null ? this.sitterDepth(m.targetUid, (def, e) => dealerPoint(def, e.x, e.y, e.rot), 0) : undefined;
@@ -620,6 +688,8 @@ export class RoomScene extends Phaser.Scene {
       }
     }
     this.poseChar(v, p.x, p.y, facing, { moving, sit: 0 }, this.time.now / 1000);
+    const act = s.state.patronAction;
+    if (act?.type === 'expulser') this.progressBar(v.sprite.x, v.sprite.y - 36, act.progress, 0xff6a6a);
   }
 
   // ---------- Événements visuels ----------
@@ -644,6 +714,28 @@ export class RoomScene extends Phaser.Scene {
         sfx.buy();
         this.cameras.main.shake(250, 0.004);
         break;
+      case 'panne': {
+        const v = this.eqs.get(e.uid);
+        if (v) this.floatText('Panne !', v.sprite.x, v.sprite.y - v.sprite.displayHeight * v.sprite.originY - 18, '#ffb84a');
+        break;
+      }
+      case 'repare': {
+        const v = this.eqs.get(e.uid);
+        if (v) this.floatText('Réparé !', v.sprite.x, v.sprite.y - v.sprite.displayHeight * v.sprite.originY - 4, '#a8f0a0');
+        if (e.by === 'patron') sfx.place();
+        break;
+      }
+      case 'servi': {
+        const v = this.chars.get(`c${e.clientId}`);
+        if (v) this.floatText('Santé !', v.sprite.x, v.sprite.y - 32, '#9ad8f0');
+        break;
+      }
+      case 'expulse': {
+        const v = this.chars.get(`c${e.clientId}`);
+        if (v) this.floatText('Dehors !', v.sprite.x, v.sprite.y - 32, '#ff8a8a');
+        if (e.by === 'patron') vibrate(20);
+        break;
+      }
       default:
         break;
     }

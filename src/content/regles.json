@@ -1,0 +1,6 @@
+{
+  "_aide": "Réglages des règles du jeu. Les durées sont en secondes. Modifier ici, puis lancer npm run balance pour vérifier le rythme.",
+  "soif": { "premiere": 30, "ensuite": 45, "vidage": 2, "bonusPatience": 15 },
+  "panne": { "dureeReparation": 3 },
+  "tricheur": { "patienceMult": 2.5, "dureeExpulsion": 1 }
+}

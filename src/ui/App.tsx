@@ -243,9 +243,11 @@ function Staff({ session }: { session: Session }) {
               <p class="stats">
                 {d.tache === 'distribuer'
                   ? `${count} / ${max} (un par table)`
-                  : count > 0
-                    ? 'Embauché'
-                    : 'Un seul suffit'}
+                  : max > 1
+                    ? `${count} / ${max}`
+                    : count > 0
+                      ? 'Embauché'
+                      : 'Un seul suffit'}
                 {count > 0 && <> · vitesse {formatNumber(G.staffSpeed(s, c, d.id))} cases/s</>}
                 {count > 0 && lvl > 1 && d.bonusRevenuParNiveau > 0 && <> · +{Math.round(d.bonusRevenuParNiveau * (lvl - 1) * 100)} % de revenu</>}
               </p>
@@ -269,7 +271,10 @@ function Staff({ session }: { session: Session }) {
           </article>
         );
       })}
-      <p class="hint">Sans croupier, c'est toi qui distribues : va sur le tapis vert derrière la table.</p>
+      <p class="hint">
+        Sans employés, c'est toi qui fais tout : va sur le tapis vert derrière une table pour distribuer, reste à côté d'une machine en panne pour la
+        réparer, passe près d'un client assoiffé pour le servir, ou reste un instant à côté d'un tricheur pour le mettre dehors.
+      </p>
     </Panel>
   );
 }

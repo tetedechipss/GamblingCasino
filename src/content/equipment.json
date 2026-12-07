@@ -27,6 +27,7 @@
     "prix": 25,
     "revenuParPlace": 0.4,
     "plafond": 20,
+    "panneApres": 150,
     "forme": [
       "TT",
       "PP"

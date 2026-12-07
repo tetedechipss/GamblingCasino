@@ -37,7 +37,8 @@
   {
     "id": "tricheur",
     "nom": "Tricheur",
-    "description": "Bloque une place sans payer jusqu'à ce qu'un videur l'expulse. Phase 3 (videur) : pour l'instant il joue honnêtement.",
-    "actif": false
+    "description": "S'assoit et bloque une place sans rien dépenser. Il finit par partir tout seul, mais bien plus tard qu'un client normal. Le videur (ou le patron, en restant à côté de lui) l'expulse.",
+    "joueur": "Bloque une place sans payer. Un videur l'expulse ; toi aussi, en restant un instant à côté de lui.",
+    "actif": true
   }
 ]

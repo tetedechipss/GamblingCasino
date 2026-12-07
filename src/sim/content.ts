@@ -1,6 +1,6 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
-import type { ComportementDef, Content, EquipmentDef, NpcDef, ObjectiveDef, Rarete, StaffDef, Texts, VenueDef } from './types.ts';
+import type { ComportementDef, Content, EquipmentDef, NpcDef, ObjectiveDef, Rarete, Regles, StaffDef, Texts, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -16,7 +16,26 @@ export interface RawContent {
   objectives: unknown;
   texts: unknown;
   comportements: unknown;
+  /** Facultatif : les valeurs par défaut ci-dessous servent pour ce qui manque. */
+  regles?: unknown;
   npcs: RawNpc[];
+}
+
+export const REGLES_PAR_DEFAUT: Regles = {
+  soif: { premiere: 30, ensuite: 45, vidage: 2, bonusPatience: 15 },
+  panne: { dureeReparation: 3 },
+  tricheur: { patienceMult: 2.5, dureeExpulsion: 1 },
+};
+
+/** Fusionne regles.json avec les valeurs par défaut (une rubrique oubliée ne casse rien). */
+function mergeRegles(raw: unknown): Regles {
+  const out = structuredClone(REGLES_PAR_DEFAUT) as unknown as Record<string, Record<string, unknown>>;
+  if (isObj(raw))
+    for (const [k, v] of Object.entries(raw)) {
+      if (k.startsWith('_')) continue;
+      out[k] = isObj(v) ? { ...(out[k] ?? {}), ...v } : (v as Record<string, unknown>);
+    }
+  return out as unknown as Regles;
 }
 
 export const RARETES: Rarete[] = ['commun', 'rare', 'legendaire'];
@@ -150,12 +169,14 @@ export function prepareEquipment(d: EquipmentDef): EquipmentDef {
   const w = forme[0]!.length;
   if (forme.some((r) => r.length !== w)) throw new Error(`${where} : toutes les lignes de « forme » doivent avoir la même longueur.`);
   const bad = forme.join('').replace(/[TDP.]/g, '');
+  const deco = d.categorie === 'deco';
   if (bad) throw new Error(`${where} : lettre inconnue « ${bad[0]} » dans la forme (T = meuble, D = croupier, P = tabouret, . = libre).`);
   if (!forme.join('').includes('T')) throw new Error(`${where} : la forme doit contenir au moins un T (le meuble).`);
   const hasD = forme.join('').includes('D');
   if (hasD !== !!d.croupier) throw new Error(`${where} : une table avec une case D doit avoir « croupier », et inversement.`);
-  if (!Array.isArray(d.places) || !d.places.length) throw new Error(`${where} : il faut au moins une place dans « places ».`);
-  return { ...d, largeur: w, hauteur: forme.length };
+  if (!Array.isArray(d.places ?? [])) throw new Error(`${where} : « places » doit être une liste de points.`);
+  if (!deco && !d.places?.length) throw new Error(`${where} : il faut au moins une place dans « places ».`);
+  return { ...d, places: d.places ?? [], largeur: w, hauteur: forme.length };
 }
 
 export function buildContent(raw: RawContent): Content {
@@ -186,7 +207,8 @@ export function buildContent(raw: RawContent): Content {
     staff: byId<StaffDef>(raw.staff, 'staff.json'),
     npcs,
     objectives: raw.objectives as ObjectiveDef[],
-    texts: raw.texts as Texts,
+    texts: { panne: [], soif: [], merciBoisson: [], expulse: [], ...(raw.texts as Partial<Texts>) } as Texts,
+    regles: mergeRegles(raw.regles),
     warnings,
   };
   for (const npc of Object.values(npcs))

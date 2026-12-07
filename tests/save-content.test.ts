@@ -84,7 +84,7 @@ describe('sauvegarde', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.notice).toMatch(/réarrangée/);
-    expect(r.state.version).toBe(3);
+    expect(r.state.version).toBe(STATE_VERSION);
     expect(r.state.equipment.map((e) => e.defId).sort()).toEqual(['blackjack', 'machine-a-sous']);
     const room = { venue: c.venues['cave']!, zones: r.state.zones };
     for (const e of r.state.equipment) expect(canPlace(c, room, r.state.equipment, e, e.uid).ok).toBe(true);
@@ -96,11 +96,21 @@ describe('sauvegarde', () => {
     const s = newGame();
     s.seen = { 'mamie-jackpot': 12, 'gege-le-pigeon': 3, 'stagiaire-comptable': 5, 'moine-decomplexe': 1 };
     s.money = 321;
-    const r = deserialize(JSON.stringify({ format: 1, savedAt: 9, state: { ...s, version: 3 } }), c);
+    // une vraie sauvegarde v3 : sans les champs ajoutés ensuite
+    const { patronAction: _p, ...rest } = s;
+    const v3 = {
+      ...rest,
+      version: 3,
+      stats: { totalEarned: 0, manualCollected: 0, staffCollected: 0, incomeRate: 0, clientsServed: 0, clientsComplained: 0, patronDealTime: 0 },
+      equipment: s.equipment.map(({ usure: _u, panne: _q, reparation: _r, ...e }) => e),
+    };
+    const r = deserialize(JSON.stringify({ format: 1, savedAt: 9, state: v3 }), c);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(STATE_VERSION).toBe(3);
+    expect(r.state.version).toBe(STATE_VERSION);
     expect(r.notice).toBeUndefined();
+    expect(r.state.equipment[0]!.panne).toBe(false);
+    expect(r.state.stats.reparations).toBe(0);
     expect(r.state.seen).toEqual(s.seen);
     expect(r.state.money).toBe(321);
     advance(r.state, c, 60);
@@ -112,7 +122,7 @@ describe('sauvegarde', () => {
   });
   it('ignore un équipement disparu et garde l’argent positif', () => {
     const s = newGame();
-    s.equipment.push({ uid: 99, defId: 'objet-supprime', x: 0, y: 0, rot: 0, level: 1, pile: 0, prixPaye: 0 });
+    s.equipment.push({ uid: 99, defId: 'objet-supprime', x: 0, y: 0, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0 });
     s.money = -50;
     const r = deserialize(serialize(s, 0), c);
     expect(r.ok).toBe(true);

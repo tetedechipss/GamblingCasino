@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advance,
+  breakAfter,
   bringFriend,
   buy,
   buyZone,
@@ -20,7 +21,7 @@ import {
   upgradeStaff,
   zoneAvailable,
 } from '../src/sim/game.ts';
-import type { GameState } from '../src/sim/types.ts';
+import type { Content, GameState } from '../src/sim/types.ts';
 import { formatMoney, formatNumber } from '../src/sim/format.ts';
 import { autoPlay, content, newGame } from './helpers.ts';
 
@@ -249,7 +250,7 @@ describe('clients spéciaux et collection', () => {
   it('l’Influenceuse amène parfois quelqu’un', () => {
     const only = { ...c, npcs: { 'influenceuse-sans-abonnes': c.npcs['influenceuse-sans-abonnes']! } };
     const s = newGame(5);
-    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0 });
+    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0 });
     let said = 0;
     const lines = c.comportements['amene-ami']!.textes!;
     for (let i = 0; i < 4000; i++) for (const e of step(s, only)) if (e.type === 'say' && lines.includes(e.text)) said++;
@@ -273,7 +274,7 @@ describe('salles et jeux des clients', () => {
     expect(s.clients).toHaveLength(0);
     let seated = 0;
     // avec une machine à sous, il joue
-    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0 });
+    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0 });
     for (let i = 0; i < 4000; i++) {
       step(s, only);
       for (const k of s.clients) if (k.seat) expect(s.equipment.find((e) => e.uid === k.seat!.uid)!.defId).toBe('machine-a-sous');
@@ -339,6 +340,95 @@ describe('rythme (joueur automatique)', () => {
     }
     // Le joueur automatique place sans optimiser : on exige la cave pleine dans la majorité des parties.
     expect(results.filter(({ m }) => m.fillGoal !== undefined && m.fillGoal < 15 * 60).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('pannes, boissons et tricheurs', () => {
+  const solo = (id: string): Content => ({ ...c, npcs: { [id]: c.npcs[id]! } });
+  /** Partie avec une machine à sous en plus du blackjack. */
+  function withSlot(seed = 4): GameState {
+    const s = newGame(seed);
+    s.money = 25;
+    expect(buy(s, c, { defId: 'machine-a-sous', x: 26, y: 20, rot: 0 }).ok).toBe(true);
+    return s;
+  }
+  it('une machine qui a beaucoup tourné tombe en panne et ne rapporte plus', () => {
+    const only = solo('kevin-beta-testeur'); // ne joue qu'aux machines à sous
+    const s = withSlot();
+    const slot = s.equipment[1]!;
+    slot.usure = breakAfter(c, slot) - 0.5;
+    let broke = false;
+    for (let i = 0; i < 2400 && !broke; i++) for (const e of step(s, only)) if (e.type === 'panne') broke = true;
+    expect(broke).toBe(true);
+    expect(slot.panne).toBe(true);
+    const earned = s.stats.totalEarned;
+    advance(s, only, 20);
+    expect(s.stats.totalEarned).toBe(earned);
+  });
+  it('le patron répare une machine en restant à côté', () => {
+    const s = withSlot();
+    const slot = s.equipment[1]!;
+    slot.panne = true;
+    s.player = { x: 13, y: 11.3 }; // juste au-dessus de la machine
+    advance(s, c, c.regles.panne.dureeReparation + 1);
+    expect(slot.panne).toBe(false);
+    expect(s.stats.reparations).toBe(1);
+  });
+  it('le bricoleur répare tout seul', () => {
+    const s = withSlot();
+    s.money = 1000;
+    expect(hire(s, c, 'bricoleur').ok).toBe(true);
+    s.equipment[1]!.panne = true;
+    advance(s, c, 30);
+    expect(s.equipment[1]!.panne).toBe(false);
+  });
+  it('un client finit par avoir soif ; assoiffé, il perd patience plus vite', () => {
+    const only = solo('stagiaire-comptable');
+    const s = newGame();
+    patronDeals(s);
+    let thirsty = false;
+    for (let i = 0; i < 4000 && !thirsty; i++) {
+      step(s, only);
+      thirsty = s.clients.some((q) => q.assoiffe);
+    }
+    expect(thirsty).toBe(true);
+    const cl = s.clients.find((q) => q.assoiffe)!;
+    const p = cl.patience;
+    step(s, only);
+    expect(p - cl.patience).toBeCloseTo(0.05 * c.regles.soif.vidage);
+  });
+  it('le serveur apporte à boire : le client n’a plus soif et reste plus longtemps', () => {
+    const only = solo('stagiaire-comptable');
+    const s = newGame();
+    s.money = 1000;
+    hire(s, c, 'croupier');
+    expect(hire(s, c, 'serveur').ok).toBe(true);
+    advance(s, only, 240);
+    expect(s.stats.boissons).toBeGreaterThan(0);
+  });
+  it('un tricheur occupe sa place sans payer ; le videur l’expulse', () => {
+    const only = solo('tricheur-a-fausse-moustache');
+    const s = newGame();
+    patronDeals(s);
+    for (let i = 0; i < 4000 && !s.clients.some((q) => q.triche && q.phase === 'joue'); i++) step(s, only);
+    expect(s.clients.some((q) => q.triche && q.phase === 'joue')).toBe(true);
+    advance(s, only, 10);
+    expect(s.stats.totalEarned).toBe(0);
+    s.money = 1000;
+    expect(hire(s, c, 'videur').ok).toBe(true);
+    advance(s, only, 40);
+    expect(s.stats.expulsions).toBeGreaterThan(0);
+  });
+  it('le patron expulse un tricheur en restant à côté de lui', () => {
+    const only = solo('tricheur-a-fausse-moustache');
+    const s = newGame();
+    patronDeals(s);
+    for (let i = 0; i < 4000 && !s.clients.some((q) => q.triche && q.phase === 'joue'); i++) step(s, only);
+    const cheat = s.clients.find((q) => q.triche && q.phase === 'joue')!;
+    s.player = { x: cheat.x, y: cheat.y + 0.6 };
+    advance(s, only, c.regles.tricheur.dureeExpulsion + 0.5);
+    expect(s.stats.expulsions).toBe(1);
+    expect(cheat.phase === 'leve' || cheat.phase === 'depart' || !s.clients.includes(cheat)).toBe(true);
   });
 });
 

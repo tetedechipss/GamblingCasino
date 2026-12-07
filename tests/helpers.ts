@@ -29,6 +29,9 @@ export function newGame(seed = 42): GameState {
   return createGame(content, seed);
 }
 
+/** Employés nécessaires pour que la cave tourne toute seule (en plus d'un croupier par table). */
+export const AUTOMATION = ['caissier', 'bricoleur', 'serveur', 'videur'];
+
 export interface Milestones {
   firstPurchase?: number;
   firstStaff?: number;
@@ -76,8 +79,11 @@ export function autoPlay(s: GameState, seconds: number, collectEvery = 15): Mile
     };
     if (croupiers < tbl.length && s.equipment.length >= 3) tryHire('croupier');
     if (!cashier && croupiers >= 1 && s.equipment.length >= 4) tryHire('caissier');
-    if (m.fullyAutomated === undefined && staffCount(s, 'caissier') > 0 && staffCount(s, 'croupier') >= tbl.length) m.fullyAutomated = t;
-    for (const id of ['caissier', 'croupier'])
+    if (cashier && !staffCount(s, 'bricoleur')) tryHire('bricoleur');
+    if (staffCount(s, 'bricoleur') && !staffCount(s, 'serveur')) tryHire('serveur');
+    if (staffCount(s, 'serveur') && !staffCount(s, 'videur')) tryHire('videur');
+    if (m.fullyAutomated === undefined && AUTOMATION.every((id) => staffCount(s, id) > 0) && staffCount(s, 'croupier') >= tbl.length) m.fullyAutomated = t;
+    for (const id of ['caissier', 'croupier', 'bricoleur', 'serveur'])
       if (staffCount(s, id) && s.money >= staffUpgradePrice(s, c, id) * 3) upgradeStaff(s, c, id);
 
     // Économise pour le premier employé une fois quelques machines posées.

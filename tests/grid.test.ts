@@ -28,7 +28,7 @@ const bj = content.equipment['blackjack']!;
 const slot = content.equipment['machine-a-sous']!;
 
 function placed(defId: string, x: number, y: number, rot: 0 | 1 | 2 | 3 = 0, uid = 1): PlacedEquipment {
-  return { uid, defId, x, y, rot, level: 1, pile: 0, prixPaye: 0 };
+  return { uid, defId, x, y, rot, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0 };
 }
 
 describe('formes et rotation', () => {

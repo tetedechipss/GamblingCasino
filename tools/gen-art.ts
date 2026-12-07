@@ -61,6 +61,8 @@ out(`${A}/fx/coin.png`, P.coin);
 out(`${A}/fx/pile_1.png`, () => P.pile(1));
 out(`${A}/fx/pile_2.png`, () => P.pile(2));
 out(`${A}/fx/pile_3.png`, () => P.pile(3));
+out(`${A}/fx/soif.png`, P.drinkIcon);
+out(`${A}/fx/panne.png`, P.brokenIcon);
 
 // Personnages fixes
 const patron: CharSpec = {
@@ -75,12 +77,27 @@ const croupier: CharSpec = {
   peau: '#e8b890', cheveux: '#2a1a14', coiffure: 'gomina', haut: '#a82a3a', bas: '#1a1a22',
   cravate: '#111111',
 };
+const bricoleur: CharSpec = {
+  peau: '#d8a078', cheveux: '#8a5a2a', coiffure: 'degarni', habit: 'normal', haut: '#3a6ab0', bas: '#3a6ab0',
+  chapeau: 'visiere', chapeauCouleur: '#e8a23a', moustache: '#6a3a1a', accessoire: 'cle',
+};
+const serveur: CharSpec = {
+  peau: '#f0c8a0', cheveux: '#1a1418', coiffure: 'gomina', habit: 'costume', haut: '#1a1a22', bas: '#1a1a22',
+  cravate: '#a82a3a', moustache: '#1a1418',
+};
+const videur: CharSpec = {
+  peau: '#8a5a3a', coiffure: 'chauve', habit: 'cuir', haut: '#1a1a1a', bas: '#22222a',
+  lunettes: 'soleil', collier: '#d8d8e0',
+};
 const fallback: CharSpec = {
   peau: '#9a96a8', coiffure: 'chauve', haut: '#6a6678', bas: '#4a4658', pointInterrogation: true,
 };
 out(`${A}/characters/patron.png`, () => drawSheet(patron));
 out(`${A}/characters/caissier.png`, () => drawSheet(caissier));
 out(`${A}/characters/croupier.png`, () => drawSheet(croupier));
+out(`${A}/characters/bricoleur.png`, () => drawSheet(bricoleur));
+out(`${A}/characters/serveur.png`, () => drawSheet(serveur));
+out(`${A}/characters/videur.png`, () => drawSheet(videur));
 out(`${A}/characters/fallback.png`, () => drawSingle(fallback));
 
 // Clients : chaque npc.json qui a une « apparence » (composée dans l'atelier PNJ) donne son sprite.png.

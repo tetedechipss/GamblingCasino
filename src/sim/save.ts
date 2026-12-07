@@ -52,6 +52,8 @@ const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
     // (une sauvegarde v1 n'a plus d'équipements à ce stade : la cave repart de celle de départ)
     _replace: Array.isArray(s['equipment']),
   }),
+  // v3 -> v4 : pannes, soif, tricheurs, nouveaux employés. Les nouveaux champs sont remplis par sanitize().
+  3: (s) => ({ ...s, version: 4 }),
 };
 
 /** Après la migration v2 -> v3 : repose chaque objet près de son ancienne place, ou le rembourse. */
@@ -131,11 +133,28 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.zones = Array.isArray(s.zones) ? [...new Set([...base.zones, ...s.zones.filter((z) => zoneIds.has(z))])] : base.zones;
   out.money = Math.max(0, num(out.money, base.money));
   out.playerCollectTimer = num(s.playerCollectTimer, 0);
+  out.patronAction = null;
   out.equipment = (Array.isArray(s.equipment) ? s.equipment : base.equipment)
     .filter((e) => c.equipment[e.defId])
-    .map((e) => ({ ...e, pile: Math.max(0, num(e.pile, 0)), level: Math.max(1, num(e.level, 1)) }));
+    .map((e) => ({
+      ...e,
+      pile: Math.max(0, num(e.pile, 0)),
+      level: Math.max(1, num(e.level, 1)),
+      usure: Math.max(0, num(e.usure, 0)),
+      panne: e.panne === true,
+      reparation: Math.min(1, Math.max(0, num(e.reparation, 0))),
+    }));
   const uids = new Set(out.equipment.map((e) => e.uid));
-  out.clients = (Array.isArray(s.clients) ? s.clients : []).filter((cl) => c.npcs[cl.npcId]).map((cl) => ({ ...cl, sit: num(cl.sit, 0) }));
+  out.clients = (Array.isArray(s.clients) ? s.clients : [])
+    .filter((cl) => c.npcs[cl.npcId])
+    .map((cl) => ({
+      ...cl,
+      sit: num(cl.sit, 0),
+      soif: num(cl.soif, c.regles.soif.premiere),
+      assoiffe: cl.assoiffe === true,
+      triche: cl.triche === true,
+      expulsion: num(cl.expulsion, 0),
+    }));
   for (const cl of out.clients)
     if (cl.seat && !uids.has(cl.seat.uid)) {
       cl.seat = null;

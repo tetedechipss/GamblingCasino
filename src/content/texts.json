@@ -1,6 +1,46 @@
 {
-  "aucunePlace": ["Y a même pas une place ?!", "C'est complet, votre taudis ?", "Je repasserai… ou pas.", "Même la cave de ma tante a plus de chaises."],
-  "tableDeplacee": ["Hé ! Ma table !", "Elle était là, la machine !", "On me déménage en pleine partie ?"],
-  "pilePleine": ["Patron, y a plus de place pour mes sous !", "Ça déborde de billets, là."],
-  "pasDeCroupier": ["Y a personne pour distribuer ?", "Ohé ? Un croupier ?", "Je joue tout seul, là ?", "Je vais finir par distribuer moi-même."]
+  "aucunePlace": [
+    "Y a même pas une place ?!",
+    "C'est complet, votre taudis ?",
+    "Je repasserai… ou pas.",
+    "Même la cave de ma tante a plus de chaises."
+  ],
+  "tableDeplacee": [
+    "Hé ! Ma table !",
+    "Elle était là, la machine !",
+    "On me déménage en pleine partie ?"
+  ],
+  "pilePleine": [
+    "Patron, y a plus de place pour mes sous !",
+    "Ça déborde de billets, là."
+  ],
+  "pasDeCroupier": [
+    "Y a personne pour distribuer ?",
+    "Ohé ? Un croupier ?",
+    "Je joue tout seul, là ?",
+    "Je vais finir par distribuer moi-même."
+  ],
+  "panne": [
+    "Elle a avalé ma pièce !",
+    "Y a de la fumée, c'est normal ?",
+    "Ça clignote plus, patron !",
+    "Elle fait « bzzzt » et puis plus rien."
+  ],
+  "soif": [
+    "Je boirais bien un truc…",
+    "On peut avoir à boire ici ?",
+    "J'ai la gorge sèche, patron !",
+    "Un verre et je reste !"
+  ],
+  "merciBoisson": [
+    "Ah, ça fait du bien !",
+    "Merci chef !",
+    "Je reste encore un peu, alors.",
+    "Glouglou !"
+  ],
+  "expulse": [
+    "Je… je ne connais pas ce monsieur à moustache !",
+    "Lâchez-moi, je suis innocent ! Enfin, presque.",
+    "Ma moustache ! Rendez-moi ma moustache !"
+  ]
 }

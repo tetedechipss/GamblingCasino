@@ -31,6 +31,8 @@ export interface EquipmentDef {
   lieux: string[];
   image?: string;
   imagesParRotation?: string[];
+  /** Machines : secondes de jeu avant une panne (absent = ne tombe jamais en panne). */
+  panneApres?: number;
 }
 
 /** Partie de la salle : la cave de départ ou une cave voisine à acheter. */
@@ -72,10 +74,14 @@ export interface StaffDef {
   id: string;
   nom: string;
   description: string;
-  tache: 'ramasser' | 'distribuer';
+  tache: 'ramasser' | 'distribuer' | 'reparer' | 'servir' | 'expulser';
   prix: number;
   /** Peut-on en embaucher plusieurs ? (le prix est alors multiplié à chaque embauche) */
   plusieurs: boolean;
+  /** Nombre maximum (sauf croupiers : un par table). */
+  max?: number;
+  /** Durée d'une intervention au niveau 1 (secondes) : réparer, servir, expulser. */
+  duree?: number;
   multPrixEmbauche: number;
   vitesse: number;
   niveauMax: number;
@@ -147,6 +153,33 @@ export interface Texts {
   tableDeplacee: string[];
   pilePleine: string[];
   pasDeCroupier: string[];
+  panne: string[];
+  soif: string[];
+  merciBoisson: string[];
+  expulse: string[];
+}
+
+/** Réglages des règles du jeu (regles.json), pour équilibrer sans toucher au code. */
+export interface Regles {
+  soif: {
+    /** Secondes de jeu avant la première soif, puis entre deux soifs. */
+    premiere: number;
+    ensuite: number;
+    /** Un client assoiffé perd sa patience autant de fois plus vite. */
+    vidage: number;
+    /** Patience rendue par une boisson (secondes). */
+    bonusPatience: number;
+  };
+  panne: {
+    /** Temps de réparation par le patron (secondes). */
+    dureeReparation: number;
+  };
+  tricheur: {
+    /** Le tricheur reste autant de fois plus longtemps qu'un client normal. */
+    patienceMult: number;
+    /** Temps pour que le patron l'expulse (secondes). */
+    dureeExpulsion: number;
+  };
 }
 
 export interface Content {
@@ -157,6 +190,7 @@ export interface Content {
   comportements: Record<string, ComportementDef>;
   objectives: ObjectiveDef[];
   texts: Texts;
+  regles: Regles;
   /** Problèmes détectés au chargement (affichés au créateur, jamais bloquants). */
   warnings: string[];
 }
@@ -173,6 +207,11 @@ export interface PlacedEquipment {
   level: number;
   pile: number;
   prixPaye: number;
+  /** Secondes de jeu depuis la dernière réparation (machines). */
+  usure: number;
+  panne: boolean;
+  /** Avancement de la réparation en cours par le patron (0 à 1). */
+  reparation: number;
 }
 
 /** vers-place : marche vers la table ; installe / leve : petite animation pour s'asseoir / se lever. */
@@ -194,6 +233,13 @@ export interface Client {
   earning: boolean;
   /** 0 = debout, 1 = assis, entre les deux = en train de s'asseoir ou de se lever. */
   sit: number;
+  /** Secondes de jeu avant d'avoir soif. */
+  soif: number;
+  assoiffe: boolean;
+  /** Tricheur : occupe sa place sans payer. */
+  triche: boolean;
+  /** Avancement de l'expulsion par le patron (0 à 1). */
+  expulsion: number;
 }
 
 export interface StaffMember {
@@ -227,6 +273,8 @@ export interface GameState {
   player: { x: number; y: number };
   /** Petit délai entre deux ramassages automatiques du patron. */
   playerCollectTimer: number;
+  /** Ce que fait le patron en ce moment (réparer, expulser), pour l'affichage. */
+  patronAction: { type: 'reparer' | 'expulser'; progress: number } | null;
   nextUid: number;
   spawnTimer: number;
   objectiveIndex: number;
@@ -240,6 +288,9 @@ export interface GameState {
     clientsServed: number;
     clientsComplained: number;
     patronDealTime: number;
+    reparations: number;
+    boissons: number;
+    expulsions: number;
   };
 }
 
@@ -256,4 +307,9 @@ export type SimEvent =
   | { type: 'pile-full'; uid: number }
   | { type: 'objective'; index: number }
   | { type: 'zone'; zoneId: string }
+  | { type: 'panne'; uid: number }
+  /** by : 'patron', l'uid de l'employé, ou 'client' (un client bricoleur). */
+  | { type: 'repare'; uid: number; by: 'patron' | 'client' | number }
+  | { type: 'servi'; clientId: number; by: 'patron' | number }
+  | { type: 'expulse'; clientId: number; by: 'patron' | number }
   | { type: 'layout' };
