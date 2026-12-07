@@ -10,15 +10,15 @@ export interface CharSpec {
   tete?: 'humain' | 'pigeon' | 'raton' | 'alien' | 'baleine' | 'casque';
   peau: string;
   cheveux?: string;
-  coiffure: 'court' | 'chignon' | 'chauve' | 'tonsure' | 'long' | 'gomina' | 'afro';
-  habit?: 'normal' | 'robe' | 'imper' | 'armure';
+  coiffure: 'court' | 'chignon' | 'chauve' | 'tonsure' | 'long' | 'gomina' | 'afro' | 'locks' | 'herisse' | 'degarni';
+  habit?: 'normal' | 'costume' | 'cuir' | 'survetement' | 'capuche' | 'haillons' | 'fourrure' | 'thobe' | 'robe' | 'imper' | 'armure';
   /** Ancienne écriture de habit: 'robe'. */
   robe?: boolean;
   haut: string;
   bas: string;
-  motif?: 'aucun' | 'fleurs' | 'rayures';
+  motif?: 'aucun' | 'fleurs' | 'rayures' | 'fines-rayures' | 'carreaux';
   cape?: string;
-  chapeau?: 'aucun' | 'visiere' | 'feutre' | 'haut-de-forme' | 'bonnet';
+  chapeau?: 'aucun' | 'visiere' | 'casquette-envers' | 'feutre' | 'haut-de-forme' | 'bonnet' | 'bonnet-rasta' | 'bandana' | 'keffieh' | 'casque-moto';
   chapeauCouleur?: string;
   lunettes?: 'aucune' | 'rondes' | 'soleil';
   cravate?: string;
@@ -26,20 +26,81 @@ export interface CharSpec {
   barbe?: string;
   moustache?: string;
   crocs?: boolean;
-  accessoire?: 'aucun' | 'calculatrice' | 'sac' | 'chapelet' | 'cle' | 'telephone' | 'epee' | 'appareil-photo' | 'yeux-caches';
+  cigare?: boolean;
+  /** Cernes sous les yeux (nuits blanches). */
+  cernes?: boolean;
+  dentOr?: boolean;
+  /** Deux copains dessinés derrière lui (groupes). */
+  bande?: boolean;
+  accessoire?:
+    | 'aucun'
+    | 'canne'
+    | 'deambulateur'
+    | 'mallette'
+    | 'bouteille'
+    | 'micro'
+    | 'guitare'
+    | 'calculatrice'
+    | 'sac'
+    | 'chapelet'
+    | 'cle'
+    | 'telephone'
+    | 'epee'
+    | 'appareil-photo'
+    | 'yeux-caches';
   pointInterrogation?: boolean;
 }
 
 /** Choix proposés par l'atelier (libellés en français). */
 export const CHOIX = {
   tete: { humain: 'Humain', pigeon: 'Pigeon', raton: 'Raton laveur', alien: 'Alien', baleine: 'Baleine', casque: 'Casque de chevalier' },
-  coiffure: { court: 'Courts', long: 'Longs', chignon: 'Chignon', gomina: 'Gominés', afro: 'Afro', tonsure: 'Tonsure', chauve: 'Chauve' },
-  habit: { normal: 'Haut + pantalon', robe: 'Robe de bure', imper: 'Imperméable', armure: 'Armure' },
-  motif: { aucun: 'Uni', fleurs: 'Fleurs', rayures: 'Rayures' },
-  chapeau: { aucun: 'Aucun', visiere: 'Casquette', feutre: 'Chapeau feutre', 'haut-de-forme': 'Haut-de-forme', bonnet: 'Bonnet' },
+  coiffure: {
+    court: 'Courts',
+    long: 'Longs',
+    chignon: 'Chignon',
+    gomina: 'Gominés',
+    afro: 'Afro',
+    locks: 'Dreadlocks',
+    herisse: 'En pétard',
+    degarni: 'Dégarni',
+    tonsure: 'Tonsure',
+    chauve: 'Chauve',
+  },
+  habit: {
+    normal: 'Haut + pantalon',
+    costume: 'Costume (chemise blanche)',
+    cuir: 'Blouson de cuir',
+    survetement: 'Survêtement',
+    capuche: 'Sweat à capuche',
+    haillons: 'Haillons rapiécés',
+    fourrure: 'Manteau de fourrure',
+    thobe: 'Tunique longue (thobe)',
+    robe: 'Robe de bure',
+    imper: 'Imperméable',
+    armure: 'Armure',
+  },
+  motif: { aucun: 'Uni', fleurs: 'Fleurs', rayures: 'Rayures', 'fines-rayures': 'Fines rayures (mafieux)', carreaux: 'Carreaux' },
+  chapeau: {
+    aucun: 'Aucun',
+    visiere: 'Casquette',
+    'casquette-envers': "Casquette à l'envers",
+    feutre: 'Chapeau feutre',
+    'haut-de-forme': 'Haut-de-forme',
+    bonnet: 'Bonnet',
+    'bonnet-rasta': 'Bonnet rasta',
+    bandana: 'Bandana',
+    keffieh: 'Keffieh',
+    'casque-moto': 'Casque de moto',
+  },
   lunettes: { aucune: 'Aucunes', rondes: 'Rondes', soleil: 'De soleil' },
   accessoire: {
     aucun: 'Aucun',
+    canne: 'Canne',
+    deambulateur: 'Déambulateur',
+    mallette: 'Mallette',
+    bouteille: 'Bouteille (sac en papier)',
+    micro: 'Micro',
+    guitare: 'Guitare',
     sac: 'Sac à main',
     calculatrice: 'Calculatrice',
     chapelet: 'Chapelet',
@@ -89,9 +150,9 @@ function drawTail(p: Pix, s: CharSpec, pose: Pose): void {
 
 function drawLegs(p: Pix, s: CharSpec, pose: Pose): void {
   const habit = habitOf(s);
-  const coat = habit === 'imper';
+  const coat = isLong(habit);
   const pant = coat ? hex(s.haut) : hex(s.bas);
-  const shoe = habit === 'armure' ? shade(hex(s.bas), -0.3) : hex('#2a2030');
+  const shoe = habit === 'armure' ? shade(hex(s.bas), -0.3) : habit === 'thobe' ? shade(hex(s.peau), -0.15) : hex('#2a2030');
   const y0 = 26 + pose.dy;
   if (pose.sitting) {
     // assis sur un tabouret de bar : cuisses à plat vers l'avant, bas des jambes qui pend
@@ -124,13 +185,28 @@ function drawLegs(p: Pix, s: CharSpec, pose: Pose): void {
   if (habit === 'armure') {
     p.set(17 + front, y0 + 1, shade(leg, 0.4)); // genouillère
     p.set(14 + back, y0 + 1, shade(leg, 0.2));
+  } else if (habit === 'survetement') {
+    p.rect(18 + front, y0, 1, 4, WHITE); // bande blanche
+  } else if (habit === 'haillons') {
+    p.rect(17 + front, y0 + 1, 2, 2, hex('#a08050')); // genou rapiécé
   }
+}
+
+/** Habits qui descendent jusqu'aux chevilles. */
+function isLong(habit: NonNullable<CharSpec['habit']>): boolean {
+  return habit === 'imper' || habit === 'thobe' || habit === 'fourrure';
 }
 
 function drawPattern(p: Pix, s: CharSpec, x: number, y: number, w: number, h: number): void {
   const top = hex(s.haut);
   if (s.motif === 'rayures') {
     for (let j = 1; j < h; j += 2) p.rect(x + 2, y + j, w - 2, 1, shade(top, -0.22));
+  } else if (s.motif === 'fines-rayures') {
+    for (let i = 3; i < w; i += 2) p.rect(x + i, y, 1, h, shade(top, 0.28));
+  } else if (s.motif === 'carreaux') {
+    for (let j = 1; j < h; j += 3) p.rect(x + 2, y + j, w - 2, 1, shade(top, -0.28));
+    for (let i = 3; i < w; i += 3) p.rect(x + i, y, 1, h, shade(top, -0.28));
+    for (let j = 1; j < h; j += 3) for (let i = 3; i < w; i += 3) p.set(x + i, y + j, shade(top, 0.3));
   } else if (s.motif === 'fleurs') {
     const a = hex('#ffe066');
     const b = hex('#ff7ab0');
@@ -143,7 +219,22 @@ function drawBody(p: Pix, s: CharSpec, pose: Pose): void {
   const habit = habitOf(s);
   const top = hex(s.haut);
   const y0 = 19 + pose.dy + (pose.sitting ? 1 : 0);
-  if (habit === 'imper') {
+  if (habit === 'thobe' || habit === 'fourrure') {
+    // longue tunique (ou manteau) jusqu'aux chevilles
+    const len = pose.sitting ? 8 : 11;
+    p.rect(11, y0, 10, len, top);
+    p.rect(11, y0, 2, len, shade(top, -0.15));
+    if (habit === 'thobe') {
+      p.rect(16, y0, 1, 3, shade(top, -0.2)); // col boutonné
+      if (!pose.sitting) p.rect(18, y0 + 6, 1, len - 6, shade(top, -0.08));
+    } else {
+      // fourrure : gros col et bords duveteux
+      const fluff = shade(top, 0.3);
+      p.ellipse(16, y0, 5.5, 2, fluff);
+      p.rect(17, y0, 2, len, fluff);
+      for (let x = 11; x <= 20; x += 2) p.set(x, y0 + len, fluff);
+    }
+  } else if (habit === 'imper') {
     // long imperméable jusqu'aux chevilles, ceinture et col relevé
     const len = pose.sitting ? 8 : 11;
     p.rect(11, y0, 10, len, top);
@@ -162,6 +253,36 @@ function drawBody(p: Pix, s: CharSpec, pose: Pose): void {
       p.rect(13, y0 + 1, 6, 1, shade(top, 0.35)); // reflet
       p.ellipse(19.5, y0 + 1, 2.5, 2, shade(top, 0.2)); // épaulière
     } else drawPattern(p, s, 11, y0, 10, 6);
+    if (habit === 'costume') {
+      // chemise blanche dans l'ouverture de la veste, revers, bouton
+      const shirt = hex('#f4f4f8');
+      p.rect(16, y0, 4, 1, shirt);
+      p.rect(16, y0 + 1, 3, 1, shirt);
+      p.rect(17, y0 + 2, 2, 1, shirt);
+      p.set(17, y0 + 3, shirt);
+      p.set(15, y0 + 1, shade(top, 0.25));
+      p.set(20, y0 + 1, shade(top, 0.25));
+      p.set(18, y0 + 5, shade(top, -0.4));
+    } else if (habit === 'cuir') {
+      p.line(18, y0, 17, y0 + 7, hex('#c8c8d0')); // fermeture éclair
+      p.rect(13, y0 - 1, 2, 2, shade(top, 0.2)); // col
+      p.rect(19, y0 - 1, 2, 2, shade(top, 0.2));
+      p.set(14, y0 + 2, hex('#e0e0e8')); // clous
+      p.set(13, y0 + 4, hex('#e0e0e8'));
+    } else if (habit === 'survetement') {
+      p.rect(17, y0, 1, 7, shade(top, 0.35)); // fermeture
+      p.rect(11, y0 + 6, 10, 1, shade(top, -0.25));
+    } else if (habit === 'capuche') {
+      p.ellipse(11, y0 - 2, 3.5, 3, shade(top, -0.12)); // capuche dans le dos
+      p.rect(14, y0 + 4, 6, 2, shade(top, -0.2)); // poche ventrale
+      p.set(17, y0 + 1, WHITE); // cordons
+      p.set(19, y0 + 2, WHITE);
+    } else if (habit === 'haillons') {
+      p.rect(13, y0 + 2, 2, 2, hex('#a08050')); // pièces
+      p.rect(18, y0 + 4, 2, 2, hex('#6a8a5a'));
+      p.set(16, y0 + 1, shade(top, -0.4)); // trou
+      for (const x of [12, 15, 19]) p.set(x, y0 + 8, top); // bas effiloché
+    }
   }
   if (s.cravate) {
     p.rect(17, y0, 2, 5, hex(s.cravate));
@@ -175,7 +296,7 @@ function drawBody(p: Pix, s: CharSpec, pose: Pose): void {
   const skin = hex(s.peau);
   const sleeve = habit === 'armure' ? shade(top, 0.1) : top;
   const raised = pose.sitting && pose.arm;
-  if (s.accessoire === 'telephone') {
+  if (s.accessoire === 'telephone' || s.accessoire === 'micro') {
     // bras dessiné devant la tête (drawFront)
   } else if (raised) {
     p.rect(20, y0 - 2, 2, 4, sleeve);
@@ -188,6 +309,29 @@ function drawBody(p: Pix, s: CharSpec, pose: Pose): void {
     p.rect(11, y0 + 5, 10, 1, hex('#e8d28a')); // cordelette
   }
   switch (s.accessoire) {
+    case 'canne': {
+      if (pose.sitting) break;
+      const wood = hex('#6a4428');
+      p.rect(21, y0 + 5, 3, 1, wood); // poignée
+      p.rect(23, y0 + 6, 1, 31 - (y0 + 6), wood);
+      break;
+    }
+    case 'mallette':
+      p.rect(21, y0 + 7, 6, 4, hex('#4a2e1a'));
+      p.rect(22, y0 + 6, 3, 1, hex('#2a1a10'));
+      p.set(24, y0 + 8, hex('#e8c860'));
+      break;
+    case 'bouteille':
+      p.rect(21, y0 + 4, 3, 5, hex('#b88a5a')); // sac en papier
+      p.rect(22, y0 + 2, 1, 2, hex('#3a7a3a')); // goulot
+      break;
+    case 'guitare': {
+      const wood = hex('#c8803a');
+      p.line(16, y0 + 5, 24, y0 - 2, hex('#6a4428')); // manche
+      p.ellipse(14.5, y0 + 5.5, 3.5, 2.8, wood);
+      p.set(15, y0 + 5, DARK); // rosace
+      break;
+    }
     case 'calculatrice':
       p.rect(21, y0 + 3, 3, 4, hex('#3b3f4a'));
       p.set(22, y0 + 4, hex('#9be37a'));
@@ -245,6 +389,26 @@ function drawHair(p: Pix, s: CharSpec, cy: number, hair: RGBA, skin: RGBA): void
       p.rect(8, cy - 4, 5, 6, hair);
       p.rect(20, cy - 6, 3, 2, shade(hair, 0.2));
       break;
+    case 'locks':
+      p.ellipse(15, cy - 4, 8.5, 4.5, hair);
+      p.rect(8, cy - 3, 4, 5, hair);
+      p.rect(21, cy - 6, 2, 3, hair);
+      for (let x = 10; x <= 20; x += 3) p.set(x, cy - 6, shade(hair, 0.25));
+      break;
+    case 'herisse':
+      p.ellipse(15, cy - 4, 8, 4, hair);
+      p.rect(8, cy - 3, 4, 5, hair);
+      p.line(10, cy - 6, 8, cy - 10, hair);
+      p.line(14, cy - 7, 13, cy - 11, hair);
+      p.line(18, cy - 7, 19, cy - 11, hair);
+      p.line(21, cy - 5, 24, cy - 8, hair);
+      break;
+    case 'degarni':
+      p.rect(8, cy - 2, 4, 5, hair);
+      p.rect(9, cy - 3, 3, 1, hair);
+      p.set(17, cy - 6, shade(skin, 0.4));
+      p.set(18, cy - 6, shade(skin, 0.4));
+      break;
     case 'afro':
       p.ellipse(15, cy - 5, 9, 5, hair);
       p.rect(7, cy - 4, 6, 7, hair);
@@ -282,6 +446,9 @@ function drawHumanHead(p: Pix, s: CharSpec, cy: number): void {
   p.rect(14, cy + 6, 4, 2, shade(skin, -0.2));
   if (s.coiffure === 'long') p.ellipse(13, cy + 2, 7, 8, shade(hair, -0.15));
   if (s.coiffure === 'afro') p.ellipse(13, cy, 8, 8, shade(hair, -0.15));
+  if (s.coiffure === 'locks')
+    // mèches qui tombent dans le dos
+    for (let i = 0; i < 5; i++) p.rect(6 + i * 2, cy - 2, 2, 10 + (i % 2) * 2, i % 2 ? hair : shade(hair, -0.25));
   p.ellipse(16, cy, 8, 7.5, skin);
   p.ellipse(13, cy + 1, 4, 5, shade(skin, -0.08)); // ombre arrière
   // oreille
@@ -299,6 +466,12 @@ function drawHumanHead(p: Pix, s: CharSpec, cy: number): void {
     p.set(18, cy + 5, WHITE);
     p.set(20, cy + 5, WHITE);
   }
+  if (s.dentOr) p.set(19, cy + 4, hex('#ffd75e'));
+  if (s.cernes) {
+    const c = hex('#7a5a8a');
+    p.rect(15, cy + 2, 2, 1, c);
+    p.rect(19, cy + 2, 2, 1, c);
+  }
   if (s.barbe) {
     const b = hex(s.barbe);
     p.rect(14, cy + 3, 9, 3, b);
@@ -311,6 +484,12 @@ function drawHumanHead(p: Pix, s: CharSpec, cy: number): void {
     p.set(16, cy + 5, m);
     p.set(23, cy + 5, m);
     p.set(19, cy + 3, shade(m, 0.3));
+  }
+  if (s.cigare) {
+    p.rect(20, cy + 4, 5, 1, hex('#6a4428'));
+    p.set(25, cy + 4, hex('#ff7a2a'));
+    p.set(26, cy + 2, [200, 200, 210, 160]);
+    p.set(25, cy + 1, [200, 200, 210, 110]);
   }
   drawGlasses(p, s, cy);
 }
@@ -459,6 +638,49 @@ function drawHat(p: Pix, s: CharSpec, cy: number): void {
       p.rect(7, cy - 3, 17, 2, shade(hc, -0.2));
       p.ellipse(15, cy - 9, 2, 2, WHITE);
       break;
+    case 'casquette-envers':
+      p.ellipse(15.5, cy - 5, 8, 3.5, hc);
+      p.rect(8, cy - 5, 15, 2, hc);
+      p.rect(3, cy - 4, 6, 2, shade(hc, 0.2)); // visière dans le dos
+      p.set(16, cy - 8, shade(hc, 0.3));
+      break;
+    case 'bonnet-rasta': {
+      // gros bonnet qui tombe dans le dos, rayé rouge / jaune / vert
+      const bands = [hex('#c4373b'), hex('#f0d040'), hex('#3a9a4a')];
+      for (let y = cy - 10; y <= cy - 2; y++)
+        for (let x = 4; x <= 24; x++) {
+          const dx = (x + 0.5 - 13.5) / 10.5;
+          const dy = (y + 0.5 - (cy - 4.5)) / 5.5;
+          if (dx * dx + dy * dy <= 1) p.set(x, y, bands[Math.min(2, Math.floor((y - (cy - 10)) / 3))]!);
+        }
+      p.rect(8, cy - 3, 16, 1, hex('#1a1020'));
+      break;
+    }
+    case 'bandana':
+      p.ellipse(15.5, cy - 4, 8, 3.5, hc);
+      p.rect(8, cy - 4, 15, 2, hc);
+      for (const [x, y] of [[11, cy - 5], [15, cy - 6], [19, cy - 5], [13, cy - 3]] as [number, number][]) p.set(x, y, WHITE);
+      p.set(6, cy - 3, hc); // nœud
+      p.set(5, cy - 2, hc);
+      p.set(6, cy - 1, hc);
+      break;
+    case 'keffieh': {
+      // étoffe sur la tête qui tombe sur les épaules, tenue par un cordon noir
+      const cloth = s.chapeauCouleur ? hc : hex('#f4f4f8');
+      p.ellipse(15, cy - 4, 9, 4.5, cloth);
+      p.rect(6, cy - 4, 7, 13, cloth);
+      p.rect(7, cy - 1, 1, 10, shade(cloth, -0.12));
+      p.rect(12, cy - 2, 1, 9, shade(cloth, -0.2)); // pli le long de la joue
+      p.rect(8, cy - 6, 16, 2, hex('#1a1418'));
+      break;
+    }
+    case 'casque-moto':
+      p.ellipse(16, cy - 1, 9, 8.5, hc);
+      p.ellipse(12.5, cy, 4.5, 6, shade(hc, -0.15));
+      p.rect(16, cy - 2, 9, 4, hex('#2a3a4a')); // visière teintée
+      p.rect(17, cy - 2, 3, 1, hex('#8fb8d8'));
+      p.rect(12, cy - 8, 6, 1, shade(hc, 0.35));
+      break;
     default:
       break;
   }
@@ -466,8 +688,27 @@ function drawHat(p: Pix, s: CharSpec, cy: number): void {
 
 /** Ce qui se dessine devant la tête (téléphone tenu en l'air). */
 function drawFront(p: Pix, s: CharSpec, pose: Pose): void {
-  if (s.accessoire !== 'telephone') return;
   const y0 = 19 + pose.dy + (pose.sitting ? 1 : 0);
+  if (s.accessoire === 'micro') {
+    const sleeve = hex(s.haut);
+    p.line(21, y0, 23, y0 - 3, sleeve);
+    p.line(22, y0, 24, y0 - 3, sleeve);
+    p.set(24, y0 - 4, hex(s.peau));
+    p.rect(24, y0 - 6, 1, 2, DARK); // manche du micro
+    p.rect(24, y0 - 8, 2, 2, hex('#a8acb8')); // grille
+    return;
+  }
+  if (s.accessoire === 'deambulateur' && !pose.sitting) {
+    const m = hex('#b8bcc8');
+    p.rect(22, y0 + 4, 7, 1, m); // poignée
+    p.rect(23, y0 + 4, 1, 31 - (y0 + 4), m);
+    p.rect(28, y0 + 4, 1, 31 - (y0 + 4), m);
+    p.rect(23, y0 + 8, 6, 1, shade(m, -0.2));
+    p.set(23, 31, DARK);
+    p.set(28, 31, DARK);
+    return;
+  }
+  if (s.accessoire !== 'telephone') return;
   // bras tendu vers le haut, téléphone face à elle
   const sleeve = hex(s.haut);
   p.line(21, y0, 25, y0 - 4, sleeve);
@@ -477,7 +718,42 @@ function drawFront(p: Pix, s: CharSpec, pose: Pose): void {
   p.rect(25, y0 - 9, 1, 3, hex('#8fd3ff'));
 }
 
+/** Copains de la bande : même allure, autres couleurs. */
+function friendOf(s: CharSpec, k: 0 | 1): CharSpec {
+  const hair = ['#f0d060', '#1a1418', '#c4373b', '#6a4428'];
+  const tops = ['#3ad870', '#ff5aa8', '#2f62c4', '#f0d060'];
+  const skins = ['#c89070', '#f0c8a0', '#8a5a3a'];
+  const differ = (l: string[], v: string | undefined, i: number) => l.filter((x) => x !== v)[i % (l.length - 1)]!;
+  return {
+    ...s,
+    bande: false,
+    accessoire: 'aucun',
+    cigare: false,
+    peau: differ(skins, s.peau, k),
+    cheveux: differ(hair, s.cheveux, k),
+    haut: differ(tops, s.haut, k),
+    coiffure: k === 0 ? (s.coiffure === 'long' ? 'court' : 'long') : 'herisse',
+    chapeau: k === 0 ? 'aucun' : s.chapeau,
+    lunettes: k === 0 ? s.lunettes : 'aucune',
+  };
+}
+
 function drawFrame(p: Pix, ox: number, oy: number, s: CharSpec, pose: Pose): void {
+  if (s.bande) {
+    // les copains restent debout derrière, un peu décalés
+    const cell = new Pix(32, 32);
+    const stand: Pose = { dy: 0, headDy: pose.headDy, legs: pose.sitting ? 0 : (((pose.legs + 2) % 4) as Pose['legs']), sitting: false, arm: 0 };
+    cell.blit(drawFigure(friendOf(s, 0), stand), -7, 0);
+    cell.blit(drawFigure(friendOf(s, 1), stand), 6, -1);
+    cell.blit(drawFigure(s, pose), 0, 0);
+    p.blit(cell, ox, oy);
+    return;
+  }
+  p.blit(drawFigure(s, pose), ox, oy);
+}
+
+/** Un personnage seul, contour compris, dans une case de 32×32. */
+function drawFigure(s: CharSpec, pose: Pose): Pix {
   const f = new Pix(32, 32);
   drawCape(f, s, pose);
   drawTail(f, s, pose);
@@ -514,7 +790,7 @@ function drawFrame(p: Pix, ox: number, oy: number, s: CharSpec, pose: Pose): voi
     f.set(16, cy + 2, WHITE);
   }
   f.outline(OUTLINE);
-  p.blit(f, ox, oy);
+  return f;
 }
 
 export function drawSingle(s: CharSpec): Pix {

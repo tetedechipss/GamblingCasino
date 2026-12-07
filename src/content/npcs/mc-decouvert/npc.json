@@ -1,0 +1,33 @@
+{
+  "id": "mc-decouvert",
+  "nom": "MC Découvert",
+  "description": "Rappe sur ses problèmes de banque. Il a beaucoup de matière.",
+  "lieux": [1, 2, 3],
+  "qualiteMin": 1,
+  "poids": 4,
+  "budget": 20,
+  "generosite": 1,
+  "patience": 80,
+  "vitesse": 1.1,
+  "jeuxPreferes": ["machine-a-sous", "blackjack"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Yo, j’ai trois euros et des rêves.", "Ma banque m’a bloqué. Je débloque ici."],
+    "attente": ["J’enregistre une story en attendant.", "Mon compte est dans le rouge, comme mon flow."],
+    "depart": ["MC Découvert, à découvert !", "On se capte."],
+    "jackpot": ["Je repasse au vert ! Je repasse au vert !", "Je vais pouvoir payer le studio !"],
+    "grossePerte": ["Ma banque va m’écrire une lettre. Encore.", "Ça, c’est le titre de mon prochain morceau."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#c89070",
+    "cheveux": "#1a1418",
+    "coiffure": "court",
+    "habit": "capuche",
+    "haut": "#c4373b",
+    "bas": "#3a3a48",
+    "chapeau": "visiere",
+    "chapeauCouleur": "#1e1e2a",
+    "accessoire": "telephone"
+  }
+}

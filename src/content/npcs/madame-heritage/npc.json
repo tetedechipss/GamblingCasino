@@ -1,0 +1,33 @@
+{
+  "id": "madame-heritage",
+  "nom": "Madame Héritage",
+  "description": "N’a jamais travaillé de sa vie. Elle trouve ça épuisant quand même.",
+  "lieux": [4, 5, 6],
+  "qualiteMin": 3,
+  "poids": 3,
+  "budget": 350,
+  "generosite": 2.2,
+  "patience": 120,
+  "vitesse": 0.7,
+  "jeuxPreferes": ["roulette"],
+  "jeuxExclusifs": true,
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Où est la roulette ? Je ne joue qu’à la roulette, voyons.", "Mon chauffeur attend dehors."],
+    "attente": ["On ne fait pas attendre une dame.", "Mon arrière-grand-père a construit ce quartier, vous savez."],
+    "depart": ["C’était presque divertissant.", "Mon chauffeur !"],
+    "jackpot": ["Encore de l’argent ? Quelle lassitude.", "Je le mettrai avec l’autre."],
+    "grossePerte": ["Je vais devoir vendre un tableau. Un petit.", "Grand-père se retourne dans son mausolée."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f2cfb0",
+    "cheveux": "#f0d060",
+    "coiffure": "chignon",
+    "habit": "fourrure",
+    "haut": "#f4f4f8",
+    "bas": "#3a3a48",
+    "collier": "#ffffff",
+    "accessoire": "sac"
+  }
+}

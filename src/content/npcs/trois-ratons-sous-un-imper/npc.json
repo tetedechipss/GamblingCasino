@@ -2,8 +2,7 @@
   "id": "trois-ratons-sous-un-imper",
   "nom": "Trois Ratons sous un Imper",
   "description": "Trois ratons laveurs empilés dans un imperméable. Une seule place, mais ils dépensent pour trois.",
-  "rarete": "rare",
-  "lieuMin": 1,
+  "lieux": [1, 2, 3, 4],
   "qualiteMin": 1,
   "poids": 3,
   "budget": 90,
@@ -15,7 +14,9 @@
   "repliques": {
     "arrivee": ["Bonsoir, je suis un humain adulte normal.", "Une place. Pour… un seul monsieur."],
     "attente": ["Arrête de gigoter en bas !", "C'est qui qui tient les jambes ?"],
-    "depart": ["Retraite stratégique… vers les poubelles.", "Le monsieur s'en va. Les trois."]
+    "depart": ["Retraite stratégique… vers les poubelles.", "Le monsieur s'en va. Les trois."],
+    "jackpot": ["(chuchotis de joie sous l’imper)", "NOUS sommes riches. Euh, JE suis riche."],
+    "grossePerte": ["(l’imperméable sanglote)", "On aurait dû fouiller les poubelles, c’était plus sûr."]
   },
   "apparence": {
     "tete": "raton",

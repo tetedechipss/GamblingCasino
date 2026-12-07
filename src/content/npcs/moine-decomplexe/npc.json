@@ -2,8 +2,7 @@
   "id": "moine-decomplexe",
   "nom": "Moine Décomplexé",
   "description": "A fait vœu de pauvreté. Il y travaille activement.",
-  "rarete": "rare",
-  "lieuMin": 1,
+  "lieux": [1, 2, 3, 4, 5, 6],
   "qualiteMin": 1,
   "poids": 3,
   "budget": 60,
@@ -15,7 +14,9 @@
   "repliques": {
     "arrivee": ["Paix sur ce tripot.", "Le monastère croit que je fais une retraite."],
     "attente": ["Patience est vertu.", "Om… om… ommmh, c'est long."],
-    "depart": ["Me voilà allégé.", "Mission pauvreté : accomplie."]
+    "depart": ["Me voilà allégé.", "Mission pauvreté : accomplie."],
+    "jackpot": ["Le ciel m’a entendu !", "Ce sera pour le toit du monastère. Promis."],
+    "grossePerte": ["C’est une épreuve. Une grosse.", "Je ferai vœu de pauvreté. Ça tombe bien."]
   },
   "apparence": {
     "format": "simple",

@@ -2,8 +2,7 @@
   "id": "la-baleine",
   "nom": "La Baleine",
   "description": "Une vraie baleine, en costume trois-pièces. Très, très riche.",
-  "rarete": "legendaire",
-  "lieuMin": 2,
+  "lieux": [2, 3, 4, 5, 6],
   "qualiteMin": 2,
   "poids": 1,
   "budget": 2000,
@@ -15,7 +14,9 @@
   "repliques": {
     "arrivee": ["Bonsoir. J'ai garé l'océan devant.", "Qu'on m'apporte une chaise. Très solide."],
     "attente": ["Pffffsshh !", "Je m'ennuie comme un poisson dans l'eau."],
-    "depart": ["Gardez la monnaie. Toute la monnaie.", "Je retourne au large."]
+    "depart": ["Gardez la monnaie. Toute la monnaie.", "Je retourne au large."],
+    "jackpot": ["Mignon. Ça paiera les pourboires.", "Encore un petit jackpot ? Comme c’est charmant."],
+    "grossePerte": ["Hm. J’ai perdu une petite île.", "Ce n’est que de l’argent. Beaucoup d’argent."]
   },
   "apparence": {
     "tete": "baleine",

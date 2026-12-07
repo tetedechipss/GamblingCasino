@@ -271,6 +271,20 @@ textarea {
   cursor: pointer;
 }
 
+.checks.salles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.check .pct {
+  margin-left: auto;
+  padding: 2px 6px;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: rgba(255, 215, 94, 0.15);
+  color: #ffd75e;
+}
+
 .opt {
   display: flex;
   align-items: center;

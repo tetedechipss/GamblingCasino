@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { advance, hire, STATE_VERSION } from '../src/sim/game.ts';
 import { deserialize, exportCode, importCode, serialize } from '../src/sim/save.ts';
-import { buildContent, validateNpc } from '../src/sim/content.ts';
+import { buildContent, partDans, rareteFromPart, validateNpc } from '../src/sim/content.ts';
 import { canPlace } from '../src/sim/grid.ts';
 import { pngSize } from '../tools/atelier/files.ts';
 import { drawCharacter, type CharSpec } from '../tools/art/characters.ts';
@@ -124,26 +124,18 @@ describe('sauvegarde', () => {
 });
 
 describe('contenu', () => {
-  it('les 12 clients sont chargés sans avertissement', () => {
-    expect(Object.keys(c.npcs).sort()).toEqual([
-      'alien-en-vacances',
-      'chevalier-anachronique',
-      'gege-le-pigeon',
-      'influenceuse-sans-abonnes',
-      'la-baleine',
-      'mamie-jackpot',
-      'moine-decomplexe',
-      'plombier-egare',
-      'stagiaire-comptable',
-      'tricheur-a-fausse-moustache',
-      'trois-ratons-sous-un-imper',
-      'vampire-insomniaque',
-    ]);
+  it('les 33 clients sont chargés sans avertissement', () => {
+    expect(Object.keys(c.npcs)).toHaveLength(33);
+    for (const id of ['mamie-jackpot', 'la-baleine', 'don-cannelloni', 'cheikh-al-fortuna', 'papy-turbo', 'la-bande-du-samedi-soir'])
+      expect(c.npcs[id], id).toBeDefined();
     expect(c.warnings).toEqual([]);
     for (const n of Object.values(c.npcs)) {
       expect(n.sprite).toBeTruthy();
       expect(c.comportements[n.comportement]).toBeDefined();
       expect(n.repliques.arrivee.length).toBeGreaterThan(0);
+      expect(n.repliques.jackpot.length, n.id).toBeGreaterThan(0);
+      expect(n.repliques.grossePerte.length, n.id).toBeGreaterThan(0);
+      expect(n.lieux.length, n.id).toBeGreaterThan(0);
     }
   });
   it('chaque sprite.png fait 32×32 ou 128×96, et correspond à son apparence', () => {
@@ -166,10 +158,29 @@ describe('contenu', () => {
     expect(built.npcs['x']!.comportement).toBe('normal');
     expect(built.warnings.join('\n')).toMatch(/danseur/);
   });
-  it('les clients prévus pour plus tard sont bien limités', () => {
-    // La Baleine ne vient qu'à partir de l'arrière-salle avec une clientèle ★★ (phase 3).
-    expect(c.npcs['la-baleine']!.lieuMin).toBeGreaterThan(1);
-    for (const n of Object.values(c.npcs)) if (n.lieuMin === 1) expect(n.qualiteMin).toBe(1);
+  it('chaque client vient seulement dans ses salles', () => {
+    // La Baleine ne vient qu'à partir de l'arrière-salle ; Gérard ne vient plus dans les grands casinos.
+    expect(c.npcs['la-baleine']!.lieux).not.toContain(1);
+    expect(c.npcs['gerard-des-cartons']!.lieux).toEqual([1, 2]);
+    // la cave a une clientèle à 1 étoile : ses clients ne doivent pas en exiger plus
+    for (const n of Object.values(c.npcs)) if (n.lieux.includes(1)) expect(n.qualiteMin, n.id).toBe(1);
+    // assez de clients dans la cave pour que le début reste vivant
+    expect(Object.values(c.npcs).filter((n) => n.lieux.includes(1)).length).toBeGreaterThanOrEqual(10);
+  });
+  it('la rareté est calculée à partir du taux d’apparition', () => {
+    expect(rareteFromPart(0.1)).toBe('commun');
+    expect(rareteFromPart(0.02)).toBe('rare');
+    expect(rareteFromPart(0.005)).toBe('legendaire');
+    const n = (id: string, poids: number, lieux: number[]) => ({ id, poids, lieux });
+    const list = [n('a', 9, [1]), n('b', 1, [1, 2]), n('c', 3, [2])];
+    expect(partDans(list, 'b', 1)).toBeCloseTo(0.1);
+    expect(partDans(list, 'b', 2)).toBeCloseTo(0.25);
+    expect(partDans(list, 'c', 1)).toBe(0);
+    expect(c.npcs['mamie-jackpot']!.rarete).toBe('commun');
+    expect(c.npcs['la-baleine']!.rarete).toBe('legendaire');
+    // ancien format (lieuMin) toujours accepté
+    const old = validateNpc({ folder: 'x', json: { ...c.npcs['mamie-jackpot']!, id: 'x', lieux: undefined, lieuMin: 3 } });
+    expect(old.npc?.lieux).toEqual([3, 4, 5, 6]);
   });
   it('un client mal rempli donne des messages clairs', () => {
     const r = validateNpc({ folder: 'bidule', json: { id: 'truc', nom: '', rarete: 'mythique', budget: 'beaucoup' } });

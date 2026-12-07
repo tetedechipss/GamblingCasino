@@ -1,0 +1,33 @@
+{
+  "id": "tony-les-doigts",
+  "nom": "Tony les Doigts",
+  "description": "Il ne dit jamais ce qu’il y a dans la mallette. Personne ne demande.",
+  "lieux": [3, 4, 5],
+  "qualiteMin": 2,
+  "poids": 4,
+  "budget": 150,
+  "generosite": 1.6,
+  "patience": 100,
+  "vitesse": 1,
+  "jeuxPreferes": ["blackjack"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Je cherche quelqu’un. Toi, peut-être.", "Le patron m’envoie."],
+    "attente": ["Tic. Tac.", "Je compte jusqu’à dix. Puis je recommence."],
+    "depart": ["Je n’étais pas là.", "Tu ne m’as jamais vu."],
+    "jackpot": ["Le patron va être content.", "Ça rentre dans la mallette."],
+    "grossePerte": ["Le patron va être… moins content.", "Il faut que je passe un coup de fil."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0c8a0",
+    "cheveux": "#1a1418",
+    "coiffure": "chauve",
+    "habit": "costume",
+    "haut": "#1e1e2a",
+    "bas": "#1e1e2a",
+    "lunettes": "soleil",
+    "cravate": "#1a1418",
+    "accessoire": "mallette"
+  }
+}

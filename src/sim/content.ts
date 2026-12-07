@@ -56,8 +56,22 @@ export function validateNpc(raw: RawNpc): { npc: NpcDef | null; errors: string[]
 
   const id = str('id');
   if (id && id !== raw.folder) errors.push(`${where} : « id » (${id}) doit être identique au nom du dossier (${raw.folder}).`);
-  const rarete = j['rarete'] as Rarete;
-  if (!RARETES.includes(rarete)) errors.push(`${where} : « rarete » doit être ${RARETES.join(', ')}.`);
+  // « rarete » est facultative : sans elle, elle est calculée depuis le taux d'apparition.
+  const rarete = j['rarete'] as Rarete | undefined;
+  if (rarete !== undefined && !RARETES.includes(rarete)) errors.push(`${where} : « rarete » doit être ${RARETES.join(', ')} (ou absente).`);
+  // « lieux » : liste des lieux où il vient. Ancienne écriture : « lieuMin » (de ce lieu jusqu'à Las Vegas).
+  let lieux: number[] = [];
+  if (j['lieux'] !== undefined) {
+    const l = j['lieux'];
+    if (!Array.isArray(l) || !l.length || l.some((n) => !Number.isInteger(n) || n < 1 || n > 6))
+      errors.push(`${where} : « lieux » doit être une liste de numéros de lieux entre 1 et 6, par exemple [1, 2].`);
+    else lieux = [...new Set(l as number[])].sort((a, b) => a - b);
+  } else {
+    const min = num('lieuMin', 1, 6, 1);
+    for (let n = Math.round(min); n <= 6; n++) lieux.push(n);
+  }
+  if (j['jeuxExclusifs'] !== undefined && typeof j['jeuxExclusifs'] !== 'boolean')
+    errors.push(`${where} : « jeuxExclusifs » doit être true ou false.`);
   const jeux = strList(j['jeuxPreferes'] ?? []);
   if (!jeux) errors.push(`${where} : « jeuxPreferes » doit être une liste de textes, par exemple ["machine-a-sous"].`);
 
@@ -72,20 +86,52 @@ export function validateNpc(raw: RawNpc): { npc: NpcDef | null; errors: string[]
     id,
     nom: str('nom'),
     description: typeof j['description'] === 'string' ? j['description'] : '',
-    rarete,
-    lieuMin: num('lieuMin', 1, 6, 1),
+    rarete: rarete ?? 'commun',
+    lieux,
     qualiteMin: num('qualiteMin', 1, 5, 1),
-    poids: num('poids', 0, 1000),
+    poids: num('poids', 0, 100000),
+    part: 0,
     budget: num('budget', 1, 1e12),
     generosite: num('generosite', 0.01, 1000),
     patience: num('patience', 5, 100000),
     vitesse: num('vitesse', 0.1, 10),
     jeuxPreferes: jeux ?? [],
+    jeuxExclusifs: j['jeuxExclusifs'] === true,
     comportement: typeof j['comportement'] === 'string' ? j['comportement'] : 'normal',
-    repliques: { arrivee: lines('arrivee'), attente: lines('attente'), depart: lines('depart') },
+    repliques: {
+      arrivee: lines('arrivee'),
+      attente: lines('attente'),
+      depart: lines('depart'),
+      jackpot: lines('jackpot'),
+      grossePerte: lines('grossePerte'),
+    },
   };
   if (raw.spriteUrl) npc.sprite = raw.spriteUrl;
   return errors.length ? { npc: null, errors } : { npc, errors };
+}
+
+/** Seuils de rareté (part des arrivées dans son premier lieu). */
+export const SEUIL_COMMUN = 0.04;
+export const SEUIL_RARE = 0.015;
+
+export function rareteFromPart(part: number): Rarete {
+  return part >= SEUIL_COMMUN ? 'commun' : part >= SEUIL_RARE ? 'rare' : 'legendaire';
+}
+
+/** Part des arrivées de ce client dans un lieu (son score ÷ somme des scores des clients de ce lieu). */
+export function partDans(npcs: readonly Pick<NpcDef, 'id' | 'poids' | 'lieux'>[], id: string, lieu: number): number {
+  const here = npcs.filter((n) => n.lieux.includes(lieu));
+  const total = here.reduce((a, n) => a + Math.max(0, n.poids), 0);
+  const me = here.find((n) => n.id === id);
+  return me && total > 0 ? Math.max(0, me.poids) / total : 0;
+}
+
+/** Calcule part et rareté de chaque client (dans son premier lieu). `forced` : ids dont npc.json impose la rareté. */
+export function computeRarity(npcs: NpcDef[], forced: ReadonlySet<string> = new Set()): void {
+  for (const n of npcs) {
+    n.part = partDans(npcs, n.id, n.lieux[0] ?? 1);
+    if (!forced.has(n.id)) n.rarete = rareteFromPart(n.part);
+  }
 }
 
 function byId<T extends { id: string }>(list: unknown, what: string): Record<string, T> {
@@ -115,13 +161,16 @@ export function prepareEquipment(d: EquipmentDef): EquipmentDef {
 export function buildContent(raw: RawContent): Content {
   const warnings: string[] = [];
   const npcs: Record<string, NpcDef> = {};
+  const forced = new Set<string>();
   for (const r of raw.npcs) {
     const { npc, errors } = validateNpc(r);
     warnings.push(...errors);
     if (!npc) continue;
+    if (isObj(r.json) && r.json['rarete'] !== undefined) forced.add(npc.id);
     if (!npc.sprite) warnings.push(`Client « ${npc.id} » : sprite.png manquant, un personnage de secours sera affiché.`);
     npcs[npc.id] = npc;
   }
+  computeRarity(Object.values(npcs), forced);
   const comportements = byId<ComportementDef>(raw.comportements, 'comportements.json');
   for (const npc of Object.values(npcs))
     if (!comportements[npc.comportement]) {

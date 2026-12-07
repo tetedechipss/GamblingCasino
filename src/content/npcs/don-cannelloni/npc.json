@@ -1,0 +1,36 @@
+{
+  "id": "don-cannelloni",
+  "nom": "Don Cannelloni",
+  "description": "On ne lui refuse rien. Surtout pas une chaise.",
+  "lieux": [4, 5, 6],
+  "qualiteMin": 3,
+  "poids": 3,
+  "budget": 400,
+  "generosite": 2.5,
+  "patience": 160,
+  "vitesse": 0.7,
+  "jeuxPreferes": ["roulette", "blackjack"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Je viens en ami. Pour l’instant.", "Joli casino. Ce serait dommage qu’il lui arrive quelque chose."],
+    "attente": ["Je n’aime pas attendre.", "Mes amis non plus n’aiment pas attendre."],
+    "depart": ["Je te ferai une offre que tu ne pourras pas oublier.", "On se reverra."],
+    "jackpot": ["Évidemment.", "La chance sait qui je suis."],
+    "grossePerte": ["Qui a réglé cette roulette ?", "Je vais demander à mes cousins de vérifier ça."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#e0b088",
+    "cheveux": "#d8d8e0",
+    "coiffure": "gomina",
+    "habit": "costume",
+    "haut": "#2a2a34",
+    "bas": "#2a2a34",
+    "motif": "fines-rayures",
+    "chapeau": "feutre",
+    "chapeauCouleur": "#1e1e2a",
+    "cravate": "#c4373b",
+    "moustache": "#d8d8e0",
+    "cigare": true
+  }
+}

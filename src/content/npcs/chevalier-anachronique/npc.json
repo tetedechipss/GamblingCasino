@@ -2,8 +2,7 @@
   "id": "chevalier-anachronique",
   "nom": "Chevalier Anachronique",
   "description": "S'est trompé de siècle. Met une éternité à traverser la salle, mais il a le temps.",
-  "rarete": "rare",
-  "lieuMin": 1,
+  "lieux": [1, 2, 3, 4, 5],
   "qualiteMin": 1,
   "poids": 2,
   "budget": 80,
@@ -15,7 +14,9 @@
   "repliques": {
     "arrivee": ["Oyez ! Où se trouve la taverne ?", "Clang. Clang. Clang."],
     "attente": ["Cette armure gratte terriblement.", "Par ma foi, quel étrange tournoi."],
-    "depart": ["Je retourne en l'an 1300.", "Mon destrier est garé en double file."]
+    "depart": ["Je retourne en l'an 1300.", "Mon destrier est garé en double file."],
+    "jackpot": ["Victoire ! Que l’on sonne les trompettes !", "Ce trésor sera digne d’une ballade."],
+    "grossePerte": ["Je suis vaincu… par une machine !", "Ma rançon est payée. Au centuple."]
   },
   "apparence": {
     "tete": "casque",

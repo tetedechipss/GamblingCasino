@@ -263,6 +263,42 @@ describe('clients spéciaux et collection', () => {
   });
 });
 
+describe('salles et jeux des clients', () => {
+  const solo = (id: string) => ({ ...c, npcs: { [id]: c.npcs[id]! } });
+  it('un client « seulement les machines à sous » ne s’assoit jamais au blackjack', () => {
+    const only = solo('gerard-des-cartons');
+    const s = newGame(3); // seulement le blackjack de départ
+    for (let i = 0; i < 4000; i++) step(s, only);
+    // pas de machine à sous : il ne vient même pas
+    expect(s.clients).toHaveLength(0);
+    let seated = 0;
+    // avec une machine à sous, il joue
+    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0 });
+    for (let i = 0; i < 4000; i++) {
+      step(s, only);
+      for (const k of s.clients) if (k.seat) expect(s.equipment.find((e) => e.uid === k.seat!.uid)!.defId).toBe('machine-a-sous');
+      seated += s.clients.filter((k) => k.seat).length;
+    }
+    expect(seated).toBeGreaterThan(0);
+  });
+  it('un client « de préférence » va ailleurs si son jeu manque', () => {
+    const only = solo('mamie-jackpot');
+    const s = newGame(3);
+    let seated = 0;
+    for (let i = 0; i < 4000; i++) {
+      step(s, only);
+      seated += s.clients.filter((k) => k.seat).length;
+    }
+    expect(seated).toBeGreaterThan(0);
+  });
+  it('un client absent des salles de la cave n’y vient jamais', () => {
+    const only = solo('don-cannelloni');
+    const s = newGame(3);
+    for (let i = 0; i < 4000; i++) step(s, only);
+    expect(s.clients).toHaveLength(0);
+  });
+});
+
 describe('déterminisme', () => {
   it('même graine = même partie', () => {
     const a = newGame(7);

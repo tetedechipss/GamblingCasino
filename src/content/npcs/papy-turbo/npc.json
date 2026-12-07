@@ -1,0 +1,34 @@
+{
+  "id": "papy-turbo",
+  "nom": "Papy Turbo",
+  "description": "Met dix minutes à traverser la salle. Mais quelle concentration à la machine !",
+  "lieux": [1, 2, 3],
+  "qualiteMin": 1,
+  "poids": 4,
+  "budget": 35,
+  "generosite": 1,
+  "patience": 260,
+  "vitesse": 0.35,
+  "jeuxPreferes": ["machine-a-sous"],
+  "jeuxExclusifs": true,
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Pardon… pardon… j’arrive…", "De mon temps, les machines avaient un levier."],
+    "attente": ["J’ai fait la guerre des files d’attente, moi.", "Je ne suis pas pressé. Je ne peux pas."],
+    "depart": ["Bon… je repars… ça va prendre un moment.", "À la semaine prochaine, si j’arrive à la porte."],
+    "jackpot": ["Turbo ! TURBO !", "Je vais m’offrir un déambulateur à moteur !"],
+    "grossePerte": ["À mon âge, on a vu pire.", "J’ai perdu mes lunettes. Et mon argent."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f2cfb0",
+    "cheveux": "#f4f4f8",
+    "coiffure": "degarni",
+    "haut": "#7a5232",
+    "bas": "#5a3a22",
+    "motif": "carreaux",
+    "lunettes": "rondes",
+    "moustache": "#f4f4f8",
+    "accessoire": "deambulateur"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "la-bande-du-samedi-soir",
+  "nom": "La Bande du Samedi Soir",
+  "description": "Trois copains, un seul portefeuille. Ils se disputent pour savoir qui joue.",
+  "lieux": [1, 2, 3],
+  "qualiteMin": 1,
+  "poids": 3,
+  "budget": 60,
+  "generosite": 1.4,
+  "patience": 70,
+  "vitesse": 1.2,
+  "jeuxPreferes": ["roulette", "blackjack"],
+  "comportement": "amene-ami",
+  "repliques": {
+    "arrivee": ["C’EST LE SAMEDI SOIR !", "On a dit qu’on rentrait à minuit. On a menti."],
+    "attente": ["C’est à qui de payer ?", "Pas toi, tu as déjà perdu."],
+    "depart": ["On va manger un kebab !", "Même heure samedi prochain ?"],
+    "jackpot": ["ON EST RICHES ! Enfin, IL est riche !", "Tournée générale de frites !"],
+    "grossePerte": ["Qui a eu cette idée ?! … Ah, c’est moi.", "On rentre à pied, les gars."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0c8a0",
+    "cheveux": "#3a2418",
+    "coiffure": "court",
+    "habit": "survetement",
+    "haut": "#2f62c4",
+    "bas": "#3a4458",
+    "chapeau": "visiere",
+    "chapeauCouleur": "#c4373b",
+    "bande": true
+  }
+}

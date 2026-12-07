@@ -1,0 +1,32 @@
+{
+  "id": "jean-star-de-la-tele",
+  "nom": "Jean, Star de la Télé",
+  "description": "Présentait un jeu télé en 1994. Le rappelle à tout le monde.",
+  "lieux": [4, 5, 6],
+  "qualiteMin": 3,
+  "poids": 3,
+  "budget": 300,
+  "generosite": 2,
+  "patience": 110,
+  "vitesse": 1,
+  "jeuxPreferes": ["roulette"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Vous me reconnaissez ? Si, si, vous me reconnaissez.", "Bonsoiiiir la France !"],
+    "attente": ["On reprend après la pub !", "En 1994, on ne me faisait pas attendre."],
+    "depart": ["C’était Jean, et à la semaine prochaine !", "À vous les studios !"],
+    "jackpot": ["ET C’EST GAGNÉ !", "Applaudissements, s’il vous plaît !"],
+    "grossePerte": ["Coupez ! On la refait.", "Ça, ça ne passera pas à l’antenne."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#e0b088",
+    "cheveux": "#3a2418",
+    "coiffure": "gomina",
+    "habit": "costume",
+    "haut": "#f4f4f8",
+    "bas": "#f4f4f8",
+    "cravate": "#ff5aa8",
+    "dentOr": true
+  }
+}

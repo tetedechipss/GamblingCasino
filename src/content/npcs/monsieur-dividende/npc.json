@@ -1,0 +1,33 @@
+{
+  "id": "monsieur-dividende",
+  "nom": "Monsieur Dividende",
+  "description": "Il ne joue pas : il « diversifie son portefeuille ».",
+  "lieux": [3, 4, 5, 6],
+  "qualiteMin": 2,
+  "poids": 4,
+  "budget": 250,
+  "generosite": 2,
+  "patience": 140,
+  "vitesse": 0.8,
+  "jeuxPreferes": ["roulette", "blackjack"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Mon conseiller m’a dit de prendre des risques.", "Bonsoir. Je suis ici pour affaires."],
+    "attente": ["Le temps, c’est de l’argent. Le mien.", "Mon cours de bourse descend pendant que j’attends."],
+    "depart": ["Excellent placement.", "Je repasserai au prochain trimestre."],
+    "jackpot": ["Un rendement tout à fait acceptable.", "Je vais le réinvestir. Ici."],
+    "grossePerte": ["Une simple correction du marché.", "Je dirai à mon comptable que c’était une œuvre de charité."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f2cfb0",
+    "cheveux": "#c8c8d0",
+    "coiffure": "degarni",
+    "habit": "costume",
+    "haut": "#3a4458",
+    "bas": "#3a4458",
+    "cravate": "#2f62c4",
+    "moustache": "#c8c8d0",
+    "accessoire": "canne"
+  }
+}

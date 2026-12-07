@@ -31,6 +31,9 @@ Pas de souci, ouvre simplement `http://localhost:5173/atelier` dans le navigateu
      L'atelier l'ajuste tout seul en 32×32 : il enlève le fond uni, ajoute un contour sombre et pose le personnage au sol.
      Coche **Retourner** si ton personnage regarde vers la gauche (il doit regarder vers la **droite**).
    - ou **Composer** : choisis corps, cheveux, habits, chapeau, accessoire et couleurs. Le bouton 🎲 **Au hasard** donne des idées.
+     Pour les humains : costume, blouson de cuir, survêtement, sweat à capuche, haillons, fourrure, thobe ; dreadlocks, cheveux en pétard, dégarni ;
+     bonnet rasta, casquette à l'envers, bandana, keffieh, casque de moto ; canne, déambulateur, mallette, bouteille, micro, guitare ;
+     cigare, cernes, dent en or, lunettes de soleil (dans « Lunettes »), et **En bande** (deux copains dessinés derrière lui, pour les groupes).
 5. Regarde l'**aperçu animé** : ton client marche, s'assoit sur un tabouret, se relève et repart, comme dans le jeu.
 6. Clique sur **Créer ce client**. Le message vert indique le dossier créé.
 7. Clique sur **Tester dans le jeu** : une partie d'essai s'ouvre où **seul ce client** vient jouer.
@@ -57,20 +60,32 @@ Les parties existantes ne cassent pas : il disparaît simplement du jeu.
 | Nom | `nom` | nom affiché | `"Mamie Jackpot"` |
 | Identifiant | `id` | identique au nom du dossier (minuscules, chiffres, tirets) | `"mamie-jackpot"` |
 | Description | `description` | phrase drôle de la collection | `"A vendu son dentier pour une dernière partie."` |
-| Rareté | `rarete` | `commun`, `rare` ou `legendaire` (affiché dans la collection) | `"rare"` |
-| Fréquence | `poids` | plus grand = vient plus souvent (Mamie : 10, La Baleine : 1) | `5` |
-| Premier lieu | `lieuMin` | 1 = cave, 2 = arrière-salle… 6 = Las Vegas | `1` |
+| Taux d'apparition | `poids` | score : plus grand = vient plus souvent (Mamie : 10, La Baleine : 1). On peut aussi taper un **pourcentage** : l'atelier calcule le score | `5` |
+| Salles où il vient | `lieux` | les salles cochées : 1 = cave, 2 = arrière-salle… 6 = Las Vegas (noms dans `src/content/salles.json`) | `[1, 2, 3]` |
 | Étoiles minimum | `qualiteMin` | qualité de clientèle exigée (1 à 5 étoiles) | `1` |
 | Budget | `budget` | dollars qu'il vient dépenser (multipliés par le lieu) | `40` |
 | Générosité | `generosite` | vitesse à laquelle il dépense (1 = normal, 2 = double) | `1.2` |
 | Patience | `patience` | secondes qu'il accepte de rester, attente comprise | `90` |
 | Vitesse de marche | `vitesse` | 1 = normal, 0,4 = très lent | `0.8` |
-| Jeux préférés | `jeuxPreferes` | il cherche d'abord une place à ces jeux : `blackjack`, `machine-a-sous`, `roulette` | `["roulette"]` |
+| Jeux | `jeuxPreferes` | ses jeux : `blackjack`, `machine-a-sous`, `roulette`. Liste vide = il joue à tout | `["machine-a-sous"]` |
+| Seulement ces jeux | `jeuxExclusifs` | `true` = il ne joue **qu'à** ces jeux (s'il n'y en a aucun dans le casino, il ne vient pas) ; `false` = de préférence, sinon ailleurs | `true` |
 | Comportement | `comportement` | effet spécial, voir plus bas | `"normal"` |
-| Répliques | `repliques` | phrases des bulles : `arrivee`, `attente`, `depart` | voir les clients existants |
+| Répliques | `repliques` | phrases des bulles : `arrivee`, `attente`, `depart`, `jackpot` (gros gain), `grossePerte` (très grosse perte). Les deux dernières serviront aux événements de la phase 3 | voir les clients existants |
 | (Composer) | `apparence` | la composition faite dans l'atelier, pour pouvoir la retoucher. Le jeu l'ignore. | |
 
-Attention : dans la cave, la clientèle a **1 étoile** au maximum. Un client à 2 étoiles minimum ou au lieu 2 ne viendra qu'après le déménagement (phase 3).
+Attention : dans la cave, la clientèle a **1 étoile** au maximum. Un client à 2 étoiles minimum, ou qui n'a pas la salle 1 cochée, ne viendra qu'après le déménagement (phase 3).
+
+### Rareté : calculée toute seule
+
+Tu ne choisis plus « commun / rare / légendaire » : tu règles le **taux d'apparition**, et la rareté affichée dans la collection en découle.
+Le pourcentage = la chance que le prochain client qui entre soit celui-là, dans la **première salle cochée**.
+
+- **Commun** : 4 % ou plus
+- **Rare** : de 1,5 % à 4 %
+- **Légendaire** : moins de 1,5 %
+
+Ce pourcentage dépend aussi des autres clients : ajouter beaucoup de clients dans la cave fait baisser la part de chacun.
+L'atelier affiche le pourcentage dans chaque salle cochée, à jour pendant que tu tapes.
 
 ### Comportements
 

@@ -14,7 +14,7 @@ const testNpc = import.meta.env.DEV ? new URLSearchParams(location.search).get('
 const testMode = !!testNpc && !!content.npcs[testNpc];
 if (testMode) {
   for (const n of Object.values(content.npcs)) n.poids = n.id === testNpc ? 1 : 0;
-  Object.assign(content.npcs[testNpc]!, { lieuMin: 1, qualiteMin: 1 });
+  Object.assign(content.npcs[testNpc]!, { lieux: [1, 2, 3, 4, 5, 6], qualiteMin: 1 });
 }
 
 const session = new Session(content, testMode ? null : (globalThis.localStorage ?? null));

@@ -163,8 +163,7 @@ En tant que créateur, je veux ajouter et modifier des clients **sans toucher au
   "id": "mamie-jackpot",
   "nom": "Mamie Jackpot",
   "description": "A vendu son dentier pour une dernière partie.",
-  "rarete": "commun",
-  "lieuMin": 1,
+  "lieux": [1, 2, 3, 4],
   "qualiteMin": 1,
   "poids": 10,
   "budget": 40,
@@ -172,10 +171,13 @@ En tant que créateur, je veux ajouter et modifier des clients **sans toucher au
   "patience": 90,
   "vitesse": 0.7,
   "jeuxPreferes": ["machine-a-sous"],
+  "jeuxExclusifs": false,
   "comportement": "normal",
-  "repliques": { "arrivee": ["Poussez-vous, jeunesse !"], "attente": ["Je rajeunis pas."], "depart": ["À demain !"] }
+  "repliques": { "arrivee": ["Poussez-vous, jeunesse !"], "attente": ["Je rajeunis pas."], "depart": ["À demain !"], "jackpot": ["J'ai gagné !"], "grossePerte": ["Ma retraite…"] }
 }
 ```
+
+`lieux` : les salles où il vient (1 = cave … 6 = Las Vegas, voir `src/content/salles.json`). `poids` : son taux d'apparition ; la rareté (commun, rare, légendaire) en est déduite. `jeuxExclusifs: true` : il ne joue qu'à ses `jeuxPreferes`.
 
 **Image `sprite.png`, deux formats acceptés :**
 - **Simple :** une seule image de 32×32, fond transparent. Le jeu l'anime lui-même (rebond, balancement, miroir gauche/droite).

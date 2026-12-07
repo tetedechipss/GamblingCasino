@@ -1,0 +1,35 @@
+{
+  "id": "lil-jeton",
+  "nom": "Lil’ Jeton",
+  "description": "Son dernier album s’appelle « Jetons ». Le précédent aussi.",
+  "lieux": [2, 3, 4, 5],
+  "qualiteMin": 2,
+  "poids": 4,
+  "budget": 180,
+  "generosite": 2,
+  "patience": 90,
+  "vitesse": 1.1,
+  "jeuxPreferes": ["roulette", "machine-a-sous"],
+  "comportement": "amene-ami",
+  "repliques": {
+    "arrivee": ["Yo ! Lil’ Jeton dans la place !", "Faites du bruit pour moi !"],
+    "attente": ["J’attends pas, j’écris un couplet.", "Ça rime avec « attente »… « détente » ?"],
+    "depart": ["Peace !", "Je file au studio."],
+    "jackpot": ["Ding ding ding, c’est le son de mon succès !", "Ça, c’est le clip de mon prochain single !"],
+    "grossePerte": ["Je vais en faire une chanson triste.", "Même ma chaîne est en plaqué."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#6a4430",
+    "cheveux": "#1a1418",
+    "coiffure": "court",
+    "habit": "survetement",
+    "haut": "#e0702a",
+    "bas": "#e0702a",
+    "chapeau": "casquette-envers",
+    "chapeauCouleur": "#1e1e2a",
+    "collier": "#f8d870",
+    "dentOr": true,
+    "accessoire": "micro"
+  }
+}

@@ -282,7 +282,10 @@ function whereNpc(session: Session, n: NpcDef): string {
   const s = session.state;
   const c = session.content;
   const v = G.venueOf(s, c);
-  if (n.lieuMin > v.numero) return 'Fréquente des lieux plus prestigieux. Déménage pour le rencontrer.';
+  if (!n.lieux.includes(v.numero))
+    return n.lieux.some((l) => l > v.numero)
+      ? 'Fréquente des lieux plus prestigieux. Déménage pour le rencontrer.'
+      : 'Ne fréquente plus des lieux aussi chics que le tien.';
   if (n.qualiteMin > G.quality(s, c).stars) return `Ne vient que si ta clientèle atteint ${'★'.repeat(n.qualiteMin)}.`;
   return 'Peut passer ici. Patience…';
 }
@@ -295,7 +298,7 @@ function Collection({ session }: { session: Session }) {
   const [discovered] = useState(() => session.discovered.get());
   useEffect(() => session.discovered.set([]), [session]);
   const list = Object.values(c.npcs).sort(
-    (a, b) => a.lieuMin - b.lieuMin || RARETE_ORDRE[a.rarete] - RARETE_ORDRE[b.rarete] || a.qualiteMin - b.qualiteMin || a.nom.localeCompare(b.nom, 'fr'),
+    (a, b) => (a.lieux[0] ?? 1) - (b.lieux[0] ?? 1) || RARETE_ORDRE[a.rarete] - RARETE_ORDRE[b.rarete] || a.qualiteMin - b.qualiteMin || a.nom.localeCompare(b.nom, 'fr'),
   );
   const seenCount = list.filter((n) => s.seen[n.id]).length;
   const gameName = (id: string) => c.equipment[id]?.nom.split(' ').slice(0, 3).join(' ') ?? id;
@@ -322,7 +325,11 @@ function Collection({ session }: { session: Session }) {
                     Budget {formatMoney(n.budget * G.venueOf(s, c).multiplicateur)} · Générosité ×{formatNumber(n.generosite)} · Patience {Math.round(n.patience)} s ·
                     Vitesse ×{formatNumber(n.vitesse)}
                   </p>
-                  {n.jeuxPreferes.length > 0 && <p class="stats dim">Adore : {n.jeuxPreferes.map(gameName).join(', ')}</p>}
+                  {n.jeuxPreferes.length > 0 && (
+                    <p class="stats dim">
+                      {n.jeuxExclusifs ? 'Ne joue qu’à' : 'Adore'} : {n.jeuxPreferes.map(gameName).join(', ')}
+                    </p>
+                  )}
                   {special?.actif && special.joueur && <p class="stats special">{special.joueur}</p>}
                   <p class="stats dim">
                     Venu {seen} fois

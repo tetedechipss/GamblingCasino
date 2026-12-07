@@ -2,8 +2,7 @@
   "id": "plombier-egare",
   "nom": "Le Plombier Égaré",
   "description": "Croit qu'on l'a appelé pour réparer l'évier. Cherche encore l'évier.",
-  "rarete": "commun",
-  "lieuMin": 1,
+  "lieux": [1, 2, 3],
   "qualiteMin": 1,
   "poids": 6,
   "budget": 35,
@@ -15,7 +14,9 @@
   "repliques": {
     "arrivee": ["C'est ici, l'évier qui fuit ?", "On m'a appelé pour une fuite."],
     "attente": ["Elle fuit où, cette machine ?", "Je facture le déplacement, hein."],
-    "depart": ["Bon, l'évier, c'était pas ici.", "Je repasse avec mon devis."]
+    "depart": ["Bon, l'évier, c'était pas ici.", "Je repasse avec mon devis."],
+    "jackpot": ["Ça coule à flots !", "Enfin un tuyau qui rapporte."],
+    "grossePerte": ["Tout est parti dans les canalisations.", "Fuite majeure dans le portefeuille."]
   },
   "apparence": {
     "tete": "humain",

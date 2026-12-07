@@ -3,7 +3,7 @@
 // Usage : lancer `npm run dev` dans un terminal, puis `npm run check` dans un autre.
 // Les captures d'écran vont dans test-results/.
 import { chromium, devices, type Browser, type Page } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { Pix, hex } from './art/pixels.ts';
 import { toPNG } from './art/png.ts';
 
@@ -172,7 +172,8 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(300);
   const count = (await page.textContent('[data-testid=collection-count]')) ?? '';
   const seen = await page.evaluate(() => Object.keys((window as unknown as Win).__session.state.seen).length);
-  if (!count.includes(`${seen} / 12`)) errors.push(`[test] collection : « ${count} » alors que ${seen} clients ont été vus`);
+  const total = readdirSync('src/content/npcs').filter((d) => existsSync(`src/content/npcs/${d}/npc.json`)).length;
+  if (!count.includes(`${seen} / ${total}`)) errors.push(`[test] collection : « ${count} » alors que ${seen} clients ont été vus`);
   await page.screenshot({ path: `${OUT}/${name}-10-collection.png` });
   console.log(`${name} : ${count.trim()}`);
   await page.keyboard.press('Escape');

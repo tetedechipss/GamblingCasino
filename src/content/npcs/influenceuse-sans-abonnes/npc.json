@@ -2,8 +2,7 @@
   "id": "influenceuse-sans-abonnes",
   "nom": "Influenceuse Sans Abonnés",
   "description": "Filme tout en direct pour ses zéro abonnés. Amène parfois quelqu'un.",
-  "rarete": "commun",
-  "lieuMin": 1,
+  "lieux": [1, 2, 3, 4, 5, 6],
   "qualiteMin": 1,
   "poids": 6,
   "budget": 40,
@@ -15,7 +14,9 @@
   "repliques": {
     "arrivee": ["Coucou les abonnés ! Enfin… l'abonné.", "Lien en bio, tout le monde !"],
     "attente": ["Y a pas de réseau dans cette cave ?", "Ça fera un super contenu."],
-    "depart": ["Pensez à liker la cave !", "Je fais un live depuis le trottoir."]
+    "depart": ["Pensez à liker la cave !", "Je fais un live depuis le trottoir."],
+    "jackpot": ["STORY ! STORY ! Quelqu’un filme ?!", "Ça, ça va faire au moins trois likes."],
+    "grossePerte": ["On coupe ça au montage.", "Désabonnez-vous, je le mérite."]
   },
   "apparence": {
     "tete": "humain",

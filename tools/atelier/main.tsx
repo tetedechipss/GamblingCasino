@@ -4,8 +4,8 @@ import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import comportementsData from '../../src/content/comportements.json';
 import equipmentData from '../../src/content/equipment.json';
-import venuesData from '../../src/content/venues.json';
-import { RARETES, validateNpc } from '../../src/sim/content.ts';
+import sallesData from '../../src/content/salles.json';
+import { partDans, rareteFromPart, validateNpc } from '../../src/sim/content.ts';
 import type { ComportementDef, Rarete } from '../../src/sim/types.ts';
 import { CHOIX, drawCharacter, type CharSpec } from '../art/characters.ts';
 import { hasTransparency, looksLikeSheet, prepareImport, type ImportOptions, type Rgba } from './image.ts';
@@ -29,7 +29,7 @@ function recentSave(): string | null {
 }
 const comportements = comportementsData as ComportementDef[];
 const jeux = (equipmentData as { id: string; nom: string; categorie: string }[]).filter((e) => e.categorie !== 'deco');
-const venues = venuesData as { numero: number; nom: string; qualiteMax: number }[];
+const salles = sallesData as { numero: number; nom: string }[];
 const RARETE_NOM: Record<Rarete, string> = { commun: 'Commun', rare: 'Rare', legendaire: 'Légendaire' };
 
 interface Entry {
@@ -44,8 +44,7 @@ interface Form {
   id: string;
   nom: string;
   description: string;
-  rarete: Rarete;
-  lieuMin: string;
+  lieux: number[];
   qualiteMin: string;
   poids: string;
   budget: string;
@@ -53,10 +52,13 @@ interface Form {
   patience: string;
   vitesse: string;
   jeuxPreferes: string[];
+  jeuxExclusifs: boolean;
   comportement: string;
   arrivee: string;
   attente: string;
   depart: string;
+  jackpot: string;
+  grossePerte: string;
 }
 
 type ImageMode =
@@ -68,8 +70,7 @@ const EMPTY_FORM: Form = {
   id: '',
   nom: '',
   description: '',
-  rarete: 'commun',
-  lieuMin: '1',
+  lieux: [1, 2, 3],
   qualiteMin: '1',
   poids: '5',
   budget: '40',
@@ -77,11 +78,39 @@ const EMPTY_FORM: Form = {
   patience: '90',
   vitesse: '1',
   jeuxPreferes: [],
+  jeuxExclusifs: false,
   comportement: 'normal',
   arrivee: '',
   attente: '',
   depart: '',
+  jackpot: '',
+  grossePerte: '',
 };
+
+const REPLIQUES = [
+  ['arrivee', 'En arrivant'],
+  ['attente', 'En attendant'],
+  ['depart', 'En partant'],
+  ['jackpot', 'Gros gain (jackpot)'],
+  ['grossePerte', 'Très grosse perte'],
+] as const;
+
+/** Salles d'un npc.json : « lieux », ou l'ancien « lieuMin » (de ce lieu jusqu'à Las Vegas). */
+function lieuxOf(j: Record<string, unknown> | null): number[] {
+  if (!j) return [];
+  if (Array.isArray(j['lieux'])) return (j['lieux'] as unknown[]).filter((x): x is number => typeof x === 'number');
+  const min = typeof j['lieuMin'] === 'number' ? j['lieuMin'] : 1;
+  return [1, 2, 3, 4, 5, 6].filter((n) => n >= min);
+}
+
+const poidsOf = (j: Record<string, unknown> | null) => (j && typeof j['poids'] === 'number' ? j['poids'] : 0);
+
+/** Pourcentage arrondi lisible : 12 %, 3,5 %, 0,4 %. */
+function pct(part: number): string {
+  const v = part * 100;
+  const r = v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
+  return `${String(r).replace('.', ',')} %`;
+}
 
 // ---------- Outils ----------
 
@@ -101,8 +130,7 @@ function formFromJson(id: string, j: Record<string, unknown>): Form {
     id,
     nom: str('nom'),
     description: str('description'),
-    rarete: RARETES.includes(j['rarete'] as Rarete) ? (j['rarete'] as Rarete) : 'commun',
-    lieuMin: n('lieuMin', '1'),
+    lieux: lieuxOf(j),
     qualiteMin: n('qualiteMin', '1'),
     poids: n('poids', '5'),
     budget: n('budget', '40'),
@@ -110,10 +138,13 @@ function formFromJson(id: string, j: Record<string, unknown>): Form {
     patience: n('patience', '90'),
     vitesse: n('vitesse', '1'),
     jeuxPreferes: Array.isArray(j['jeuxPreferes']) ? (j['jeuxPreferes'] as unknown[]).filter((x): x is string => typeof x === 'string') : [],
+    jeuxExclusifs: j['jeuxExclusifs'] === true,
     comportement: str('comportement', 'normal'),
     arrivee: ls('arrivee'),
     attente: ls('attente'),
     depart: ls('depart'),
+    jackpot: ls('jackpot'),
+    grossePerte: ls('grossePerte'),
   };
 }
 
@@ -123,8 +154,7 @@ function jsonFromForm(f: Form, base: Record<string, unknown> | null, apparence: 
     id: f.id,
     nom: f.nom.trim(),
     description: f.description.trim(),
-    rarete: f.rarete,
-    lieuMin: num(f.lieuMin),
+    lieux: [...f.lieux].sort((a, b) => a - b),
     qualiteMin: num(f.qualiteMin),
     poids: num(f.poids),
     budget: num(f.budget),
@@ -132,9 +162,19 @@ function jsonFromForm(f: Form, base: Record<string, unknown> | null, apparence: 
     patience: num(f.patience),
     vitesse: num(f.vitesse),
     jeuxPreferes: f.jeuxPreferes,
+    jeuxExclusifs: f.jeuxPreferes.length > 0 && f.jeuxExclusifs,
     comportement: f.comportement,
-    repliques: { arrivee: lines(f.arrivee), attente: lines(f.attente), depart: lines(f.depart) },
+    repliques: {
+      arrivee: lines(f.arrivee),
+      attente: lines(f.attente),
+      depart: lines(f.depart),
+      jackpot: lines(f.jackpot),
+      grossePerte: lines(f.grossePerte),
+    },
   };
+  // anciens champs remplacés par « lieux » et par la rareté calculée
+  delete out['lieuMin'];
+  delete out['rarete'];
   // null = image importée : l'ancienne composition ne correspond plus. undefined = on garde ce qu'il y avait.
   if (apparence === null) delete out['apparence'];
   else if (apparence) out['apparence'] = apparence;
@@ -157,7 +197,7 @@ function randomSpec(): CharSpec {
     habit: Math.random() < 0.75 ? 'normal' : pickOne(keysOf(CHOIX.habit)),
     haut: pickOne(CLOTH),
     bas: pickOne(['#2a2a34', '#3a4458', '#5a3a22', '#4a4a5a', '#f4f4f8']),
-    motif: Math.random() < 0.7 ? 'aucun' : pickOne(['fleurs', 'rayures'] as const),
+    motif: Math.random() < 0.7 ? 'aucun' : pickOne(keysOf(CHOIX.motif).filter((m) => m !== 'aucun')),
     chapeau: Math.random() < 0.5 ? 'aucun' : pickOne(keysOf(CHOIX.chapeau)),
     chapeauCouleur: pickOne(CLOTH),
     lunettes: Math.random() < 0.6 ? 'aucune' : pickOne(['rondes', 'soleil'] as const),
@@ -167,6 +207,7 @@ function randomSpec(): CharSpec {
   if (Math.random() < 0.15) spec.barbe = spec.cheveux;
   if (Math.random() < 0.15) spec.moustache = spec.cheveux;
   if (Math.random() < 0.1) spec.cape = '#141018';
+  if (Math.random() < 0.1) spec.cigare = true;
   return spec;
 }
 
@@ -352,6 +393,31 @@ function Atelier() {
     }
   }
 
+  // Taux d'apparition : ce client (avec les valeurs du formulaire) parmi tous les autres.
+  const others = entries.filter((e) => e.json && e.id !== current).map((e) => ({ id: e.id, poids: poidsOf(e.json), lieux: lieuxOf(e.json) }));
+  const me = { id: '\u0000moi', poids: Math.max(0, num(form.poids) || 0), lieux: form.lieux };
+  const all = [...others, me];
+  const partIn = (lieu: number) => partDans(all, me.id, lieu);
+  const firstLieu = [...form.lieux].sort((a, b) => a - b)[0];
+  const myPart = firstLieu ? partIn(firstLieu) : 0;
+  const othersIn = (lieu: number) => others.filter((o) => o.lieux.includes(lieu)).reduce((a, o) => a + Math.max(0, o.poids), 0);
+  const [pctText, setPctText] = useState<string | null>(null); // saisie en cours dans la case %
+  const setPercent = (text: string) => {
+    setPctText(text);
+    const p = num(text);
+    if (!firstLieu || !Number.isFinite(p) || p <= 0 || p >= 100) return;
+    const w = othersIn(firstLieu);
+    // part = poids / (poids + W)  ⇒  poids = p·W / (100 − p)
+    const poids = w > 0 ? (p * w) / (100 - p) : 10;
+    set({ poids: String(Math.max(0.1, Math.round(poids * 10) / 10)) });
+  };
+  const rarityOfEntry = (e: Entry): Rarete => {
+    if (!e.json) return 'commun';
+    const list = entries.filter((q) => q.json).map((q) => ({ id: q.id, poids: poidsOf(q.json), lieux: lieuxOf(q.json) }));
+    const l = lieuxOf(e.json).sort((a, b) => a - b)[0] ?? 1;
+    return rareteFromPart(partDans(list, e.id, l));
+  };
+
   const problems = (e: Entry): string[] => {
     if (!e.json) return [e.erreur ?? 'illisible'];
     const p = validateNpc({ folder: e.id, json: e.json }).errors;
@@ -385,7 +451,7 @@ function Atelier() {
               <span class="mini">{e.sprite ? <img src={e.sprite} alt="" /> : '?'}</span>
               <span class="label">
                 {(e.json?.['nom'] as string | undefined) ?? e.id}
-                <small>{p.length ? `⚠ ${p[0]}` : RARETE_NOM[(e.json?.['rarete'] as Rarete) ?? 'commun'] ?? ''}</small>
+                <small>{p.length ? `⚠ ${p[0]}` : RARETE_NOM[rarityOfEntry(e)]}</small>
               </span>
             </button>
           );
@@ -423,24 +489,31 @@ function Atelier() {
           <textarea rows={2} value={form.description} onInput={(e) => set({ description: e.currentTarget.value })} data-testid="champ-description" />
         </Field>
         <div class="grid">
-          <Field label="Rareté">
-            <select value={form.rarete} onChange={(e) => set({ rarete: e.currentTarget.value as Rarete })}>
-              {RARETES.map((r) => (
-                <option value={r}>{RARETE_NOM[r]}</option>
-              ))}
-            </select>
+          <Field label="Taux d'apparition (score)" help="Plus grand = vient plus souvent. Mamie : 10, La Baleine : 1.">
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              value={form.poids}
+              onInput={(e) => {
+                setPctText(null);
+                set({ poids: e.currentTarget.value });
+              }}
+              data-testid="champ-poids"
+            />
           </Field>
-          <Field label="Fréquence" help="Plus grand = vient plus souvent (Mamie : 10).">
-            <input type="number" min="0" step="1" value={form.poids} onInput={(e) => set({ poids: e.currentTarget.value })} />
-          </Field>
-          <Field label="Premier lieu" help="Où il commence à venir.">
-            <select value={form.lieuMin} onChange={(e) => set({ lieuMin: e.currentTarget.value })}>
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <option value={String(n)}>
-                  {n} · {venues.find((v) => v.numero === n)?.nom ?? (n === 6 ? 'Las Vegas' : `lieu n° ${n}`)}
-                </option>
-              ))}
-            </select>
+          <Field label="… ou en pourcentage" help={firstLieu ? `Chance que le prochain client soit lui, salle ${firstLieu}.` : 'Coche au moins une salle.'}>
+            <input
+              type="number"
+              min="0.1"
+              max="99"
+              step="0.1"
+              disabled={!firstLieu}
+              value={pctText ?? (firstLieu ? String(Math.round(myPart * 1000) / 10) : '')}
+              onInput={(e) => setPercent(e.currentTarget.value)}
+              onBlur={() => setPctText(null)}
+              data-testid="champ-pourcent"
+            />
           </Field>
           <Field label="Étoiles minimum" help="Qualité de clientèle exigée.">
             <select value={form.qualiteMin} onChange={(e) => set({ qualiteMin: e.currentTarget.value })}>
@@ -462,7 +535,41 @@ function Atelier() {
             <input type="number" min="0.1" max="10" step="0.1" value={form.vitesse} onInput={(e) => set({ vitesse: e.currentTarget.value })} />
           </Field>
         </div>
-        <Field label="Jeux préférés" help="Il cherche d'abord une place à ces jeux.">
+        <Field
+          label="Salles où il vient"
+          help={
+            form.lieux.length
+              ? `Rareté calculée : ${RARETE_NOM[rareteFromPart(myPart)]} (${pct(myPart)} des clients dans sa première salle). Commun dès ${pct(0.04)}, rare dès ${pct(0.015)}, légendaire en dessous.`
+              : "Coche au moins une salle, sinon il ne viendra jamais."
+          }
+        >
+          <div class="checks salles">
+            {salles.map((v) => (
+              <label class="check" key={v.numero}>
+                <input
+                  type="checkbox"
+                  checked={form.lieux.includes(v.numero)}
+                  onChange={(e) =>
+                    set({ lieux: e.currentTarget.checked ? [...form.lieux, v.numero] : form.lieux.filter((x) => x !== v.numero) })
+                  }
+                  data-testid={`salle-${v.numero}`}
+                />
+                {v.numero} · {v.nom}
+                {form.lieux.includes(v.numero) && <small class="pct">{pct(partIn(v.numero))}</small>}
+              </label>
+            ))}
+          </div>
+        </Field>
+        <Field
+          label="Jeux"
+          help={
+            form.jeuxPreferes.length === 0
+              ? 'Aucun coché : il joue à tout.'
+              : form.jeuxExclusifs
+                ? "Il ne joue qu'à ces jeux. S'il n'y a pas de place, il attend puis repart."
+                : "Il cherche d'abord une place à ces jeux, sinon il va ailleurs."
+          }
+        >
           <div class="checks">
             {jeux.map((g) => (
               <label class="check">
@@ -477,6 +584,18 @@ function Atelier() {
               </label>
             ))}
           </div>
+          {form.jeuxPreferes.length > 0 && (
+            <div class="checks">
+              <label class="check">
+                <input type="radio" name="exclusif" checked={!form.jeuxExclusifs} onChange={() => set({ jeuxExclusifs: false })} />
+                De préférence
+              </label>
+              <label class="check">
+                <input type="radio" name="exclusif" checked={form.jeuxExclusifs} onChange={() => set({ jeuxExclusifs: true })} data-testid="seulement" />
+                Seulement ces jeux
+              </label>
+            </div>
+          )}
         </Field>
         <Field label="Comportement" help={comportements.find((c) => c.id === form.comportement)?.description ?? ''}>
           <select value={form.comportement} onChange={(e) => set({ comportement: e.currentTarget.value })}>
@@ -490,15 +609,11 @@ function Atelier() {
         </Field>
         <h3>Répliques (une phrase par ligne)</h3>
         <div class="grid three">
-          <Field label="En arrivant">
-            <textarea rows={3} value={form.arrivee} onInput={(e) => set({ arrivee: e.currentTarget.value })} />
-          </Field>
-          <Field label="En attendant">
-            <textarea rows={3} value={form.attente} onInput={(e) => set({ attente: e.currentTarget.value })} />
-          </Field>
-          <Field label="En partant">
-            <textarea rows={3} value={form.depart} onInput={(e) => set({ depart: e.currentTarget.value })} />
-          </Field>
+          {REPLIQUES.map(([k, label]) => (
+            <Field label={label} key={k} help={k === 'jackpot' || k === 'grossePerte' ? 'Pour les futurs événements (phase 3).' : undefined}>
+              <textarea rows={3} value={form[k]} onInput={(e) => set({ [k]: e.currentTarget.value })} />
+            </Field>
+          ))}
         </div>
       </main>
 
@@ -653,6 +768,11 @@ function Composer({ spec, onChange }: { spec: CharSpec; onChange: (s: CharSpec) 
       </span>
     </Field>
   );
+  const flag = (key: 'crocs' | 'cigare' | 'cernes' | 'dentOr' | 'bande', label: string) => (
+    <Field label={label}>
+      <input type="checkbox" checked={!!spec[key]} onChange={(e) => up({ [key]: e.currentTarget.checked || undefined })} data-testid={`flag-${key}`} />
+    </Field>
+  );
   return (
     <div class="composer">
       <div class="row-btns">
@@ -686,9 +806,11 @@ function Composer({ spec, onChange }: { spec: CharSpec; onChange: (s: CharSpec) 
         {optional('barbe', 'Barbe', '#4a2a18')}
         {optional('moustache', 'Moustache', '#4a2a18')}
         {optional('cape', 'Cape', '#141018')}
-        <Field label="Crocs">
-          <input type="checkbox" checked={!!spec.crocs} onChange={(e) => up({ crocs: e.currentTarget.checked || undefined })} />
-        </Field>
+        {flag('crocs', 'Crocs')}
+        {flag('cigare', 'Cigare')}
+        {flag('cernes', 'Cernes')}
+        {flag('dentOr', 'Dent en or')}
+        {flag('bande', 'En bande (2 copains)')}
       </div>
     </div>
   );

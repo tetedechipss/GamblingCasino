@@ -1,0 +1,34 @@
+{
+  "id": "cheikh-al-fortuna",
+  "nom": "Cheikh Al-Fortuna",
+  "description": "A voulu acheter le casino. Puis la ville. Puis il a préféré jouer.",
+  "lieux": [5, 6],
+  "qualiteMin": 4,
+  "poids": 2,
+  "budget": 1500,
+  "generosite": 4,
+  "patience": 220,
+  "vitesse": 0.8,
+  "jeuxPreferes": ["roulette", "blackjack"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Charmant. Combien pour l’ensemble ?", "Mon jet attend. Il a l’habitude."],
+    "attente": ["Je pourrais acheter la file d’attente.", "On m’a dit que c’était le meilleur casino. On verra."],
+    "depart": ["Je reviendrai. Peut-être avec le casino d’en face.", "Merci pour l’accueil, mon ami."],
+    "jackpot": ["Excellent ! Champagne pour toute la salle !", "Je vais offrir un stade à mon cousin."],
+    "grossePerte": ["Ce n’est rien. J’ai d’autres puits.", "Mon conseiller va froncer un sourcil."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#c89070",
+    "cheveux": "#1a1418",
+    "coiffure": "court",
+    "habit": "thobe",
+    "haut": "#f4f4f8",
+    "bas": "#f4f4f8",
+    "chapeau": "keffieh",
+    "chapeauCouleur": "#f4f4f8",
+    "barbe": "#1a1418",
+    "lunettes": "soleil"
+  }
+}

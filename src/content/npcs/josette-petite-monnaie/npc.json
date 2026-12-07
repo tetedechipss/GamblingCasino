@@ -1,0 +1,33 @@
+{
+  "id": "josette-petite-monnaie",
+  "nom": "Josette Petite-Monnaie",
+  "description": "Compte ses centimes un par un. À voix haute.",
+  "lieux": [1, 2],
+  "qualiteMin": 1,
+  "poids": 4,
+  "budget": 15,
+  "generosite": 0.7,
+  "patience": 160,
+  "vitesse": 0.7,
+  "jeuxPreferes": ["machine-a-sous"],
+  "jeuxExclusifs": true,
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Un, deux, trois centimes…", "Bonsoir, mon trésor. Je parle à ma pièce."],
+    "attente": ["Quatre, cinq centimes…", "Mon caddie est garé devant, ne le touchez pas."],
+    "depart": ["Je garde la dernière pièce pour demain.", "Au revoir, mes machines."],
+    "jackpot": ["Je vais pouvoir m’acheter un caddie neuf !", "Ça fait beaucoup de centimes, ça !"],
+    "grossePerte": ["Il me reste… un bouton.", "Tant pis, j’étais pauvre avant, je le suis encore."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0c8a0",
+    "cheveux": "#d8d8e0",
+    "coiffure": "court",
+    "habit": "haillons",
+    "haut": "#8a4aa8",
+    "bas": "#5a3a22",
+    "chapeau": "bonnet",
+    "chapeauCouleur": "#c4373b"
+  }
+}

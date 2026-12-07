@@ -495,7 +495,11 @@ function freeSeats(s: GameState, c: Content): { uid: number; index: number; defI
 function spawnClient(s: GameState, c: Content, ev: SimEvent[]): void {
   const v = venueOf(s, c);
   const stars = quality(s, c).stars;
-  const eligible = Object.values(c.npcs).filter((n) => n.lieuMin <= v.numero && n.qualiteMin <= stars);
+  // Un client qui ne joue qu'à certains jeux ne vient pas si le casino n'en a aucun.
+  const games = new Set(s.equipment.map((e) => e.defId));
+  const eligible = Object.values(c.npcs).filter(
+    (n) => n.lieux.includes(v.numero) && n.qualiteMin <= stars && (!n.jeuxExclusifs || n.jeuxPreferes.some((g) => games.has(g))),
+  );
   const npc = pickWeighted(s, eligible, (n) => n.poids);
   if (!npc) return;
   const door = center(doorCell(v));
@@ -520,8 +524,9 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[]): void {
   ev.push({ type: 'client-arrive', clientId: cl.id });
 
   const free = freeSeats(s, c);
-  const liked = free.filter((f) => npc.jeuxPreferes.includes(f.defId));
-  const seat = pick(s, liked.length ? liked : free);
+  // Sans jeu préféré, il joue partout. Avec « jeuxExclusifs », il ne s'assoit qu'à ses jeux préférés.
+  const liked = npc.jeuxPreferes.length ? free.filter((f) => npc.jeuxPreferes.includes(f.defId)) : free;
+  const seat = pick(s, liked.length || npc.jeuxExclusifs ? liked : free);
   if (seat) {
     cl.seat = { uid: seat.uid, index: seat.index };
     repathClient(s, c, cl);

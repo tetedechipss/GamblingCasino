@@ -1,0 +1,31 @@
+{
+  "id": "papa-decouvert",
+  "nom": "Papa Découvert",
+  "description": "Il est « parti acheter du pain ». Il y a trois heures.",
+  "lieux": [1, 2, 3],
+  "qualiteMin": 1,
+  "poids": 6,
+  "budget": 25,
+  "generosite": 0.9,
+  "patience": 70,
+  "vitesse": 1.1,
+  "jeuxPreferes": [],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Juste une partie, et après je rentre.", "Si ma femme appelle, je suis à la boulangerie."],
+    "attente": ["La boulangerie ferme dans dix minutes…", "Mon téléphone vibre. Je ne regarde pas."],
+    "depart": ["Bon, il me faut du pain, quelque part.", "Je dirai qu’il y avait la queue."],
+    "jackpot": ["Les vacances au camping sont sauvées !", "Je rapporte DEUX baguettes !"],
+    "grossePerte": ["Je vais dire que je me suis fait voler.", "Pas de vacances cette année, les enfants."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f2cfb0",
+    "cheveux": "#6a4428",
+    "coiffure": "degarni",
+    "haut": "#c4373b",
+    "bas": "#3a4458",
+    "motif": "carreaux",
+    "moustache": "#6a4428"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "sandra-becane",
+  "nom": "Sandra Bécane",
+  "description": "Ne retire jamais son casque. Personne n’a jamais vu son visage.",
+  "lieux": [1, 2, 3],
+  "qualiteMin": 1,
+  "poids": 3,
+  "budget": 50,
+  "generosite": 1.2,
+  "patience": 80,
+  "vitesse": 1.3,
+  "jeuxPreferes": ["roulette", "machine-a-sous"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Mmmf mmf !", "(elle tapote son casque pour dire bonjour)"],
+    "attente": ["Mmmmf…", "(elle fait vroum-vroum avec sa bouche)"],
+    "depart": ["Mmf mmf !", "(elle repart pleins gaz)"],
+    "jackpot": ["MMMMMF !!!", "(danse de la victoire en casque)"],
+    "grossePerte": ["(soupir étouffé dans le casque)", "Mmmf… mmf."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0c8a0",
+    "cheveux": "#c4373b",
+    "coiffure": "long",
+    "habit": "cuir",
+    "haut": "#c4373b",
+    "bas": "#1e1e2a",
+    "chapeau": "casque-moto",
+    "chapeauCouleur": "#f4f4f8"
+  }
+}

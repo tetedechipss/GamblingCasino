@@ -2,8 +2,7 @@
   "id": "tricheur-a-fausse-moustache",
   "nom": "Tricheur à Fausse Moustache",
   "description": "Personne ne le reconnaît. Sauf tout le monde.",
-  "rarete": "commun",
-  "lieuMin": 1,
+  "lieux": [1, 2, 3, 4, 5, 6],
   "qualiteMin": 1,
   "poids": 5,
   "budget": 30,
@@ -15,7 +14,9 @@
   "repliques": {
     "arrivee": ["Bonjour, je suis… quelqu'un d'autre.", "Cette moustache est 100 % naturelle."],
     "attente": ["Personne ne regarde ? Parfait.", "J'ai un as dans… non, rien."],
-    "depart": ["La moustache se décolle, je file !", "On ne m'a jamais vu ici."]
+    "depart": ["La moustache se décolle, je file !", "On ne m'a jamais vu ici."],
+    "jackpot": ["Gagné honnêtement ! Si si.", "Pas besoin de tricher, aujourd’hui."],
+    "grossePerte": ["Même en trichant, j’ai perdu ?!", "Ma moustache se décolle de honte."]
   },
   "apparence": {
     "tete": "humain",

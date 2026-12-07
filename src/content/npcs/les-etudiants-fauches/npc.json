@@ -1,0 +1,32 @@
+{
+  "id": "les-etudiants-fauches",
+  "nom": "Les Étudiants Fauchés",
+  "description": "Ont mis en commun leurs bourses. Total : 4,20 $.",
+  "lieux": [1, 2],
+  "qualiteMin": 1,
+  "poids": 4,
+  "budget": 18,
+  "generosite": 0.8,
+  "patience": 100,
+  "vitesse": 1.1,
+  "jeuxPreferes": ["machine-a-sous"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["On devait réviser, mais bon.", "C’est pour un exposé de statistiques."],
+    "attente": ["On a partiel demain…", "Qui a les nouilles instantanées ?"],
+    "depart": ["On révise demain. Promis.", "Le loyer attendra."],
+    "jackpot": ["On paye le loyer ! Ou une fête. Plutôt une fête.", "Nouilles instantanées DE LUXE ce soir !"],
+    "grossePerte": ["On mangera des pâtes jusqu’en juin.", "Ça, c’est la partie « exemple à ne pas suivre » de l’exposé."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#e0b088",
+    "cheveux": "#c8a060",
+    "coiffure": "long",
+    "habit": "capuche",
+    "haut": "#8a4aa8",
+    "bas": "#3a4458",
+    "lunettes": "rondes",
+    "bande": true
+  }
+}

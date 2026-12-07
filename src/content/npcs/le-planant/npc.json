@@ -1,0 +1,31 @@
+{
+  "id": "le-planant",
+  "nom": "Le Planant",
+  "description": "Il pense que la machine à sous lui parle. Elle dit « ding ».",
+  "lieux": [1, 2],
+  "qualiteMin": 1,
+  "poids": 4,
+  "budget": 25,
+  "generosite": 1.2,
+  "patience": 220,
+  "vitesse": 0.6,
+  "jeuxPreferes": ["machine-a-sous"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Wooow… les lumières, mec.", "C’est quel jour, aujourd’hui ?"],
+    "attente": ["J’attends depuis… genre… toujours ?", "Les murs respirent, c’est normal ?"],
+    "depart": ["Je crois que je suis déjà parti.", "Ciao, les couleurs."],
+    "jackpot": ["La machine m’a dit que je l’aimais !", "Trop de lumières… trop de lumières !"],
+    "grossePerte": ["L’argent, c’est juste une idée, mec.", "J’avais de l’argent ? Ah bon ?"]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#e8d8c8",
+    "cheveux": "#c8a060",
+    "coiffure": "herisse",
+    "habit": "capuche",
+    "haut": "#5a7a4a",
+    "bas": "#3a3a48",
+    "cernes": true
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "gerard-des-cartons",
+  "nom": "Gérard des Cartons",
+  "description": "Il joue les pièces trouvées sous les machines. Celles de ta cave.",
+  "lieux": [1, 2],
+  "qualiteMin": 1,
+  "poids": 5,
+  "budget": 12,
+  "generosite": 0.6,
+  "patience": 140,
+  "vitesse": 0.8,
+  "jeuxPreferes": ["machine-a-sous"],
+  "jeuxExclusifs": true,
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Il fait plus chaud ici que dehors.", "J’ai trouvé une pièce. Je la rejoue."],
+    "attente": ["J’ai tout mon temps. C’est même tout ce que j’ai.", "Je vais faire une sieste en attendant."],
+    "depart": ["Je retourne à mon carton.", "Merci pour le chauffage."],
+    "jackpot": ["Un carton neuf ! Avec vue !", "Ce soir, c’est sandwich ET dessert."],
+    "grossePerte": ["De rien à moins que rien. Pas de grande différence.", "Bon. Retour à la case carton."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#e0b088",
+    "cheveux": "#8a8a94",
+    "coiffure": "long",
+    "habit": "haillons",
+    "haut": "#7a5232",
+    "bas": "#4a4a5a",
+    "chapeau": "bonnet",
+    "chapeauCouleur": "#3a4458",
+    "barbe": "#8a8a94",
+    "accessoire": "bouteille"
+  }
+}

@@ -93,17 +93,25 @@ export interface NpcDef {
   id: string;
   nom: string;
   description: string;
+  /** Rareté affichée au joueur : calculée depuis le taux d'apparition (sauf si npc.json la force). */
   rarete: Rarete;
-  lieuMin: number;
+  /** Numéros des lieux (1 = cave … 6 = Las Vegas) où il vient. */
+  lieux: number[];
   qualiteMin: number;
+  /** Taux d'apparition (score) : sa chance de venir = son score ÷ somme des scores des clients du lieu. */
   poids: number;
+  /** Part des arrivées dans son premier lieu (0 à 1), calculée au chargement. */
+  part: number;
   budget: number;
   generosite: number;
   patience: number;
   vitesse: number;
   jeuxPreferes: string[];
+  /** true : ne joue QU'À ses jeux préférés (sinon il râle et repart). false : de préférence, sinon n'importe où. */
+  jeuxExclusifs: boolean;
   comportement: string;
-  repliques: { arrivee: string[]; attente: string[]; depart: string[] };
+  /** jackpot / grossePerte : pour les futurs événements (phase 3+). */
+  repliques: { arrivee: string[]; attente: string[]; depart: string[]; jackpot: string[]; grossePerte: string[] };
   /** URL de sprite.png, si présent (rempli par le chargeur, pas par le JSON). */
   sprite?: string;
 }

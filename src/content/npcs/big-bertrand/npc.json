@@ -1,0 +1,34 @@
+{
+  "id": "big-bertrand",
+  "nom": "Big Bertrand",
+  "description": "A traversé trois pays en moto pour jouer dans une cave.",
+  "lieux": [1, 2, 3, 4],
+  "qualiteMin": 1,
+  "poids": 4,
+  "budget": 60,
+  "generosite": 1.3,
+  "patience": 90,
+  "vitesse": 1,
+  "jeuxPreferes": ["blackjack", "roulette"],
+  "comportement": "amene-ami",
+  "repliques": {
+    "arrivee": ["VROOOM. Pardon, l’habitude.", "J’ai garé ma moto dans l’escalier."],
+    "attente": ["Je fais pas la queue, moi. Sauf aujourd’hui.", "Ma moto va avoir froid."],
+    "depart": ["La route m’appelle.", "Je rentre. Trois pays, c’est long."],
+    "jackpot": ["Je m’achète un deuxième guidon !", "YEEEHAAA !"],
+    "grossePerte": ["Je vais devoir vendre une roue.", "Je rentrerai en trottinette."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#e0b088",
+    "cheveux": "#6a4428",
+    "coiffure": "chauve",
+    "habit": "cuir",
+    "haut": "#1e1e2a",
+    "bas": "#3a4458",
+    "chapeau": "bandana",
+    "chapeauCouleur": "#c4373b",
+    "lunettes": "soleil",
+    "barbe": "#6a4428"
+  }
+}
