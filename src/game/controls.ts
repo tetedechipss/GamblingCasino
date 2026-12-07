@@ -47,12 +47,23 @@ export class Controls {
       if (e.code === 'Enter' || e.code === 'Space') s.confirmPlace();
       return;
     }
-    if (b.mode === 'off' && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')) s.doAction();
   }
 
-  /** Direction voulue, longueur ≤ 1. */
+  /** Direction voulue pour le patron, longueur ≤ 1. */
   direction(): { dx: number; dy: number } {
     if (this.session.build.get().mode !== 'off') return { dx: 0, dy: 0 };
+    const k = this.keyDirection();
+    if (k.dx || k.dy) return k;
+    return { dx: this.session.stick.dx, dy: this.session.stick.dy };
+  }
+
+  /** En mode aménagement, les touches de déplacement font glisser la vue. */
+  panDirection(): { dx: number; dy: number } {
+    if (this.session.build.get().mode === 'off') return { dx: 0, dy: 0 };
+    return this.keyDirection();
+  }
+
+  private keyDirection(): { dx: number; dy: number } {
     let dx = 0;
     let dy = 0;
     if (UP.some((k) => this.keys.has(k))) dy -= 1;
@@ -63,7 +74,7 @@ export class Controls {
       const l = Math.hypot(dx, dy);
       return { dx: dx / l, dy: dy / l };
     }
-    return { dx: this.session.stick.dx, dy: this.session.stick.dy };
+    return { dx: 0, dy: 0 };
   }
 
   // ---------- Joystick flottant ----------

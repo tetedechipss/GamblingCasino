@@ -44,7 +44,6 @@ export class Session {
   readonly version = new Store(0);
   readonly build = new Store<BuildState>({ mode: 'off' });
   readonly panel = new Store<Panel>('none');
-  readonly action = new Store<{ label: string; uid: number } | null>(null);
   readonly toasts = new Store<Toast[]>([]);
   readonly settings: Store<Settings>;
   /** Direction du joystick tactile (-1..1). */
@@ -84,7 +83,6 @@ export class Session {
     const now = performance.now();
     if (now - this.lastNotify > 200) {
       this.lastNotify = now;
-      this.refreshAction();
       this.notify();
     }
     return { alpha: this.acc / G.DT, stepped };
@@ -112,44 +110,13 @@ export class Session {
   toast(text: string, kind: Toast['kind'] = 'info'): void {
     const t = { id: ++this.toastId, text, kind };
     this.toasts.update((l) => [...l.slice(-3), t]);
-    setTimeout(() => this.toasts.update((l) => l.filter((q) => q.id !== t.id)), 3200);
+    setTimeout(() => this.toasts.update((l) => l.filter((q) => q.id !== t.id)), 2600 + text.length * 45);
   }
 
   // ---------- Patron ----------
 
   movePlayer(dx: number, dy: number): void {
     G.movePlayer(this.state, this.content, dx, dy);
-  }
-
-  private refreshAction(): void {
-    if (this.build.get().mode !== 'off') {
-      this.action.set(null);
-      return;
-    }
-    const e = G.collectableNear(this.state, this.content);
-    const cur = this.action.get();
-    if (!e) {
-      if (cur) this.action.set(null);
-      return;
-    }
-    const label = `Ramasser ${formatMoney(e.pile)}`;
-    if (!cur || cur.uid !== e.uid || cur.label !== label) this.action.set({ label, uid: e.uid });
-  }
-
-  /** Bouton d'action (ou touche E / Espace). */
-  doAction(): void {
-    const e = G.collectableNear(this.state, this.content);
-    if (!e) return;
-    this.collect(e.uid);
-  }
-
-  collect(uid: number): void {
-    const ev: SimEvent[] = [];
-    if (G.collect(this.state, this.content, uid, 'patron', ev) > 0) {
-      this.emit(ev);
-      this.refreshAction();
-      this.notify();
-    }
   }
 
   // ---------- Achats et aménagement ----------
@@ -178,9 +145,8 @@ export class Session {
       this.toast('Pas assez d’argent', 'erreur');
       return;
     }
-    const v = G.venueOf(this.state, this.content);
     const near: [number, number] = [Math.floor(this.state.player.x), Math.floor(this.state.player.y) - 2];
-    const spot = findPlacement(this.content, v, this.state.equipment, defId, near);
+    const spot = findPlacement(this.content, G.roomOf(this.state, this.content), this.state.equipment, defId, near);
     this.panel.set('none');
     if (!spot) {
       this.toast('Plus de place pour ça ! Déplace ou revends quelque chose.', 'erreur');
@@ -197,7 +163,7 @@ export class Session {
 
   private recheck(b: Extract<BuildState, { mode: 'place' }>): BuildState {
     const cand: Candidate = { defId: b.defId, x: b.x, y: b.y, rot: b.rot };
-    return { ...b, check: canPlace(this.content, G.venueOf(this.state, this.content), this.state.equipment, cand, b.movingUid ?? 0) };
+    return { ...b, check: canPlace(this.content, G.roomOf(this.state, this.content), this.state.equipment, cand, b.movingUid ?? 0) };
   }
 
   /** Centre le fantôme sur la case visée. */
@@ -225,8 +191,7 @@ export class Session {
     let next = this.recheck({ ...b, rot, x, y });
     if (next.mode === 'place' && !next.check.ok) {
       // Ça ne rentre pas tel quel : on glisse vers l'emplacement libre le plus proche, même orientation.
-      const v = G.venueOf(this.state, this.content);
-      const spot = findPlacement(this.content, v, this.state.equipment, b.defId, [x + (w1 - 1) / 2, y + (h1 - 1) / 2], rot, b.movingUid ?? 0, true);
+      const spot = findPlacement(this.content, G.roomOf(this.state, this.content), this.state.equipment, b.defId, [x + (w1 - 1) / 2, y + (h1 - 1) / 2], rot, b.movingUid ?? 0, true);
       if (spot) next = this.recheck({ ...b, ...spot });
     }
     this.build.set(next);
@@ -305,6 +270,21 @@ export class Session {
     this.notify();
   }
 
+  // ---------- Caves voisines ----------
+
+  buyZone(zoneId: string): void {
+    const ev: SimEvent[] = [];
+    const r = G.buyZone(this.state, this.content, zoneId, ev);
+    if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
+    else {
+      this.emit(ev);
+      const z = G.venueOf(this.state, this.content).zones.find((q) => q.id === zoneId);
+      this.toast(`${z?.nom ?? 'Cave'} est à toi ! Les murs sont tombés.`, 'succes');
+      this.saveNow();
+    }
+    this.notify();
+  }
+
   // ---------- Employés ----------
 
   hire(id: string): void {
@@ -332,7 +312,10 @@ export class Session {
     const text = this.safeGet(SAVE_KEY);
     if (text) {
       const r = deserialize(text, this.content);
-      if (r.ok) return r.state;
+      if (r.ok) {
+        if (r.notice) queueMicrotask(() => this.toast(r.notice!, 'succes'));
+        return r.state;
+      }
       // On ne détruit jamais une sauvegarde : on la met de côté.
       this.safeSet(BAD_SAVE_KEY, text);
       queueMicrotask(() => this.toast(`Sauvegarde illisible (${r.error}). Nouvelle partie lancée, l'ancienne est mise de côté.`, 'erreur'));

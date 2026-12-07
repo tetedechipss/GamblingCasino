@@ -15,10 +15,26 @@ export interface EquipmentDef {
   plafond: number;
   largeur: number;
   hauteur: number;
+  /** Tabourets des clients (cases relatives, orientation de départ). On ne peut pas marcher dessus. */
   places: Cell[];
+  /** Case où se tient le croupier (tables uniquement). Sans croupier, la table ne rapporte rien. */
+  croupier?: Cell;
   lieux: string[];
   image?: string;
   imagesParRotation?: string[];
+}
+
+/** Partie de la salle : la cave de départ ou une cave voisine à acheter. */
+export interface ZoneDef {
+  id: string;
+  nom: string;
+  description: string;
+  x: number;
+  y: number;
+  largeur: number;
+  hauteur: number;
+  /** 0 = possédée dès le départ. */
+  prix: number;
 }
 
 export interface VenueDef {
@@ -28,10 +44,13 @@ export interface VenueDef {
   description: string;
   qualiteMax: number;
   multiplicateur: number;
+  /** Taille totale de la grille, caves voisines comprises. */
   largeur: number;
   hauteur: number;
+  /** Colonne de la porte, sur la dernière ligne de la grille. */
   entree: number;
   allees: Cell[];
+  zones: ZoneDef[];
   argentDepart: number;
   equipementsDepart: { id: string; x: number; y: number; rot: Rot }[];
   arrivees: { base: number; parPlace: number; maxEnSalleEnPlus: number };
@@ -42,13 +61,18 @@ export interface StaffDef {
   id: string;
   nom: string;
   description: string;
-  tache: 'ramasser';
+  tache: 'ramasser' | 'distribuer';
   prix: number;
+  /** Peut-on en embaucher plusieurs ? (le prix est alors multiplié à chaque embauche) */
+  plusieurs: boolean;
+  multPrixEmbauche: number;
   vitesse: number;
   niveauMax: number;
   prixAmelioration: number;
   multPrixAmelioration: number;
   bonusVitesseParNiveau: number;
+  /** Bonus de revenu de la table servie, par niveau au-delà du premier. */
+  bonusRevenuParNiveau: number;
   image: string;
 }
 
@@ -75,8 +99,10 @@ export interface NpcDef {
 
 export type ObjectiveDef =
   | { id: string; texte: string; type: 'ramasser'; cible: number }
+  | { id: string; texte: string; type: 'croupier-patron'; cible: number }
   | { id: string; texte: string; type: 'posseder'; equipement: string; cible: number }
   | { id: string; texte: string; type: 'employe'; employe: string }
+  | { id: string; texte: string; type: 'zones'; cible: number }
   | { id: string; texte: string; type: 'revenu'; cible: number }
   | { id: string; texte: string; type: 'remplissage'; cible: number }
   | { id: string; texte: string; type: 'jamais' };
@@ -85,6 +111,7 @@ export interface Texts {
   aucunePlace: string[];
   tableDeplacee: string[];
   pilePleine: string[];
+  pasDeCroupier: string[];
 }
 
 export interface Content {
@@ -130,11 +157,12 @@ export interface Client {
 }
 
 export interface StaffMember {
+  uid: number;
   id: string;
-  level: number;
   x: number;
   y: number;
   path: Cell[];
+  /** Équipement visé : pile à ramasser (caissier) ou table servie (croupier). */
   targetUid: number | null;
   timer: number;
   facing: 1 | -1;
@@ -145,11 +173,17 @@ export interface GameState {
   rng: number;
   time: number;
   venueId: string;
+  /** Zones possédées (cave de départ + caves voisines achetées). */
+  zones: string[];
   money: number;
   equipment: PlacedEquipment[];
   clients: Client[];
   staff: StaffMember[];
+  /** Niveau de chaque type d'employé (tous les croupiers partagent le même niveau). */
+  staffLevels: Record<string, number>;
   player: { x: number; y: number };
+  /** Petit délai entre deux ramassages automatiques du patron. */
+  playerCollectTimer: number;
   nextUid: number;
   spawnTimer: number;
   objectiveIndex: number;
@@ -162,6 +196,7 @@ export interface GameState {
     incomeRate: number;
     clientsServed: number;
     clientsComplained: number;
+    patronDealTime: number;
   };
 }
 
@@ -171,7 +206,9 @@ export type SimEvent =
   | { type: 'say'; clientId: number; text: string; mood: 'normal' | 'colere' }
   | { type: 'client-arrive'; clientId: number }
   | { type: 'client-part'; clientId: number }
-  | { type: 'collect'; uid: number; amount: number; by: 'patron' | string }
+  /** by : 'patron' ou l'uid de l'employé. */
+  | { type: 'collect'; uid: number; amount: number; by: 'patron' | number }
   | { type: 'pile-full'; uid: number }
   | { type: 'objective'; index: number }
+  | { type: 'zone'; zoneId: string }
   | { type: 'layout' };

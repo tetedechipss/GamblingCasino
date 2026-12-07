@@ -1,8 +1,9 @@
-// Interface en HTML par-dessus le jeu : bandeau, menus, aménagement, bouton d'action.
+// Interface en HTML par-dessus le jeu : bandeau, menus, aménagement.
 import { useState } from 'preact/hooks';
 import type { Session } from '../app/session.ts';
 import { formatMoney, formatNumber } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
+import type { EquipmentDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 
 export function App({ session }: { session: Session }) {
@@ -14,7 +15,6 @@ export function App({ session }: { session: Session }) {
       <Hud session={session} />
       {build.mode === 'off' && <MenuBar session={session} />}
       {build.mode !== 'off' && <BuildBar session={session} />}
-      {build.mode === 'off' && <ActionButton session={session} />}
       {panel === 'boutique' && <Shop session={session} />}
       {panel === 'employes' && <Staff session={session} />}
       {panel === 'options' && <Options session={session} />}
@@ -80,17 +80,6 @@ function MenuBar({ session }: { session: Session }) {
   );
 }
 
-function ActionButton({ session }: { session: Session }) {
-  const action = useStore(session.action);
-  if (!action) return null;
-  return (
-    <button class="action-btn" onClick={() => session.doAction()} data-testid="btn-action">
-      <span class="ico">💰</span>
-      {action.label}
-    </button>
-  );
-}
-
 function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: preact.ComponentChildren }) {
   return (
     <div class="panel-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -107,8 +96,59 @@ function Panel({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
+const BASE = import.meta.env.BASE_URL;
+
+/** Image de l'objet telle qu'elle apparaît dans la salle. */
+function EquipmentThumb({ def }: { def: EquipmentDef }) {
+  const file = def.imagesParRotation?.[0] ?? def.image;
+  return <div class="thumb">{file && <img src={`${BASE}assets/equipment/${file}`} alt="" draggable={false} />}</div>;
+}
+
+/** Premier dessin du personnage (image simple 32×32 ou planche 128×96), agrandi ×2. */
+function CharThumb({ image }: { image: string }) {
+  return (
+    <div class="thumb thumb-char">
+      <img
+        src={`${BASE}assets/characters/${image}`}
+        alt=""
+        draggable={false}
+        onLoad={(e) => {
+          const img = e.currentTarget;
+          img.style.width = `${img.naturalWidth * 2}px`;
+          img.style.height = `${img.naturalHeight * 2}px`;
+        }}
+      />
+    </div>
+  );
+}
+
+/** Petit plan de la cave : zones possédées en gris, celle-ci en jaune. */
+function ZoneMap({ session, zone }: { session: Session; zone: ZoneDef }) {
+  const v = G.venueOf(session.state, session.content);
+  const k = 4;
+  return (
+    <div class="thumb">
+      <svg width={v.largeur * k} height={v.hauteur * k} viewBox={`0 0 ${v.largeur * k} ${v.hauteur * k}`}>
+        {v.zones.map((z) => (
+          <rect
+            key={z.id}
+            x={z.x * k + 0.5}
+            y={z.y * k + 0.5}
+            width={z.largeur * k - 1}
+            height={z.hauteur * k - 1}
+            fill={z.id === zone.id ? '#ffd84a' : G.zoneOwned(session.state, z) ? '#8a7f92' : '#2a2030'}
+            stroke="#120c14"
+          />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 function Shop({ session }: { session: Session }) {
   const s = session.state;
+  const c = session.content;
+  const zones = G.venueOf(s, c).zones.filter((z) => z.prix > 0);
   return (
     <Panel title="Boutique" onClose={() => session.panel.set('none')}>
       {session.shopItems().map((d) => {
@@ -117,11 +157,13 @@ function Shop({ session }: { session: Session }) {
         const can = s.money >= price;
         return (
           <article class="card" key={d.id}>
+            <EquipmentThumb def={d} />
             <div class="card-main">
               <h3>{d.nom}</h3>
               <p class="desc">{d.description}</p>
               <p class="stats">
-                {d.places.length} place{d.places.length > 1 ? 's' : ''} · {formatNumber(d.revenuParPlace)} $/s par place · {d.largeur}×{d.hauteur} cases
+                {d.places.length} place{d.places.length > 1 ? 's' : ''} · {formatNumber(d.revenuParPlace)} $/s par place
+                {d.croupier ? ' · il faut un croupier' : ' · tourne toute seule'}
                 {owned > 0 && <> · possédé : {owned}</>}
               </p>
             </div>
@@ -132,6 +174,36 @@ function Shop({ session }: { session: Session }) {
         );
       })}
       <p class="hint">Après l'achat, touche la salle pour choisir l'emplacement, puis « Poser ».</p>
+      {zones.length > 0 && <h3>Agrandir la cave</h3>}
+      {zones.map((z) => {
+        const owned = G.zoneOwned(s, z);
+        const available = G.zoneAvailable(s, c, z);
+        const can = available && s.money >= z.prix;
+        return (
+          <article class={`card ${owned ? 'done' : ''}`} key={z.id}>
+            <ZoneMap session={session} zone={z} />
+            <div class="card-main">
+              <h3>{z.nom}</h3>
+              <p class="desc">{z.description}</p>
+              <p class="stats">
+                {z.largeur}×{z.hauteur} cases
+                {!owned && !available && ' · achète d’abord une cave qui la touche'}
+              </p>
+            </div>
+            {owned ? (
+              <span class="owned-tag">À toi</span>
+            ) : (
+              <button
+                class={`buy ${can ? '' : 'disabled'}`}
+                onClick={() => (available ? session.buyZone(z.id) : session.toast('Achète d’abord une cave qui la touche', 'erreur'))}
+                data-testid={`zone-${z.id}`}
+              >
+                {available ? formatMoney(z.prix) : '🔒'}
+              </button>
+            )}
+          </article>
+        );
+      })}
     </Panel>
   );
 }
@@ -142,42 +214,51 @@ function Staff({ session }: { session: Session }) {
   return (
     <Panel title="Employés" onClose={() => session.panel.set('none')}>
       {Object.values(c.staff).map((d) => {
-        const m = s.staff.find((q) => q.id === d.id);
-        if (!m) {
-          const can = s.money >= d.prix;
-          return (
-            <article class="card" key={d.id}>
-              <div class="card-main">
-                <h3>{d.nom}</h3>
-                <p class="desc">{d.description}</p>
-                <p class="stats">Embauché une fois pour toutes, sans salaire.</p>
-              </div>
-              <button class={`buy ${can ? '' : 'disabled'}`} onClick={() => session.hire(d.id)} data-testid={`hire-${d.id}`}>
-                Embaucher
-                <br />
-                {formatMoney(d.prix)}
-              </button>
-            </article>
-          );
-        }
-        const price = G.staffUpgradePrice(c, m);
-        const max = !Number.isFinite(price);
+        const count = G.staffCount(s, d.id);
+        const max = G.staffMax(s, c, d);
+        const price = G.hirePrice(s, c, d.id);
+        const full = count >= max;
+        const lvl = G.staffLevel(s, d.id);
+        const up = G.staffUpgradePrice(s, c, d.id);
+        const lvlMax = !Number.isFinite(up);
         return (
-          <article class="card" key={d.id}>
+          <article class="card card-staff" key={d.id}>
+            <CharThumb image={d.image} />
             <div class="card-main">
               <h3>
-                {d.nom} <span class="lvl">niv. {m.level}</span>
+                {d.nom} {count > 0 && <span class="lvl">niv. {lvl}</span>}
               </h3>
               <p class="desc">{d.description}</p>
-              <p class="stats">Vitesse : {formatNumber(G.staffSpeed(c, m))} cases/s</p>
+              <p class="stats">
+                {d.tache === 'distribuer'
+                  ? `${count} / ${max} (un par table)`
+                  : count > 0
+                    ? 'Embauché'
+                    : 'Un seul suffit'}
+                {count > 0 && <> · vitesse {formatNumber(G.staffSpeed(s, c, d.id))} cases/s</>}
+                {count > 0 && lvl > 1 && d.bonusRevenuParNiveau > 0 && <> · +{Math.round(d.bonusRevenuParNiveau * (lvl - 1) * 100)} % de revenu</>}
+              </p>
+              <p class="stats dim">Embauché une fois pour toutes, sans salaire.</p>
             </div>
-            <button class={`buy ${max || s.money < price ? 'disabled' : ''}`} onClick={() => !max && session.upgradeStaff(d.id)}>
-              {max ? 'Niveau max' : <>Améliorer<br />{formatMoney(price)}</>}
-            </button>
+            <div class="buttons">
+              {!full && (
+                <button class={`buy ${s.money >= price ? '' : 'disabled'}`} onClick={() => session.hire(d.id)} data-testid={`hire-${d.id}`}>
+                  Embaucher
+                  <br />
+                  {formatMoney(price)}
+                </button>
+              )}
+              {full && d.tache === 'distribuer' && <span class="owned-tag small">Achète une table pour en avoir un de plus</span>}
+              {count > 0 && (
+                <button class={`buy ${lvlMax || s.money < up ? 'disabled' : ''}`} onClick={() => !lvlMax && session.upgradeStaff(d.id)}>
+                  {lvlMax ? 'Niveau max' : <>Améliorer<br />{formatMoney(up)}</>}
+                </button>
+              )}
+            </div>
           </article>
         );
       })}
-      <p class="hint">D'autres employés arriveront bientôt (bricoleur, serveur, videur…).</p>
+      <p class="hint">Sans croupier, c'est toi qui distribues : va sur le tapis vert derrière la table.</p>
     </Panel>
   );
 }

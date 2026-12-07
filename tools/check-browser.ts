@@ -10,7 +10,15 @@ mkdirSync(OUT, { recursive: true });
 
 interface Win {
   __session: {
-    state: { money: number; equipment: { defId: string }[]; staff: unknown[]; clients: unknown[]; player: { x: number; y: number }; stats: { totalEarned: number; manualCollected: number } };
+    state: {
+      money: number;
+      zones: string[];
+      equipment: { defId: string }[];
+      staff: { id: string }[];
+      clients: unknown[];
+      player: { x: number; y: number };
+      stats: { totalEarned: number; manualCollected: number; patronDealTime: number };
+    };
     speed: number;
     saveNow(): void;
   };
@@ -31,42 +39,64 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(6000); // ~50 s de jeu accéléré
   await page.screenshot({ path: `${OUT}/${name}-1-debut.png` });
 
-  // Marcher jusqu'à la table et ramasser
   const tap = async (sel: string) => {
     const el = await page.waitForSelector(sel, { timeout: 3000 }).catch(() => null);
     if (!el) return void errors.push(`[test] élément introuvable : ${sel}`);
     if (await el.isDisabled()) return void errors.push(`[test] bouton désactivé : ${sel}`);
     await (isPhone ? el.tap() : el.click());
   };
-  if (!isPhone) {
-    await page.keyboard.down('KeyW');
-    await page.waitForTimeout(1000);
-    await page.keyboard.up('KeyW');
-  } else {
-    // joystick : glisser vers le haut sur la moitié gauche
-    const vp = page.viewportSize()!;
-    const cdp = await page.context().newCDPSession(page);
-    const x = vp.width * 0.2;
-    const y = vp.height * 0.6;
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (let i = 1; i <= 6; i++) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 8 }] });
-      await page.waitForTimeout(40);
+  const player = () => page.evaluate(() => ({ ...(window as unknown as Win).__session.state.player }));
+
+  // Marcher jusqu'à la place du croupier (derrière la table, en contournant les tabourets),
+  // au clavier sur PC, au joystick tactile sur téléphone.
+  const cdp = isPhone ? await page.context().newCDPSession(page) : null;
+  const vp = page.viewportSize()!;
+  const jx = vp.width * 0.2;
+  const jy = vp.height * 0.6;
+  const walkTo = async (tx: number, ty: number) => {
+    const held = new Set<string>();
+    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: jx, y: jy }] });
+    for (let i = 0; i < 80; i++) {
+      const p = await player();
+      const dx = tx - p.x;
+      const dy = ty - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 0.12) break;
+      if (cdp) {
+        const k = Math.min(1, d * 2);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: jx + (dx / d) * 45 * k, y: jy + (dy / d) * 45 * k }] });
+      } else {
+        const want = new Set<string>();
+        if (dx > 0.08) want.add('KeyD');
+        if (dx < -0.08) want.add('KeyA');
+        if (dy > 0.08) want.add('KeyS');
+        if (dy < -0.08) want.add('KeyW');
+        for (const k of held) if (!want.has(k)) await page.keyboard.up(k);
+        for (const k of want) if (!held.has(k)) await page.keyboard.down(k);
+        held.clear();
+        for (const k of want) held.add(k);
+      }
+      await page.waitForTimeout(d < 0.5 ? 25 : 60);
     }
-    await page.waitForTimeout(900);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  }
-  await page.waitForTimeout(400);
-  const action = await page.$('[data-testid=btn-action]');
-  if (action) await tap('[data-testid=btn-action]');
-  else errors.push('[test] bouton « Ramasser » absent près de la table');
-  await page.waitForTimeout(300);
-  const manual = await page.evaluate(() => (window as unknown as Win).__session.state.stats.manualCollected);
-  if (!(manual > 0)) errors.push('[test] le ramassage à la main n’a rien rapporté');
-  await page.screenshot({ path: `${OUT}/${name}-2-ramasse.png` });
+    for (const k of held) await page.keyboard.up(k);
+    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const earnedBefore = await page.evaluate(() => (window as unknown as Win).__session.state.stats.totalEarned);
+  if (earnedBefore > 0) errors.push('[test] la table a rapporté sans croupier');
+  await walkTo(7.5, 11.5);
+  await walkTo(7.5, 6.5);
+  await walkTo(9.5, 6.5);
+  const pos = await player();
+  if (Math.hypot(pos.x - 9.5, pos.y - 6.5) > 0.6) errors.push(`[test] le patron n'a pas atteint la place du croupier (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)})`);
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${OUT}/${name}-2-distribue.png` });
+  const st = await page.evaluate(() => ({ ...(window as unknown as Win).__session.state.stats }));
+  if (!(st.patronDealTime > 0)) errors.push('[test] le patron ne distribue pas');
+  if (!(st.manualCollected > 0)) errors.push('[test] le patron n’a pas ramassé en distribuant');
+  console.log(`${name} : distribué ${st.patronDealTime.toFixed(0)} s, ramassé ${st.manualCollected.toFixed(0)} $`);
 
   // Boutique : acheter une machine à sous et la poser
-  await page.evaluate(() => ((window as unknown as Win).__session.state.money += 1000));
+  await page.evaluate(() => ((window as unknown as Win).__session.state.money += 2000));
   await tap('[data-testid=btn-boutique]');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${name}-3-boutique.png` });
@@ -81,36 +111,55 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(200);
   await tap('[data-testid=btn-poser]');
 
-  // Employés : embaucher le caissier
+  // Agrandir : acheter le cellier du voisin
+  await tap('[data-testid=btn-boutique]');
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.querySelector('[data-testid=zone-cellier]')?.scrollIntoView());
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/${name}-5-caves.png` });
+  await tap('[data-testid=zone-cellier]');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  const zones = await page.evaluate(() => (window as unknown as Win).__session.state.zones.join(','));
+  if (!zones.includes('cellier')) errors.push(`[test] cave voisine non achetée (${zones})`);
+
+  // Employés : un croupier et le caissier
   await tap('[data-testid=btn-employes]');
   await page.waitForTimeout(200);
+  await tap('[data-testid=hire-croupier]');
+  await page.waitForTimeout(100);
   await tap('[data-testid=hire-caissier]');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${name}-6-employes.png` });
   await page.keyboard.press('Escape');
+  const staff = await page.evaluate(() => (window as unknown as Win).__session.state.staff.map((m) => m.id).join(','));
+  if (!staff.includes('croupier') || !staff.includes('caissier')) errors.push(`[test] embauches : ${staff}`);
+  await walkTo(7.5, 10.5);
   await page.waitForTimeout(5000);
-  await page.screenshot({ path: `${OUT}/${name}-5-caissier.png` });
+  await page.screenshot({ path: `${OUT}/${name}-7-employes-au-travail.png` });
 
   // Mode aménagement
   await tap('[data-testid=btn-amenager]');
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${OUT}/${name}-6-amenager.png` });
+  await page.screenshot({ path: `${OUT}/${name}-8-amenager.png` });
   await tap('[data-testid=btn-fin-amenager]');
 
   // Fermer / rouvrir : tout doit être là
   const before = await page.evaluate(() => {
     const s = (window as unknown as Win).__session;
     s.saveNow();
-    return { eq: s.state.equipment.map((e) => e.defId).sort().join(','), staff: s.state.staff.length, money: Math.floor(s.state.money) };
+    return { eq: s.state.equipment.map((e) => e.defId).sort().join(','), staff: s.state.staff.length, zones: s.state.zones.join(','), money: Math.floor(s.state.money) };
   });
   await page.reload();
   await page.waitForSelector('[data-testid=money]');
   await page.waitForTimeout(800);
   const after = await page.evaluate(() => {
     const s = (window as unknown as Win).__session;
-    return { eq: s.state.equipment.map((e) => e.defId).sort().join(','), staff: s.state.staff.length, money: Math.floor(s.state.money) };
+    return { eq: s.state.equipment.map((e) => e.defId).sort().join(','), staff: s.state.staff.length, zones: s.state.zones.join(','), money: Math.floor(s.state.money) };
   });
-  if (before.eq !== after.eq || before.staff !== after.staff || after.money < before.money - 1)
+  if (before.eq !== after.eq || before.staff !== after.staff || before.zones !== after.zones || after.money < before.money - 1)
     errors.push(`[test] sauvegarde : avant ${JSON.stringify(before)} / après ${JSON.stringify(after)}`);
-  await page.screenshot({ path: `${OUT}/${name}-7-rechargement.png` });
+  await page.screenshot({ path: `${OUT}/${name}-9-rechargement.png` });
   console.log(`${name} : avant ${JSON.stringify(before)} / après rechargement ${JSON.stringify(after)}`);
 
   // Fluidité (images par seconde)

@@ -2,6 +2,7 @@
 import {
   buildLayout,
   canPlace,
+  dealerCell,
   entranceCell,
   fillRatio,
   findPath,
@@ -9,24 +10,28 @@ import {
   isWalkable,
   moveWithCollision,
   nearestWalkable,
+  pathToSeat,
   reachableFrom,
   rotatedSize,
   seatCells,
   type Candidate,
   type Layout,
+  type Room,
 } from './grid.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
-import type { Cell, Client, Content, GameState, PlacedEquipment, SimEvent, StaffMember, VenueDef } from './types.ts';
+import type { Cell, Client, Content, GameState, PlacedEquipment, SimEvent, StaffDef, StaffMember, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 /** Durée d'un pas de simulation (secondes). */
 export const DT = 0.05;
 /** Vitesse de marche de base, en cases par seconde. */
 export const WALK = 2.2;
 export const PRICE_GROWTH = 1.15;
 export const RESALE = 0.5;
-/** Distance (en cases) à laquelle le patron peut ramasser. */
-export const REACH = 1.4;
+/** Distance (en cases, depuis le bord de l'objet) à laquelle le patron ramasse tout seul. */
+export const REACH = 1.6;
+/** Distance à la place du croupier pour que le patron distribue. */
+export const DEAL_REACH = 0.65;
 
 export interface Result {
   ok: boolean;
@@ -41,12 +46,16 @@ export function venueOf(s: GameState, c: Content): VenueDef {
   return v;
 }
 
+export function roomOf(s: GameState, c: Content): Room {
+  return { venue: venueOf(s, c), zones: s.zones };
+}
+
 const layoutCache = new WeakMap<GameState, Layout>();
 
 export function layoutOf(s: GameState, c: Content): Layout {
   let l = layoutCache.get(s);
   if (!l) {
-    l = buildLayout(venueOf(s, c), c, s.equipment);
+    l = buildLayout(roomOf(s, c), c, s.equipment);
     layoutCache.set(s, l);
   }
   return l;
@@ -83,34 +92,122 @@ export function totalSeats(s: GameState, c: Content): number {
   return s.equipment.reduce((a, e) => a + (c.equipment[e.defId]?.places.length ?? 0), 0);
 }
 
-/** Qualité de la clientèle (étoiles) et ce qui la limite. Phase 1 : seul le lieu compte. */
+export function tables(s: GameState, c: Content): PlacedEquipment[] {
+  return s.equipment.filter((e) => c.equipment[e.defId]?.croupier);
+}
+
+/** Qualité de la clientèle (étoiles) et ce qui la limite. Pour l'instant seul le lieu compte. */
 export function quality(s: GameState, c: Content): { stars: number; max: number; limite: string } {
   const v = venueOf(s, c);
   return { stars: Math.min(1, v.qualiteMax), max: v.qualiteMax, limite: `Ce lieu est limité à ${v.qualiteMax} étoile${v.qualiteMax > 1 ? 's' : ''}.` };
 }
 
 export function fill(s: GameState, c: Content): number {
-  return fillRatio(c, venueOf(s, c), s.equipment);
+  return fillRatio(c, roomOf(s, c), s.equipment);
 }
 
-/** Revenu par seconde d'un client assis à cet équipement. */
+// ---------- Employés ----------
+
+export function staffLevel(s: GameState, id: string): number {
+  return s.staffLevels[id] ?? 1;
+}
+
+export function staffCount(s: GameState, id: string): number {
+  return s.staff.filter((m) => m.id === id).length;
+}
+
+export function hirePrice(s: GameState, c: Content, id: string): number {
+  const def = c.staff[id];
+  if (!def) return Infinity;
+  return Math.round(def.prix * def.multPrixEmbauche ** staffCount(s, id));
+}
+
+/** Nombre maximum d'employés de ce type (un croupier par table). */
+export function staffMax(s: GameState, c: Content, def: StaffDef): number {
+  if (!def.plusieurs) return 1;
+  if (def.tache === 'distribuer') return tables(s, c).length;
+  return 99;
+}
+
+export function staffSpeed(s: GameState, c: Content, id: string): number {
+  const def = c.staff[id];
+  if (!def) return WALK;
+  return WALK * def.vitesse * (1 + def.bonusVitesseParNiveau * (staffLevel(s, id) - 1));
+}
+
+export function staffUpgradePrice(s: GameState, c: Content, id: string): number {
+  const def = c.staff[id];
+  const lvl = staffLevel(s, id);
+  if (!def || lvl >= def.niveauMax) return Infinity;
+  return Math.round(def.prixAmelioration * def.multPrixAmelioration ** (lvl - 1));
+}
+
+// ---------- Croupiers ----------
+
+function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+export function dealerCellOf(c: Content, e: PlacedEquipment): Cell | null {
+  const def = c.equipment[e.defId];
+  return def ? dealerCell(def, e.x, e.y, e.rot) : null;
+}
+
+/** Qui fait tourner cet équipement ? Les machines n'ont besoin de personne. */
+export function dealtBy(s: GameState, c: Content, e: PlacedEquipment): 'machine' | 'patron' | StaffMember | null {
+  const d = dealerCellOf(c, e);
+  if (!d) return 'machine';
+  const spot = center(d);
+  if (dist(s.player, spot) <= DEAL_REACH) return 'patron';
+  for (const m of s.staff) if (m.targetUid === e.uid && c.staff[m.id]?.tache === 'distribuer' && m.path.length === 0 && dist(m, spot) < 0.1) return m;
+  return null;
+}
+
+/** Revenu par seconde d'un client assis à cet équipement (0 sans croupier). */
 export function seatRate(s: GameState, c: Content, e: PlacedEquipment, npcId: string): number {
   const def = c.equipment[e.defId];
   const npc = c.npcs[npcId];
   if (!def || !npc) return 0;
-  return def.revenuParPlace * e.level * npc.generosite * venueOf(s, c).multiplicateur;
+  const by = dealtBy(s, c, e);
+  if (!by) return 0;
+  let bonus = 1;
+  if (typeof by === 'object') {
+    const sd = c.staff[by.id];
+    if (sd) bonus += sd.bonusRevenuParNiveau * (staffLevel(s, by.id) - 1);
+  }
+  return def.revenuParPlace * e.level * npc.generosite * venueOf(s, c).multiplicateur * bonus;
 }
 
-export function staffSpeed(c: Content, m: StaffMember): number {
-  const def = c.staff[m.id];
-  if (!def) return WALK;
-  return WALK * def.vitesse * (1 + def.bonusVitesseParNiveau * (m.level - 1));
+// ---------- Zones (caves voisines) ----------
+
+export function zoneOwned(s: GameState, z: ZoneDef): boolean {
+  return s.zones.includes(z.id);
 }
 
-export function staffUpgradePrice(c: Content, m: StaffMember): number {
-  const def = c.staff[m.id];
-  if (!def || m.level >= def.niveauMax) return Infinity;
-  return Math.round(def.prixAmelioration * def.multPrixAmelioration ** (m.level - 1));
+/** Une cave voisine s'achète si elle touche une zone déjà possédée. */
+export function zoneAvailable(s: GameState, c: Content, z: ZoneDef): boolean {
+  if (zoneOwned(s, z)) return false;
+  return venueOf(s, c).zones.some((o) => {
+    if (!zoneOwned(s, o)) return false;
+    const touchX = z.x === o.x + o.largeur || o.x === z.x + z.largeur;
+    const touchY = z.y === o.y + o.hauteur || o.y === z.y + z.hauteur;
+    const overlapX = z.x < o.x + o.largeur && o.x < z.x + z.largeur;
+    const overlapY = z.y < o.y + o.hauteur && o.y < z.y + z.hauteur;
+    return (touchX && overlapY) || (touchY && overlapX);
+  });
+}
+
+export function buyZone(s: GameState, c: Content, zoneId: string, ev: SimEvent[] = []): Result {
+  const z = venueOf(s, c).zones.find((q) => q.id === zoneId);
+  if (!z) return { ok: false, reason: 'Zone inconnue' };
+  if (zoneOwned(s, z)) return { ok: false, reason: 'Déjà à toi' };
+  if (!zoneAvailable(s, c, z)) return { ok: false, reason: "Il faut d'abord ouvrir une cave qui la touche" };
+  if (s.money < z.prix) return { ok: false, reason: 'Pas assez d’argent' };
+  s.money -= z.prix;
+  s.zones.push(z.id);
+  ev.push({ type: 'zone', zoneId: z.id });
+  layoutChanged(s, c, ev, 0);
+  return { ok: true };
 }
 
 // ---------- Nouvelle partie ----------
@@ -123,16 +220,19 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     rng: seed | 0,
     time: 0,
     venueId: venue.id,
+    zones: venue.zones.filter((z) => z.prix === 0).map((z) => z.id),
     money: venue.argentDepart,
     equipment: [],
     clients: [],
     staff: [],
+    staffLevels: {},
     player: center(venue.allees[venue.allees.length - 1] ?? entranceCell(venue)),
+    playerCollectTimer: 0,
     nextUid: 1,
     spawnTimer: 2,
     objectiveIndex: 0,
     seen: {},
-    stats: { totalEarned: 0, manualCollected: 0, staffCollected: 0, incomeRate: 0, clientsServed: 0, clientsComplained: 0 },
+    stats: { totalEarned: 0, manualCollected: 0, staffCollected: 0, incomeRate: 0, clientsServed: 0, clientsComplained: 0, patronDealTime: 0 },
   };
   for (const d of venue.equipementsDepart) {
     s.equipment.push({ uid: s.nextUid++, defId: d.id, x: d.x, y: d.y, rot: d.rot, level: 1, pile: 0, prixPaye: 0 });
@@ -145,7 +245,7 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
 export function buy(s: GameState, c: Content, cand: Candidate, ev: SimEvent[] = []): Result {
   const price = priceOf(s, c, cand.defId);
   if (s.money < price) return { ok: false, reason: 'Pas assez d’argent' };
-  const check = canPlace(c, venueOf(s, c), s.equipment, cand);
+  const check = canPlace(c, roomOf(s, c), s.equipment, cand);
   if (!check.ok) return check;
   s.money = Math.max(0, s.money - price);
   s.equipment.push({ uid: s.nextUid++, defId: cand.defId, x: cand.x, y: cand.y, rot: cand.rot, level: 1, pile: 0, prixPaye: price });
@@ -157,7 +257,7 @@ export function move(s: GameState, c: Content, uid: number, x: number, y: number
   const e = s.equipment.find((q) => q.uid === uid);
   if (!e) return { ok: false, reason: 'Introuvable' };
   if (e.x === x && e.y === y && e.rot === rot) return { ok: true };
-  const check = canPlace(c, venueOf(s, c), s.equipment, { defId: e.defId, x, y, rot }, uid);
+  const check = canPlace(c, roomOf(s, c), s.equipment, { defId: e.defId, x, y, rot }, uid);
   if (!check.ok) return check;
   e.x = x;
   e.y = y;
@@ -174,28 +274,27 @@ export function sell(s: GameState, c: Content, uid: number, ev: SimEvent[] = [])
   const i = s.equipment.findIndex((q) => q.uid === uid);
   if (i < 0) return { ok: false, reason: 'Introuvable' };
   const e = s.equipment[i]!;
-  if (e.pile > 0) collect(s, c, uid, 'patron', ev, false);
+  if (e.pile > 0) collect(s, c, uid, 'patron', ev);
   s.money += resaleValue(e);
   s.equipment.splice(i, 1);
   layoutChanged(s, c, ev, uid);
   return { ok: true };
 }
 
-export function collect(s: GameState, c: Content, uid: number, by: string, ev: SimEvent[] = [], countManual = true): number {
+export function collect(s: GameState, c: Content, uid: number, by: 'patron' | number, ev: SimEvent[] = []): number {
   const e = s.equipment.find((q) => q.uid === uid);
   if (!e || e.pile <= 0) return 0;
   const amount = e.pile;
   e.pile = 0;
   s.money += amount;
-  if (by === 'patron') {
-    if (countManual) s.stats.manualCollected += amount;
-  } else s.stats.staffCollected += amount;
+  if (by === 'patron') s.stats.manualCollected += amount;
+  else s.stats.staffCollected += amount;
   ev.push({ type: 'collect', uid, amount, by });
   void c;
   return amount;
 }
 
-/** Distance du patron (ou d'un point) au bord d'un équipement, en cases. */
+/** Distance d'un point au bord d'un équipement, en cases. */
 export function distanceTo(c: Content, e: PlacedEquipment, x: number, y: number): number {
   const def = c.equipment[e.defId];
   if (!def) return Infinity;
@@ -205,41 +304,28 @@ export function distanceTo(c: Content, e: PlacedEquipment, x: number, y: number)
   return Math.hypot(dx, dy);
 }
 
-/** L'équipement le plus proche du patron dont on peut ramasser l'argent. */
-export function collectableNear(s: GameState, c: Content): PlacedEquipment | null {
-  let best: PlacedEquipment | null = null;
-  let bd = REACH;
-  for (const e of s.equipment) {
-    if (e.pile < 0.5) continue;
-    const d = distanceTo(c, e, s.player.x, s.player.y);
-    if (d <= bd) {
-      bd = d;
-      best = e;
-    }
-  }
-  return best;
-}
-
 export function hire(s: GameState, c: Content, staffId: string, ev: SimEvent[] = []): Result {
   const def = c.staff[staffId];
   if (!def) return { ok: false, reason: 'Employé inconnu' };
-  if (s.staff.some((m) => m.id === staffId)) return { ok: false, reason: 'Déjà embauché' };
-  if (s.money < def.prix) return { ok: false, reason: 'Pas assez d’argent' };
-  s.money -= def.prix;
-  const door = center(doorCell(venueOf(s, c)));
-  s.staff.push({ id: staffId, level: 1, x: door.x, y: door.y, path: [entranceCell(venueOf(s, c))], targetUid: null, timer: 0, facing: 1 });
+  if (staffCount(s, staffId) >= staffMax(s, c, def))
+    return { ok: false, reason: def.tache === 'distribuer' ? 'Un croupier par table : achète une table de plus' : 'Déjà embauché' };
+  const price = hirePrice(s, c, staffId);
+  if (s.money < price) return { ok: false, reason: 'Pas assez d’argent' };
+  s.money -= price;
+  const v = venueOf(s, c);
+  const door = center(doorCell(v));
+  s.staff.push({ uid: s.nextUid++, id: staffId, x: door.x, y: door.y, path: [entranceCell(v)], targetUid: null, timer: 0, facing: 1 });
   checkObjectives(s, c, ev);
   return { ok: true };
 }
 
 export function upgradeStaff(s: GameState, c: Content, staffId: string): Result {
-  const m = s.staff.find((q) => q.id === staffId);
-  if (!m) return { ok: false, reason: 'Pas encore embauché' };
-  const price = staffUpgradePrice(c, m);
+  if (!staffCount(s, staffId)) return { ok: false, reason: 'Pas encore embauché' };
+  const price = staffUpgradePrice(s, c, staffId);
   if (!Number.isFinite(price)) return { ok: false, reason: 'Niveau maximum' };
   if (s.money < price) return { ok: false, reason: 'Pas assez d’argent' };
   s.money -= price;
-  m.level++;
+  s.staffLevels[staffId] = staffLevel(s, staffId) + 1;
   return { ok: true };
 }
 
@@ -261,6 +347,7 @@ function layoutChanged(s: GameState, c: Content, ev: SimEvent[], changedUid: num
       leave(s, c, cl);
       continue;
     }
+    if (cl.phase === 'joue') continue; // assis sur son tabouret : on ne le bouge pas
     unstick(l, cl);
     repathClient(s, c, cl);
   }
@@ -298,20 +385,21 @@ function seatCellOf(s: GameState, c: Content, seat: { uid: number; index: number
   return seatCells(def, e.x, e.y, e.rot)[seat.index] ?? null;
 }
 
-function pathFor(s: GameState, c: Content, from: { x: number; y: number }, to: Cell): Cell[] | null {
+/** Chemin vers une case (ou un tabouret), en partant éventuellement de l'encadrement de la porte. */
+function pathFor(s: GameState, c: Content, from: { x: number; y: number }, to: Cell, toSeat = false): Cell[] | null {
   const l = layoutOf(s, c);
   const inDoor = Math.floor(from.y) >= l.h;
   const start = currentCell(l, from);
-  const p = findPath(l, start, to);
+  const p = toSeat ? pathToSeat(l, start, to) : findPath(l, start, to);
   if (!p) return null;
-  return inDoor ? [l.entrance, ...p.filter((q) => q[0] !== l.entrance[0] || q[1] !== l.entrance[1])] : p;
+  return inDoor ? [l.entrance, ...p] : p;
 }
 
 function repathClient(s: GameState, c: Content, cl: Client): void {
   const v = venueOf(s, c);
   if (cl.phase === 'vers-place' && cl.seat) {
     const target = seatCellOf(s, c, cl.seat);
-    const p = target && pathFor(s, c, cl, target);
+    const p = target && pathFor(s, c, cl, target, true);
     if (p) cl.path = p;
     else leave(s, c, cl);
   } else if (cl.phase === 'depart' || cl.phase === 'rale') {
@@ -413,6 +501,8 @@ function walk(p: { x: number; y: number; path: Cell[]; facing: 1 | -1 }, speed: 
   return p.path.length === 0;
 }
 
+let incomeThisTick = 0;
+
 function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimEvent[], removed: Set<number>): void {
   const npc = c.npcs[cl.npcId];
   const speed = WALK * (npc?.vitesse ?? 1);
@@ -431,21 +521,22 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     } else if (cl.patience <= 0) leave(s, c, cl);
     return;
   }
-  // phase « joue »
+  // phase « joue » : assis sur son tabouret
   const e = cl.seat && s.equipment.find((q) => q.uid === cl.seat!.uid);
   if (!e || !npc) {
     leave(s, c, cl);
     return;
   }
   const def = c.equipment[e.defId]!;
-  const [w] = rotatedSize(def, e.rot);
+  const [w, h] = rotatedSize(def, e.rot);
   const cx = e.x + w / 2;
   if (Math.abs(cx - cl.x) > 0.2) cl.facing = cx > cl.x ? 1 : -1;
+  void h;
 
+  const rate = seatRate(s, c, e, cl.npcId);
   const cap = pileCap(s, c, e);
   const room = cap - e.pile;
-  if (room > 1e-9) {
-    const rate = seatRate(s, c, e, cl.npcId);
+  if (rate > 0 && room > 1e-9) {
     const amount = Math.min(rate * dt, cl.budget, room);
     e.pile += amount;
     cl.budget -= amount;
@@ -460,7 +551,14 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
         if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
       }
     }
-  } else cl.earning = false;
+  } else {
+    cl.earning = false;
+    // Personne pour distribuer : il attend et le fait savoir.
+    if (rate === 0 && random(s) < dt / 20) {
+      const line = pick(s, c.texts.pasDeCroupier);
+      if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
+    }
+  }
 
   if (cl.budget <= 1e-6) {
     s.stats.clientsServed++;
@@ -477,7 +575,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     leave(s, c, cl);
     return;
   }
-  if (random(s) < dt / 50) {
+  if (cl.earning && random(s) < dt / 50) {
     const line = pick(s, npc.repliques.attente);
     if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
   }
@@ -492,7 +590,7 @@ function accessCells(s: GameState, c: Content, e: PlacedEquipment): Cell[] {
   const out: Cell[] = [];
   const seen = new Set<string>();
   for (const [x, y] of footprintCells(def, e.x, e.y, e.rot))
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
       const nx = x + dx;
       const ny = y + dy;
       const k = `${nx},${ny}`;
@@ -503,13 +601,19 @@ function accessCells(s: GameState, c: Content, e: PlacedEquipment): Cell[] {
   return out;
 }
 
+function goToPost(s: GameState, c: Content, m: StaffMember): void {
+  const v = venueOf(s, c);
+  const post = v.allees[v.allees.length - 1] ?? entranceCell(v);
+  if (Math.floor(m.x) !== post[0] || Math.floor(m.y) !== post[1]) m.path = pathFor(s, c, m, post) ?? [];
+}
+
 function updateCashier(s: GameState, c: Content, m: StaffMember, dt: number, ev: SimEvent[]): void {
   if (m.path.length) {
-    walk(m, staffSpeed(c, m), dt);
+    walk(m, staffSpeed(s, c, m.id), dt);
     return;
   }
   if (m.targetUid !== null) {
-    collect(s, c, m.targetUid, m.id, ev);
+    collect(s, c, m.targetUid, m.uid, ev);
     m.targetUid = null;
     m.timer = 0.4;
     return;
@@ -530,23 +634,84 @@ function updateCashier(s: GameState, c: Content, m: StaffMember, dt: number, ev:
     }
   }
   if (best) {
-    const cells = accessCells(s, c, best).sort(
-      (a, b) => Math.hypot(a[0] + 0.5 - m.x, a[1] + 0.5 - m.y) - Math.hypot(b[0] + 0.5 - m.x, b[1] + 0.5 - m.y),
-    );
+    const cells = accessCells(s, c, best).sort((a, b) => dist(center(a), m) - dist(center(b), m));
     for (const cell of cells) {
       const p = pathFor(s, c, m, cell);
       if (p) {
         m.path = p;
         m.targetUid = best.uid;
-        if (p.length === 0) m.timer = 0;
         return;
       }
     }
   }
-  // Rien à faire : retour au poste, près de l'entrée.
-  const v = venueOf(s, c);
-  const post = v.allees[v.allees.length - 1] ?? entranceCell(v);
-  if (Math.floor(m.x) !== post[0] || Math.floor(m.y) !== post[1]) m.path = pathFor(s, c, m, post) ?? [];
+  goToPost(s, c, m);
+}
+
+function updateDealer(s: GameState, c: Content, m: StaffMember, dt: number): void {
+  // Garde sa table si elle existe toujours ; sinon prend la table libre la plus proche.
+  const taken = new Set(s.staff.filter((o) => o !== m && c.staff[o.id]?.tache === 'distribuer' && o.targetUid !== null).map((o) => o.targetUid));
+  let table = m.targetUid !== null ? s.equipment.find((e) => e.uid === m.targetUid) : undefined;
+  if (!table || taken.has(table.uid)) {
+    table = tables(s, c)
+      .filter((e) => !taken.has(e.uid))
+      .sort((a, b) => dist(center(dealerCellOf(c, a)!), m) - dist(center(dealerCellOf(c, b)!), m))[0];
+    m.targetUid = table?.uid ?? null;
+    m.path = [];
+    if (table) m.path = pathFor(s, c, m, dealerCellOf(c, table)!) ?? [];
+  }
+  if (m.path.length) {
+    walk(m, staffSpeed(s, c, m.id), dt);
+    return;
+  }
+  if (!table) {
+    m.timer -= dt;
+    if (m.timer <= 0) {
+      m.timer = 1;
+      goToPost(s, c, m);
+    }
+    return;
+  }
+  const spot = center(dealerCellOf(c, table)!);
+  if (dist(m, spot) > 0.1) {
+    // Pas encore arrivé (chemin introuvable un moment) : on réessaie de temps en temps.
+    m.timer -= dt;
+    if (m.timer <= 0) {
+      m.timer = 1;
+      m.path = pathFor(s, c, m, dealerCellOf(c, table)!) ?? [];
+    }
+    return;
+  }
+  // À son poste : regarde la table.
+  const def = c.equipment[table.defId]!;
+  const [w] = rotatedSize(def, table.rot);
+  const cx = table.x + w / 2;
+  if (Math.abs(cx - m.x) > 0.2) m.facing = cx > m.x ? 1 : -1;
+}
+
+// ---------- Patron ----------
+
+function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): void {
+  for (const e of tables(s, c)) {
+    const d = dealerCellOf(c, e);
+    if (d && dist(s.player, center(d)) <= DEAL_REACH) {
+      s.stats.patronDealTime += dt;
+      break;
+    }
+  }
+  // Ramassage automatique : il suffit de se tenir à côté de la pile.
+  s.playerCollectTimer -= dt;
+  if (s.playerCollectTimer > 0) return;
+  let best: PlacedEquipment | null = null;
+  for (const e of s.equipment) {
+    const cap = pileCap(s, c, e);
+    if (e.pile < Math.min(cap, Math.max(2, cap * 0.1))) continue;
+    if (distanceTo(c, e, s.player.x, s.player.y) > REACH) continue;
+    if (!best || e.pile > best.pile) best = e;
+  }
+  if (best) {
+    collect(s, c, best.uid, 'patron', ev);
+    s.playerCollectTimer = 0.8;
+  }
 }
 
 // ---------- Objectifs ----------
@@ -557,10 +722,14 @@ export function objectiveDone(s: GameState, c: Content, index: number): boolean 
   switch (o.type) {
     case 'ramasser':
       return s.stats.manualCollected + s.stats.staffCollected >= o.cible;
+    case 'croupier-patron':
+      return s.stats.patronDealTime >= o.cible;
     case 'posseder':
       return countOwned(s, o.equipement) >= o.cible;
     case 'employe':
-      return s.staff.some((m) => m.id === o.employe);
+      return staffCount(s, o.employe) > 0;
+    case 'zones':
+      return venueOf(s, c).zones.filter((z) => z.prix > 0 && zoneOwned(s, z)).length >= o.cible;
     case 'revenu':
       return s.stats.incomeRate >= o.cible;
     case 'remplissage':
@@ -579,7 +748,6 @@ function checkObjectives(s: GameState, c: Content, ev: SimEvent[]): void {
 
 // ---------- Pas de simulation ----------
 
-let incomeThisTick = 0;
 const INCOME_SMOOTHING = 5; // secondes
 
 export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
@@ -596,11 +764,17 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
     if (s.clients.length < seats + v.arrivees.maxEnSalleEnPlus) spawnClient(s, c, ev);
   }
 
+  for (const m of s.staff) {
+    const tache = c.staff[m.id]?.tache;
+    if (tache === 'ramasser') updateCashier(s, c, m, dt, ev);
+    else if (tache === 'distribuer') updateDealer(s, c, m, dt);
+  }
+
   const removed = new Set<number>();
   for (const cl of s.clients) updateClient(s, c, cl, dt, ev, removed);
   if (removed.size) s.clients = s.clients.filter((q) => !removed.has(q.id));
 
-  for (const m of s.staff) if (c.staff[m.id]?.tache === 'ramasser') updateCashier(s, c, m, dt, ev);
+  updatePatron(s, c, dt, ev);
 
   const k = Math.min(1, dt / INCOME_SMOOTHING);
   s.stats.incomeRate += (incomeThisTick / dt - s.stats.incomeRate) * k;

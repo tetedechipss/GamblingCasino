@@ -1,6 +1,7 @@
 // Sauvegarde versionnée : une mise à jour du jeu ne doit jamais casser une partie.
 // Pur (pas de localStorage ici) : la couche app/ s'occupe du stockage.
-import { createGame, STATE_VERSION } from './game.ts';
+import { center, createGame, doorCell, STATE_VERSION } from './game.ts';
+import { buildLayout, entranceCell, isWalkable } from './grid.ts';
 import type { Content, GameState } from './types.ts';
 
 export const SAVE_FORMAT = 1;
@@ -12,9 +13,35 @@ interface SaveFile {
   state: GameState;
 }
 
+type Raw = Record<string, unknown>;
+
 /** Migrations : clé = version de départ, renvoie l'état dans la version suivante. */
-const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, unknown>> = {
-  // 1: (s) => ({ ...s, version: 2, nouveauChamp: 0 }),
+const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
+  // v1 -> v2 : la cave change de forme (caves voisines, tabourets, croupiers).
+  // On rembourse tous les équipements achetés et on garde argent, caissier, collection et statistiques.
+  1: (s) => {
+    const eq = Array.isArray(s['equipment']) ? (s['equipment'] as { prixPaye?: number; pile?: number }[]) : [];
+    const refund = eq.reduce((a, e) => a + (Number(e.prixPaye) || 0) + (Number(e.pile) || 0), 0);
+    const staff = Array.isArray(s['staff']) ? (s['staff'] as { id: string; level?: number }[]) : [];
+    const levels: Record<string, number> = {};
+    for (const m of staff) levels[m.id] = Math.max(levels[m.id] ?? 1, Number(m.level) || 1);
+    return {
+      ...s,
+      version: 2,
+      money: (Number(s['money']) || 0) + refund,
+      equipment: undefined,
+      clients: [],
+      staff: staff.map((m, i) => ({ uid: 100000 + i, id: m.id, x: NaN, y: NaN, path: [], targetUid: null, timer: 0, facing: 1 })),
+      staffLevels: levels,
+      zones: undefined,
+      player: undefined,
+      objectiveIndex: 0,
+      _notice:
+        refund > 0
+          ? `Mise à jour : la cave a été réaménagée (tabourets, croupiers, caves voisines). Tes équipements t'ont été remboursés : +${Math.floor(refund)} $.`
+          : 'Mise à jour : la cave a été réaménagée (tabourets, croupiers, caves voisines).',
+    };
+  },
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -22,7 +49,7 @@ export function serialize(s: GameState, now: number): string {
   return JSON.stringify(file);
 }
 
-export type LoadResult = { ok: true; state: GameState; savedAt: number } | { ok: false; error: string };
+export type LoadResult = { ok: true; state: GameState; savedAt: number; notice?: string } | { ok: false; error: string };
 
 export function deserialize(text: string, c: Content): LoadResult {
   let file: unknown;
@@ -33,7 +60,7 @@ export function deserialize(text: string, c: Content): LoadResult {
   }
   if (typeof file !== 'object' || file === null || !('state' in file)) return { ok: false, error: 'Ce n’est pas une sauvegarde du jeu.' };
   const f = file as Partial<SaveFile>;
-  let raw = f.state as unknown as Record<string, unknown>;
+  let raw = f.state as unknown as Raw;
   if (typeof raw !== 'object' || raw === null) return { ok: false, error: 'Sauvegarde vide.' };
   let v = typeof raw['version'] === 'number' ? (raw['version'] as number) : 0;
   if (v > STATE_VERSION) return { ok: false, error: 'Cette sauvegarde vient d’une version plus récente du jeu.' };
@@ -43,8 +70,11 @@ export function deserialize(text: string, c: Content): LoadResult {
     raw = m(raw);
     v++;
   }
+  const notice = typeof raw['_notice'] === 'string' ? (raw['_notice'] as string) : undefined;
+  delete raw['_notice'];
   try {
-    return { ok: true, state: sanitize(raw as unknown as GameState, c), savedAt: Number(f.savedAt) || 0 };
+    const state = sanitize(raw as unknown as GameState, c);
+    return notice ? { ok: true, state, savedAt: Number(f.savedAt) || 0, notice } : { ok: true, state, savedAt: Number(f.savedAt) || 0 };
   } catch (e) {
     return { ok: false, error: `Sauvegarde abîmée : ${(e as Error).message}` };
   }
@@ -54,15 +84,20 @@ const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite
 
 /** Remet d'aplomb un état chargé : champs manquants, contenu supprimé entre deux versions… */
 export function sanitize(s: GameState, c: Content): GameState {
-  if (!c.venues[s.venueId]) throw new Error(`lieu inconnu « ${s.venueId} »`);
+  const venue = c.venues[s.venueId];
+  if (!venue) throw new Error(`lieu inconnu « ${s.venueId} »`);
   const base = createGame(c, num(s.rng, 1), s.venueId);
   const out: GameState = {
     ...base,
     ...s,
     stats: { ...base.stats, ...(s.stats ?? {}) },
     seen: { ...(s.seen ?? {}) },
+    staffLevels: { ...(s.staffLevels ?? {}) },
   };
+  const zoneIds = new Set(venue.zones.map((z) => z.id));
+  out.zones = Array.isArray(s.zones) ? [...new Set([...base.zones, ...s.zones.filter((z) => zoneIds.has(z))])] : base.zones;
   out.money = Math.max(0, num(out.money, base.money));
+  out.playerCollectTimer = num(s.playerCollectTimer, 0);
   out.equipment = (Array.isArray(s.equipment) ? s.equipment : base.equipment)
     .filter((e) => c.equipment[e.defId])
     .map((e) => ({ ...e, pile: Math.max(0, num(e.pile, 0)), level: Math.max(1, num(e.level, 1)) }));
@@ -74,10 +109,26 @@ export function sanitize(s: GameState, c: Content): GameState {
       cl.phase = 'depart';
       cl.path = [];
     }
-  out.staff = (Array.isArray(s.staff) ? s.staff : []).filter((m) => c.staff[m.id]);
-  const maxUid = Math.max(0, ...out.equipment.map((e) => e.uid), ...out.clients.map((q) => q.id));
-  out.nextUid = Math.max(num(out.nextUid, 1), maxUid + 1);
+  const door = center(doorCell(venue));
+  let nextUid = Math.max(1, num(s.nextUid, 1), ...out.equipment.map((e) => e.uid + 1), ...out.clients.map((q) => q.id + 1));
+  out.staff = (Array.isArray(s.staff) ? s.staff : [])
+    .filter((m) => c.staff[m.id])
+    .map((m) => {
+      const fresh = !Number.isFinite(m.x) || !Number.isFinite(m.y);
+      return {
+        ...m,
+        uid: Number.isFinite(m.uid) && m.uid < 100000 ? m.uid : nextUid++,
+        x: fresh ? door.x : m.x,
+        y: fresh ? door.y : m.y,
+        path: fresh ? [entranceCell(venue)] : Array.isArray(m.path) ? m.path : [],
+        targetUid: fresh ? null : m.targetUid ?? null,
+      };
+    });
+  out.nextUid = Math.max(nextUid, ...out.staff.map((m) => m.uid + 1));
+  const l = buildLayout({ venue, zones: out.zones }, c, out.equipment);
+  if (!out.player || !isWalkable(l, Math.floor(num(out.player.x, -1)), Math.floor(num(out.player.y, -1)))) out.player = base.player;
   out.objectiveIndex = Math.min(Math.max(0, num(out.objectiveIndex, 0)), c.objectives.length);
+  out.version = STATE_VERSION;
   return out;
 }
 

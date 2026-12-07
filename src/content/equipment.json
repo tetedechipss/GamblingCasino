@@ -10,6 +10,7 @@
     "largeur": 3,
     "hauteur": 2,
     "places": [[0, 2], [1, 2], [2, 2]],
+    "croupier": [1, -1],
     "lieux": ["cave"],
     "image": "blackjack.png"
   },
@@ -19,7 +20,7 @@
     "description": "Elle clignote, elle grince, elle sent un peu le chaud.",
     "categorie": "machine",
     "prix": 25,
-    "revenuParPlace": 0.5,
+    "revenuParPlace": 0.4,
     "plafond": 20,
     "largeur": 1,
     "hauteur": 1,
@@ -38,6 +39,7 @@
     "largeur": 4,
     "hauteur": 2,
     "places": [[0, 2], [1, 2], [2, 2], [3, 2]],
+    "croupier": [1, -1],
     "lieux": ["cave"],
     "image": "roulette.png"
   }

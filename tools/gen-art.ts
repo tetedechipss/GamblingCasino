@@ -38,6 +38,10 @@ out(`${A}/tiles/pipe_h.png`, P.pipeH);
 out(`${A}/tiles/pipe_v.png`, P.pipeV);
 out(`${A}/tiles/bulb.png`, P.bulb);
 out(`${A}/fx/shadow.png`, P.shadow);
+out(`${A}/tiles/rock.png`, P.rockTile);
+out(`${A}/tiles/dealer_mat.png`, P.dealerMat);
+out(`${A}/tiles/sale_sign.png`, P.saleSign);
+out(`${A}/equipment/stool.png`, P.stool);
 
 // Équipements
 out(`${A}/equipment/blackjack.png`, P.blackjack);
@@ -67,11 +71,16 @@ const caissier: CharSpec = {
   peau: '#c89070', cheveux: '#3a2418', coiffure: 'court', haut: '#e8e4dc', bas: '#2a2a34',
   chapeau: 'visiere', chapeauCouleur: '#2a9a5a', cravate: '#1a1a1a',
 };
+const croupier: CharSpec = {
+  peau: '#e8b890', cheveux: '#2a1a14', coiffure: 'gomina', haut: '#a82a3a', bas: '#1a1a22',
+  cravate: '#111111',
+};
 const fallback: CharSpec = {
   peau: '#9a96a8', coiffure: 'chauve', haut: '#6a6678', bas: '#4a4658', pointInterrogation: true,
 };
 out(`${A}/characters/patron.png`, () => drawSheet(patron));
 out(`${A}/characters/caissier.png`, () => drawSheet(caissier));
+out(`${A}/characters/croupier.png`, () => drawSheet(croupier));
 out(`${A}/characters/fallback.png`, () => drawSingle(fallback));
 
 // Clients (un dossier par client). Deux en planche complète, deux en image simple.

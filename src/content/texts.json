@@ -1,5 +1,6 @@
 {
   "aucunePlace": ["Y a même pas une place ?!", "C'est complet, votre taudis ?", "Je repasserai… ou pas.", "Même la cave de ma tante a plus de chaises."],
   "tableDeplacee": ["Hé ! Ma table !", "Elle était là, la machine !", "On me déménage en pleine partie ?"],
-  "pilePleine": ["Patron, y a plus de place pour mes sous !", "Ça déborde de billets, là."]
+  "pilePleine": ["Patron, y a plus de place pour mes sous !", "Ça déborde de billets, là."],
+  "pasDeCroupier": ["Y a personne pour distribuer ?", "Ohé ? Un croupier ?", "Je joue tout seul, là ?", "Je vais finir par distribuer moi-même."]
 }

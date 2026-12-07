@@ -1,15 +1,34 @@
 [
   {
+    "id": "croupier",
+    "nom": "Croupier",
+    "description": "Distribue à ta place derrière une table. A appris en regardant des films.",
+    "tache": "distribuer",
+    "prix": 160,
+    "plusieurs": true,
+    "multPrixEmbauche": 1.6,
+    "vitesse": 1.0,
+    "niveauMax": 5,
+    "prixAmelioration": 150,
+    "multPrixAmelioration": 2.2,
+    "bonusVitesseParNiveau": 0.2,
+    "bonusRevenuParNiveau": 0.25,
+    "image": "croupier.png"
+  },
+  {
     "id": "caissier",
     "nom": "Caissier",
     "description": "Ramasse l'argent sur les tables à ta place. Compte sur ses doigts, mais compte juste.",
     "tache": "ramasser",
-    "prix": 120,
+    "prix": 240,
+    "plusieurs": false,
+    "multPrixEmbauche": 1,
     "vitesse": 1.0,
     "niveauMax": 5,
     "prixAmelioration": 120,
     "multPrixAmelioration": 2.2,
     "bonusVitesseParNiveau": 0.35,
+    "bonusRevenuParNiveau": 0,
     "image": "caissier.png"
   }
 ]

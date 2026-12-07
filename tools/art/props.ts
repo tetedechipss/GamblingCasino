@@ -321,3 +321,73 @@ export function appIcon(size: number): Pix {
   );
   return p;
 }
+
+// ---------- Tabouret, place du croupier, panneau ----------
+
+export function stool(): Pix {
+  // Tabouret de bar vu de 3/4 : coussin rond, pied chromé, socle.
+  const p = new Pix(32, 32);
+  p.ellipse(16, 28, 8, 2.5, [0, 0, 0, 90]);
+  p.ellipse(16, 27, 6, 2, hex('#5a5e66'));
+  p.rect(15, 17, 3, 10, hex('#9aa0a8'));
+  p.rect(15, 17, 1, 10, hex('#d0d4da'));
+  p.ellipse(16, 22, 5, 1.5, hex('#6e7a80'));
+  p.ellipse(16, 16, 9, 4, hex('#7a1e2a'));
+  p.ellipse(16, 14, 9, 4, hex('#b0283a'));
+  p.ellipse(14, 13, 4, 1.5, hex('#d84a5a'));
+  p.outline(OUT);
+  return p;
+}
+
+export function dealerMat(): Pix {
+  // Petit tapis au sol qui indique où se tient le croupier.
+  const p = new Pix(32, 32);
+  const felt = hex('#1f6a44');
+  p.rect(3, 6, 26, 20, shade(felt, -0.35));
+  p.rect(4, 7, 24, 18, felt);
+  p.rect(4, 7, 24, 1, shade(felt, 0.2));
+  for (let x = 5; x < 28; x += 3) {
+    p.set(x, 8, hex('#e8b84a'));
+    p.set(x, 23, hex('#e8b84a'));
+  }
+  // pique stylisé
+  const g = hex('#f4f0e6');
+  p.rect(15, 12, 2, 7, g);
+  p.rect(13, 14, 6, 3, g);
+  p.rect(14, 13, 4, 1, g);
+  p.rect(14, 19, 4, 1, g);
+  return p;
+}
+
+export function rockTile(): Pix {
+  // Roche / mur condamné d'une cave voisine pas encore achetée.
+  seed = 4242;
+  const p = new Pix(32, 32);
+  const base = hex('#221a24');
+  p.rect(0, 0, 32, 32, base);
+  for (let i = 0; i < 6; i++) {
+    const x = Math.floor(rnd() * 28) + 2;
+    const y = Math.floor(rnd() * 28) + 2;
+    p.ellipse(x, y, 3 + rnd() * 3, 2 + rnd() * 2, shade(base, 0.08));
+    p.set(x - 1, y - 1, shade(base, 0.18));
+  }
+  return p;
+}
+
+export function saleSign(): Pix {
+  const p = new Pix(32, 32);
+  p.rect(15, 14, 2, 16, hex('#6b4a2a'));
+  p.rect(4, 4, 24, 13, hex('#e8d8b0'));
+  p.rect(4, 4, 24, 1, hex('#fff6dc'));
+  p.rect(4, 16, 24, 1, hex('#b8a880'));
+  // « $ » rouge
+  const r = hex('#c4373b');
+  p.rect(13, 6, 6, 2, r);
+  p.rect(13, 8, 2, 2, r);
+  p.rect(13, 10, 6, 1, r);
+  p.rect(17, 11, 2, 2, r);
+  p.rect(13, 13, 6, 2, r);
+  p.rect(15, 5, 2, 11, r);
+  p.outline(OUT);
+  return p;
+}
