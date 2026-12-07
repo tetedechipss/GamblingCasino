@@ -9,6 +9,7 @@ Jeu web de gestion de casino en pixel art (Phaser 4 + Preact + TypeScript strict
 - `npm test` : tests Vitest (simulation, grille, sauvegarde, contenu, rythme)
 - `npm run build` : vérification des types puis version en ligne dans `dist/`
 - `npm run check` : avec `npm run dev` lancé, joue dans Chromium (PC + téléphone horizontal) puis crée/teste/supprime un client dans l'atelier, captures dans `test-results/`
+- `npm run balance` : joueur automatique, 8 parties × 5 stratégies jusqu'au premier déménagement, puis force de chaque carte (≈ 7 min ; `-- --rapide` ≈ 3 min, `-- --cartes=0` sans les cartes)
 - `npm run art` : génère les images provisoires manquantes, dont les `sprite.png` des clients qui ont une `apparence` (`-- --force` pour tout recréer)
 
 ## Architecture
@@ -19,6 +20,7 @@ Jeu web de gestion de casino en pixel art (Phaser 4 + Preact + TypeScript strict
 - `src/ui/` : menus Preact en HTML par-dessus le canevas.
 - `src/content/` : données (JSON). `npcs/<id>/npc.json` + `sprite.png`, détectés automatiquement ; `comportements.json` (effets spéciaux des clients, `actif: false` = prévu en phase 3). Un client vient dans ses `lieux` (numéros de `salles.json`) ; sa rareté est calculée depuis `poids`.
 - Deux échelles : cases du décor (32 px : lieu, caves, porte, positions des personnages) et petites cases (16 px, `SUB = 2` dans `src/sim/grid.ts` : `forme` des objets dans `equipment.json`, placement, chemins). Les clients s'assoient au bord des meubles (`places`, points en petites cases).
+- `tools/balance/` : simulateur d'équilibrage (contenu lu sur le disque, parties en parallèle).
 - `public/assets/` : images (remplacer une image = remplacer le fichier). `tools/` : générateur d'images (`art/`, dessin des personnages partagé avec l'atelier), vérification navigateur.
 - `tools/atelier/` : atelier PNJ (page Preact + plugin Vite `apply: 'serve'`, donc absent du build ; API locale seulement, écrit dans `src/content/npcs/`).
 
@@ -34,6 +36,6 @@ Phaser 4 (pas 3) : vérifier l'API dans `node_modules/phaser/types` ou `node_mod
 
 ## Habitudes
 
-- Équilibrer avec la simulation (test « rythme » dans `tests/sim.test.ts`, puis `npm run balance` en phase 3) plutôt qu'au jugé.
+- Équilibrer avec la simulation (`npm run balance`, et le test « rythme » de `tests/sim.test.ts` qui utilise le même joueur automatique `tools/balance/bot.ts`) plutôt qu'au jugé.
 - Changement du format de sauvegarde : incrémenter `STATE_VERSION` et ajouter une migration dans `src/sim/save.ts`.
 - Fin de phase : build + tests + `npm run check`, regarder les captures, commit, puis résumé au créateur.

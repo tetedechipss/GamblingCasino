@@ -11,7 +11,7 @@
   {"id": "videur", "texte": "Embauche un videur pour chasser les tricheurs", "type": "employe", "employe": "videur"},
   {"id": "roulette", "texte": "Achète une roulette rafistolée", "type": "posseder", "equipement": "roulette", "cible": 1},
   {"id": "revenu-5", "texte": "Atteins 5 $/s de revenu", "type": "revenu", "cible": 5},
-  {"id": "cave-pleine", "texte": "Remplis la cave à 65 % (Aménager)", "type": "remplissage", "cible": 0.65},
+  {"id": "cave-pleine", "texte": "Remplis la cave à 60 % (Aménager)", "type": "remplissage", "cible": 0.6},
   {"id": "demenager", "texte": "Déménage vers l'arrière-salle de bar (menu Déménager)", "type": "lieu", "cible": 2},
   {"id": "poker", "texte": "Achète une table de poker (elle monte les étoiles)", "type": "posseder", "equipement": "poker", "cible": 1},
   {"id": "deux-etoiles", "texte": "Atteins 2 étoiles : poker et décoration", "type": "etoiles", "cible": 2},

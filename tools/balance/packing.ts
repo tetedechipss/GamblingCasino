@@ -1,5 +1,5 @@
-import { buildLayout, canPlace, footprintCells, rotatedSize, type Candidate, type Room } from '../src/sim/grid.ts';
-import type { Content, PlacedEquipment, Rot } from '../src/sim/types.ts';
+import { buildLayout, canPlace, footprintCells, rotatedSize, type Candidate, type Room } from '../../src/sim/grid.ts';
+import type { Content, PlacedEquipment, Rot } from '../../src/sim/types.ts';
 
 /**
  * Placement « bien rangé » pour le joueur automatique : parmi les places valides,

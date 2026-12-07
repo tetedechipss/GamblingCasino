@@ -19,7 +19,7 @@ import {
   DT,
 } from '../src/sim/game.ts';
 import type { Content, GameState } from '../src/sim/types.ts';
-import { packedPlacement } from './packing.ts';
+import { packedPlacement } from '../tools/balance/packing.ts';
 
 export const content: Content = loadContent();
 /** Objectif « Remplis la cave » (lu dans objectives.json). */

@@ -365,6 +365,14 @@ export function seatRate(s: GameState, c: Content, e: PlacedEquipment, npcId: st
   return def.revenuParPlace * e.level * npc.generosite * venueOf(s, c).multiplicateur * bonus * equipmentMult(s, c, e) * richesse(s, c) * m.generosite * part;
 }
 
+/**
+ * Part des bonus qui rend le jeu plus rentable sans vider le budget du client plus vite :
+ * cartes, agencement, étoiles. Le client dépense son budget au rythme de base ; la salle en garde ×takeMult.
+ */
+export function takeMult(s: GameState, c: Content, e: PlacedEquipment): number {
+  return equipmentMult(s, c, e) * richesse(s, c) * modsOf(s, c).generosite;
+}
+
 // ---------- Zones (caves voisines) ----------
 
 export function zoneOwned(s: GameState, z: ZoneDef): boolean {
@@ -929,9 +937,10 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   const cap = pileCap(s, c, e);
   const room = cap - e.pile;
   if (rate > 0 && room > 1e-9) {
-    const amount = Math.min(rate * dt, cl.budget, room);
+    const take = Math.max(1e-6, takeMult(s, c, e));
+    const amount = Math.min(rate * dt, cl.budget * take, room);
     e.pile += amount;
-    cl.budget -= amount;
+    cl.budget -= amount / take;
     s.stats.totalEarned += amount;
     incomeThisTick += amount;
     cl.earning = true;

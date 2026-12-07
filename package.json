@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "art": "node tools/gen-art.ts",
-    "check": "node tools/check-browser.ts"
+    "check": "node tools/check-browser.ts",
+    "balance": "node tools/balance/index.ts"
   },
   "dependencies": {
     "phaser": "^4.2.1",

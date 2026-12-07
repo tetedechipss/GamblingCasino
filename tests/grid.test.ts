@@ -19,7 +19,7 @@ import {
 } from '../src/sim/grid.ts';
 import type { PlacedEquipment } from '../src/sim/types.ts';
 import { content, FILL_GOAL } from './helpers.ts';
-import { packedPlacement } from './packing.ts';
+import { packedPlacement } from '../tools/balance/packing.ts';
 
 const venue = content.venues['cave']!;
 /** Au départ, seule la cave du milieu est à nous : cases du décor x 5→14, y 6→12, soit petites cases x 10→29, y 12→25. */

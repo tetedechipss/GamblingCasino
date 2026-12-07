@@ -5,7 +5,7 @@ import { buyNode, demenager, moveStatus, nextVenue, reputationGain, traitOffer }
 import { deserialize, serialize } from '../src/sim/save.ts';
 import type { GameState } from '../src/sim/types.ts';
 import { content, newGame } from './helpers.ts';
-import { packedPlacement } from './packing.ts';
+import { packedPlacement } from '../tools/balance/packing.ts';
 
 const c = content;
 
@@ -19,7 +19,7 @@ function ownAll(s: GameState): void {
 function readyToMove(seed = 42): GameState {
   const s = newGame(seed);
   s.money = 1e7;
-  // la cave de départ seule, remplie surtout de roulettes (le rangement automatique y dépasse 65 %)
+  // la cave de départ seule, remplie surtout de roulettes (le rangement automatique y dépasse le seuil)
   for (const id of [...Array(12).fill('roulette'), ...Array(30).fill('machine-a-sous')]) {
     if (fill(s, c) >= c.venues['cave']!.remplissageDemenagement) break;
     const spot = packedPlacement(c, roomOf(s, c), s.equipment, id);
@@ -41,7 +41,7 @@ describe('déménagement', () => {
   });
   it('on peut remplir la cave assez pour partir', () => {
     const s = readyToMove();
-    expect(fill(s, c)).toBeGreaterThanOrEqual(0.65);
+    expect(fill(s, c)).toBeGreaterThanOrEqual(c.venues['cave']!.remplissageDemenagement);
     expect(moveStatus(s, c).ok).toBe(true);
   });
   it('3 traits proposés, toujours les mêmes, jamais un trait déjà pris', () => {

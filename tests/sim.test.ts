@@ -25,6 +25,7 @@ import {
 import type { Content, GameState, SimEvent } from '../src/sim/types.ts';
 import { formatMoney, formatNumber } from '../src/sim/format.ts';
 import { autoPlay, content, newGame } from './helpers.ts';
+import { jouer } from '../tools/balance/bot.ts';
 
 const c = content;
 
@@ -311,37 +312,22 @@ describe('déterminisme', () => {
   });
 });
 
-describe('rythme (joueur automatique)', () => {
-  it('premier achat en moins de 30 s, premier employé après 1 min, cave remplie (objectif) en ~10 min', () => {
-    const results = [1, 2, 3, 4, 5].map((seed) => {
-      const s = newGame(seed);
-      const m = autoPlay(s, 900);
-      return { m, s };
-    });
-    console.log(
-      'Rythme :',
-      results.map(({ m, s }) => ({
-        achat: m.firstPurchase?.toFixed(0),
-        employe: m.firstStaff?.toFixed(0),
-        auto: m.fullyAutomated?.toFixed(0),
-        remplie: m.fillGoal?.toFixed(0),
-        objectif: s.objectiveIndex,
-        equipements: s.equipment.length,
-        argent: Math.round(s.money),
-        revenu: s.stats.incomeRate.toFixed(1),
-      })),
-    );
-    for (const { m } of results) {
-      expect(m.firstPurchase).toBeDefined();
-      expect(m.firstPurchase!).toBeLessThan(30);
-      expect(m.firstStaff).toBeDefined();
-      // le premier croupier coûte 80 $ (choix du créateur) : on l'embauche vite
-      expect(m.firstStaff!).toBeGreaterThan(60);
-      expect(m.firstStaff!).toBeLessThan(300);
-    }
-    // Le joueur automatique place sans optimiser : on exige la cave pleine dans la majorité des parties.
-    expect(results.filter(({ m }) => m.fillGoal !== undefined && m.fillGoal < 15 * 60).length).toBeGreaterThanOrEqual(3);
-  });
+describe('rythme (joueur automatique de npm run balance)', () => {
+  it('objectifs de la section 10 jusqu’au premier déménagement (médiane de 3 parties)', () => {
+    const med = (xs: (number | undefined)[]) => {
+      const a = xs.map((x) => x ?? Infinity).sort((p, q) => p - q);
+      return a[Math.floor(a.length / 2)]!;
+    };
+    const parties = [1000, 8919, 16838].map((seed) => jouer(newGame(seed), c, { strategie: 'equilibre', duree: 45 * 60, stopApresDemenagement: true }).jalons);
+    console.log('Rythme :', parties.map((j) => [j.premierAchat, j.premierEmploye, j.automatise, j.cavePleine, j.demenagement].map((t) => (t === undefined ? '—' : Math.round(t)))));
+    for (const j of parties) expect(j.premierAchat ?? Infinity).toBeLessThan(30);
+    // le premier croupier coûte 80 $ (choix du créateur) : on l'embauche vers 1 min 30
+    expect(med(parties.map((j) => j.premierEmploye))).toBeLessThan(4 * 60);
+    expect(med(parties.map((j) => j.automatise))).toBeGreaterThan(6 * 60);
+    expect(med(parties.map((j) => j.automatise))).toBeLessThan(14 * 60);
+    expect(med(parties.map((j) => j.demenagement))).toBeGreaterThan(18 * 60);
+    expect(med(parties.map((j) => j.demenagement))).toBeLessThan(34 * 60);
+  }, 120_000);
 });
 
 describe('pannes, boissons et tricheurs', () => {

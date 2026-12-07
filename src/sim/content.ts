@@ -214,7 +214,7 @@ export function buildContent(raw: RawContent): Content {
     venues: Object.fromEntries(
       Object.entries(byId<VenueDef>(raw.venues, 'venues.json')).map(([id, v]) => [
         id,
-        { ...v, paliersCartes: v.paliersCartes ?? [], bail: v.bail ?? 0, remplissageDemenagement: v.remplissageDemenagement ?? 0.65 },
+        { ...v, paliersCartes: v.paliersCartes ?? [], bail: v.bail ?? 0, remplissageDemenagement: v.remplissageDemenagement ?? 0.6 },
       ]),
     ),
     staff: byId<StaffDef>(raw.staff, 'staff.json'),

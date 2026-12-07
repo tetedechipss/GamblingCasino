@@ -80,7 +80,7 @@
     "palette": {"fond": "#120c14", "lumiere": "#ffd890"},
     "paliersCartes": [100, 500, 1500, 3500, 7000],
     "bail": 0,
-    "remplissageDemenagement": 0.65,
+    "remplissageDemenagement": 0.6,
     "decor": {
       "sols": ["floor_0", "floor_1", "floor_2"],
       "mur": "wall_brick",
@@ -166,8 +166,8 @@
     ],
     "arrivees": {"base": 0.03, "parPlace": 0.012, "maxEnSalleEnPlus": 8},
     "paliersCartes": [600, 3000, 9000, 25000, 60000],
-    "bail": 8000,
-    "remplissageDemenagement": 0.65,
+    "bail": 12000,
+    "remplissageDemenagement": 0.6,
     "palette": {"fond": "#160e0a", "lumiere": "#ffc070"},
     "decor": {
       "sols": ["bar_floor_0", "bar_floor_1", "bar_floor_2"],

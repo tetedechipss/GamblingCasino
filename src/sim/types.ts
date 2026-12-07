@@ -87,7 +87,7 @@ export interface VenueDef {
   paliersCartes: number[];
   /** Prix du bail pour s'installer ici (déménagement depuis le lieu précédent). */
   bail: number;
-  /** Part de la salle à remplir avant de pouvoir quitter ce lieu (0,65 = 65 %). */
+  /** Part de la salle à remplir avant de pouvoir quitter ce lieu (0,6 = 60 %). */
   remplissageDemenagement: number;
   palette: { fond: string; lumiere: string };
   /** Images du décor (dossier public/assets/tiles). Absent : celles de la cave. */

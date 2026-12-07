@@ -10,7 +10,7 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 | 4 | Déménagement vers l'arrière-salle, poker et craps, Réputation et son arbre, traits de patron | fait |
 | 5 | Gains hors ligne | fait |
 | 6 | Effets des clients laissés de côté en phase 2 (hors lieux 3 à 6) | fait |
-| 7 | Simulateur `npm run balance` et réglages jusqu'au premier déménagement | à faire |
+| 7 | Simulateur `npm run balance` et réglages jusqu'au premier déménagement | fait |
 
 ## Étape 1 — Employés, pannes, boissons, tricheurs
 
@@ -26,7 +26,7 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 - **6 objets de décoration** (Boutique → Décoration) : plante, néon, tableau douteux, toilettes, canapé, bar. Leurs effets sont dans `equipment.json` : `qualite` (étoiles), `attractivite` (clients en plus), `lumiere`, `aura` (effet sur les jeux proches : `rayon` en cases, `patience`, `revenu`).
 - **Effets d'agencement** : bar à 3 cases ou moins = patience +20 % ; 3 machines à sous qui se touchent = revenu +15 % chacune (`groupe` dans `equipment.json`) ; toilettes collées à un jeu = patience −20 % ; canapé = patience +10 % à 2 cases. En mode Aménager, chaque jeu affiche ses effets (vert = bon, rouge = mauvais) ; en posant un objet, on voit d'avance ce qu'il change et sa zone d'effet.
 - **Étoiles** : prestige moyen des jeux (`prestige` : blackjack et machine 1, roulette 1,5) + points de décoration, arrondis à la demi-étoile, limités par le lieu (cave : 1 étoile). Chaque étoile au-delà de la première rend les clients 20 % plus généreux (`regles.json` → `qualite`). Un appui sur les étoiles explique ce qui les limite.
-- **Salle remplie à 80 % : impossible en pratique.** Vérifié avec un rangement automatique très serré : chaque place doit rester accessible depuis l'entrée, ce qui laisse des allées. On plafonne entre 64 % (cave seule) et 77 % (toutes les caves). Le seuil du déménagement sera donc de **65 %** (celui de l'objectif « Remplis la cave »), réglable dans `venues.json`. La décoration compte dans le remplissage : une plante bouche un trou.
+- **Salle remplie à 80 % : impossible en pratique.** Vérifié avec un rangement automatique très serré : chaque place doit rester accessible depuis l'entrée, ce qui laisse des allées. On plafonne entre 64 % (cave seule) et 77 % (toutes les caves). Le seuil du déménagement sera donc de **65 %** (celui de l'objectif « Remplis la cave »), réglable dans `venues.json` (abaissé à **60 %** à l'étape 7, voir plus bas). La décoration compte dans le remplissage : une plante bouche un trou.
 
 ## Étape 3 — Cartes bonus
 
@@ -38,7 +38,7 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 
 ## Étape 4 — Déménagement, Réputation, traits
 
-- **Bouton « Déménager »** (🚚) dans la barre de menus. Il clignote quand on peut partir. Deux conditions : salle remplie à 65 % (`remplissageDemenagement` dans `venues.json`) et argent du **bail** du lieu suivant (`bail` : 8 000 $ pour l'arrière-salle). L'écran résume ce qu'on perd (argent, équipements, employés, cartes) et ce qu'on garde (collection, Réputation, arbre, traits), fait choisir **1 trait de patron parmi 3**, puis demande confirmation.
+- **Bouton « Déménager »** (🚚) dans la barre de menus. Il clignote quand on peut partir. Deux conditions : salle remplie à 60 % (`remplissageDemenagement` dans `venues.json`) et argent du **bail** du lieu suivant (`bail` : 12 000 $ pour l'arrière-salle, après réglage à l'étape 7). L'écran résume ce qu'on perd (argent, équipements, employés, cartes) et ce qu'on garde (collection, Réputation, arbre, traits), fait choisir **1 trait de patron parmi 3**, puis demande confirmation.
 - **Arrière-salle de bar** (`venues.json`, lieu n° 2) : 24 × 14 cases, ×3, jusqu'à 2 étoiles, 5 salles à acheter, parquet et papier peint. **Poker** (1 500 $) et **craps** (6 000 $) n'existent que là (`lieux` dans `equipment.json`) ; la boutique comme la simulation refusent un jeu d'un autre lieu.
 - **Réputation** gagnée en partant : `base + racine(argent gagné dans le lieu / (unite × multiplicateur du lieu))` (`regles.json` → `reputation`). Exemple : 40 000 $ gagnés dans la cave → 12 points.
 - **Arbre de Réputation** (`src/content/reputation.json`, onglet « Réputation » du menu Déménager) : 11 cases en 3 branches (Argent, Équipe, Clientèle), avec niveaux et cases à débloquer d'abord. Un employé offert arrive aussi tout de suite dans le lieu actuel.
@@ -63,3 +63,12 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 - **Plombier** (Plombier Égaré) : répare gratuitement une machine en panne à moins de 2,5 cases (`rayon`), une fois par visite, avec une réplique (« Ah, une fuite ! »). L'affichage indique « Réparé gratis ! ».
 - Le **tricheur** était déjà branché à l'étape 1. Les répliques `jackpot` et `grossePerte` attendent les événements (phase 4) : rien ne les utilise encore.
 - `docs/AJOUTER_UN_PNJ.md` mis à jour : tous les comportements sont disponibles.
+
+## Étape 7 — Simulateur et réglages
+
+- **`npm run balance`** (`tools/balance/`) : un joueur automatique joue 8 parties avec chacune de 5 stratégies (équilibre, machines, tables, déco, cartes au hasard), jusqu'au premier déménagement (1 h au plus), en parallèle sur les cœurs du processeur. Il passe par les mêmes commandes que l'interface ; seule simplification, toutes les 15 s il fait « sa ronde » (ramasser, réparer, servir, expulser) tant qu'il n'a pas l'employé qui s'en charge. Ensuite, chaque carte est donnée dès le départ de 4 parties et comparée aux mêmes parties sans carte (argent gagné en 15 min).
+- **Changement de règle** : les bonus de revenu (cartes, agencement, étoiles) augmentaient seulement la *vitesse* à laquelle un client vide son budget ; ils ne rapportaient presque rien (« Cousin électricien » : +3 %). Désormais le client dépense son budget au rythme de base et la salle en garde davantage (`takeMult` dans `game.ts`) : « Cousin électricien » vaut +34 %.
+- **Réglages** : bail de l'arrière-salle 8 000 → **12 000 $** ; bricoleur 300 → **400 $**, serveur 350 → **500 $**, videur 450 → **600 $** ; remplissage pour déménager 65 % → **60 %** (avec une cave voisine, le joueur automatique restait bloqué à 64,6 % sans plus aucune place, même pour une plante : un vrai joueur l'aurait été aussi).
+- **Mesures** (8 parties × 5 stratégies, médianes) : premier achat 23 s (objectif < 30 s) ; premier employé 1 min 33 (objectif ≈ 3 min : c'est le croupier à 80 $, choisi en phase 2 ; le caissier arrive vers 5–6 min) ; cave automatisée 8 min 19 (≈ 10 min) ; premier déménagement **26 min 50** (20 à 30 min ; selon la stratégie de 23 min 34 à 30 min 29, parties extrêmes de 16 à 41 min).
+- **Cartes** (argent en 15 min, avec / sans) : légendaires Club privé +126 %, Temple du bouton +88 % ; les cartes de foule servent peu dans une cave déjà pleine à 90–95 % (Happy hour éternelle seule fait perdre 28 %, Car de retraités −2 %) : elles demandent de la place libre ou une combinaison (Chaises en plus, Tout le monde debout). Employé du mois ne change rien dans la cave. Ces effets sont ceux du cahier des charges : je ne les ai pas modifiés.
+- Le test « rythme » de `tests/sim.test.ts` utilise maintenant ce même joueur (3 parties).
