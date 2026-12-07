@@ -162,7 +162,7 @@
     ],
     "argentDepart": 150,
     "equipementsDepart": [
-      {"id": "blackjack", "x": 20, "y": 13, "rot": 0}
+      {"id": "blackjack", "x": 20, "y": 17, "rot": 0}
     ],
     "arrivees": {"base": 0.03, "parPlace": 0.012, "maxEnSalleEnPlus": 8},
     "paliersCartes": [600, 3000, 9000, 25000, 60000],

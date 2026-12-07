@@ -72,3 +72,10 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 - **Mesures** (8 parties × 5 stratégies, médianes) : premier achat 23 s (objectif < 30 s) ; premier employé 1 min 33 (objectif ≈ 3 min : c'est le croupier à 80 $, choisi en phase 2 ; le caissier arrive vers 5–6 min) ; cave automatisée 8 min 19 (≈ 10 min) ; premier déménagement **26 min 50** (20 à 30 min ; selon la stratégie de 23 min 34 à 30 min 29, parties extrêmes de 16 à 41 min).
 - **Cartes** (argent en 15 min, avec / sans) : légendaires Club privé +126 %, Temple du bouton +88 % ; les cartes de foule servent peu dans une cave déjà pleine à 90–95 % (Happy hour éternelle seule fait perdre 28 %, Car de retraités −2 %) : elles demandent de la place libre ou une combinaison (Chaises en plus, Tout le monde debout). Employé du mois ne change rien dans la cave. Ces effets sont ceux du cahier des charges : je ne les ai pas modifiés.
 - Le test « rythme » de `tests/sim.test.ts` utilise maintenant ce même joueur (3 parties).
+
+## Vérifications de fin de phase 3
+
+- `npm run build` : OK. `npm test` : 125 tests OK. `npm run check` : PC et téléphone horizontal sans erreur en console (60 images/s), atelier PNJ OK.
+- `npm run check` vérifie aussi maintenant : choix d'une carte bonus, fenêtre « Pendant ton absence… », déménagement complet vers l'arrière-salle, achat dans l'arbre de Réputation, poker dans la boutique de l'arrière-salle (captures `test-results/*-11` à `*-16`).
+- Retouches après les captures : la fenêtre d'absence passe devant les messages ; la table de départ de l'arrière-salle est un peu plus bas (elle était cachée sous le bandeau).
+- La phase 4 n'est pas commencée (pas de lieu après l'arrière-salle, pas de gérant, pas d'événements).

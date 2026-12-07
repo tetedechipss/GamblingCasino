@@ -889,6 +889,7 @@ button.bonus-card:focus-visible {
 .panel-backdrop.center {
   justify-content: center;
   align-items: center;
+  z-index: 20; /* au-dessus des messages */
 }
 
 .panel.absence {

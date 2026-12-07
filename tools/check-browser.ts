@@ -43,11 +43,12 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(6000); // ~50 s de jeu accéléré
   await page.screenshot({ path: `${OUT}/${name}-1-debut.png` });
 
-  const tap = async (sel: string) => {
+  /** `anime` : bouton qui clignote (jamais « immobile » pour Playwright). */
+  const tap = async (sel: string, anime = false) => {
     const el = await page.waitForSelector(sel, { timeout: 3000 }).catch(() => null);
     if (!el) return void errors.push(`[test] élément introuvable : ${sel}`);
     if (await el.isDisabled()) return void errors.push(`[test] bouton désactivé : ${sel}`);
-    await (isPhone ? el.tap() : el.click());
+    await (isPhone ? el.tap({ force: anime }) : el.click({ force: anime }));
   };
   const player = () => page.evaluate(() => ({ ...(window as unknown as Win).__session.state.player }));
 
@@ -176,6 +177,72 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   if (!count.includes(`${seen} / ${total}`)) errors.push(`[test] collection : « ${count} » alors que ${seen} clients ont été vus`);
   await page.screenshot({ path: `${OUT}/${name}-10-collection.png` });
   console.log(`${name} : ${count.trim()}`);
+  await page.keyboard.press('Escape');
+
+  // ---------- Phase 3 ----------
+  type Any = { __session: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  // Carte bonus : un palier de gains franchi → 3 cartes proposées, on en prend une
+  await page.evaluate(() => ((window as unknown as Any).__session.state.stats.totalEarned += 150));
+  await page.waitForTimeout(600);
+  await tap('[data-testid=carte-a-choisir]', true);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${name}-11-cartes.png` });
+  await tap('.card-offer button[data-testid^=carte-]');
+  await page.waitForTimeout(300);
+  const cartes = await page.evaluate(() => (window as unknown as Any).__session.state.cartes.length as number);
+  if (cartes < 1) errors.push('[test] aucune carte bonus prise');
+  await page.keyboard.press('Escape');
+
+  // Pendant ton absence…
+  await page.evaluate(() => {
+    const s = (window as unknown as Any).__session;
+    s.state.stats.ramassageCaissiers = 3;
+    s.welcomeBack(3 * 3600, false);
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${name}-12-absence.png` });
+  await tap('[data-testid=absence-ok]');
+
+  // Déménager : on remplit la cave (rangement automatique) et on paie le bail
+  await page.evaluate(async () => {
+    const s = (window as unknown as Any).__session;
+    const G = await import('/src/sim/game.ts' as string);
+    const P = await import('/tools/balance/packing.ts' as string);
+    const st = s.state;
+    const c = s.content;
+    st.money = 1e7;
+    for (const id of [...Array(16).fill('roulette'), ...Array(40).fill('machine-a-sous'), ...Array(40).fill('plante')]) {
+      if (G.fill(st, c) >= c.venues.cave.remplissageDemenagement) break;
+      const spot = P.packedPlacement(c, G.roomOf(st, c), st.equipment, id);
+      if (spot) G.buy(st, c, spot);
+    }
+    st.money = 20000;
+    s.emit([{ type: 'layout' }]);
+  });
+  await page.waitForTimeout(500);
+  await tap('[data-testid=btn-demenager]', true);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${name}-13-demenager.png` });
+  await tap('[data-testid^=trait-]');
+  await tap('[data-testid=btn-demenager-go]');
+  await tap('[data-testid=btn-demenager-ok]');
+  await page.waitForTimeout(3000);
+  const lieu = await page.evaluate(() => (window as unknown as Any).__session.state.venueId as string);
+  if (lieu !== 'arriere-salle') errors.push(`[test] déménagement : toujours dans « ${lieu} »`);
+  await page.screenshot({ path: `${OUT}/${name}-14-arriere-salle.png` });
+  await tap('[data-testid=btn-demenager]', true);
+  await tap('[data-testid=onglet-reputation]');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${name}-15-reputation.png` });
+  await tap('[data-testid=noeud-bas-de-laine]');
+  const arbre = await page.evaluate(() => (window as unknown as Any).__session.state.meta.arbre['bas-de-laine'] as number | undefined);
+  if (arbre !== 1) errors.push('[test] arbre de Réputation : « Bas de laine » non acheté');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => ((window as unknown as Any).__session.state.money += 5000));
+  await tap('[data-testid=btn-boutique]');
+  await page.waitForTimeout(300);
+  if (!(await page.$('[data-testid=buy-poker]'))) errors.push('[test] poker absent de la boutique de l’arrière-salle');
+  await page.screenshot({ path: `${OUT}/${name}-16-boutique-arriere-salle.png` });
   await page.keyboard.press('Escape');
 
   // Fluidité (images par seconde)
