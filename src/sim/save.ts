@@ -145,6 +145,10 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.cartesEnAttente = Math.max(0, Math.floor(num(s.cartesEnAttente, 0)));
   out.paliersAtteints = Math.max(0, Math.floor(num(s.paliersAtteints, 0)));
   out.meta = sanitizeMeta(s.meta, c);
+  // sauvegarde d'avant les gains hors ligne : on estime le ramassage des caissiers par le revenu actuel
+  if (typeof s.stats?.ramassageCaissiers !== 'number' && Array.isArray(s.staff) && s.staff.some((m) => m.id === 'caissier'))
+    out.stats.ramassageCaissiers = Math.max(0, num(s.stats?.incomeRate, 0));
+  out.stats.ramassageCaissiers = Math.max(0, num(out.stats.ramassageCaissiers, 0));
   out.visites = typeof s.visites === 'object' && s.visites ? { ...s.visites } : {};
   out.fileArrivees = (Array.isArray(s.fileArrivees) ? s.fileArrivees : []).filter((id) => typeof id === 'string');
   out.equipment = (Array.isArray(s.equipment) ? s.equipment : base.equipment)

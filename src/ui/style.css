@@ -883,3 +883,29 @@ button.bonus-card:focus-visible {
   align-self: flex-end;
   min-width: 64px;
 }
+
+/* ---------- Pendant ton absence ---------- */
+
+.panel-backdrop.center {
+  justify-content: center;
+  align-items: center;
+}
+
+.panel.absence {
+  width: min(380px, 92vw);
+  height: auto;
+  max-height: 92%;
+  overflow: auto;
+  text-align: center;
+  padding: 14px 18px;
+  border: 3px solid var(--gold);
+  border-radius: 12px;
+  animation: pop 0.2s ease-out;
+}
+
+.absence-gain {
+  font-size: 30px;
+  font-weight: bold;
+  color: var(--gold);
+  margin: 6px 0;
+}

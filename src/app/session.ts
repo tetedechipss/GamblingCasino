@@ -5,6 +5,7 @@ import { formatMoney } from '../sim/format.ts';
 import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
 import { chooseCard } from '../sim/cards.ts';
 import { buyNode, demenager, nextVenue, traitOffer } from '../sim/progression.ts';
+import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
 import { Store } from './store.ts';
 
@@ -50,6 +51,8 @@ export class Session {
   /** Clients découverts depuis la dernière visite du menu Clients (pastille sur le bouton). */
   readonly discovered = new Store<string[]>([]);
   readonly settings: Store<Settings>;
+  /** Fenêtre « Pendant ton absence… » (null = fermée). */
+  readonly absence = new Store<Absence | null>(null);
   /** Direction du joystick tactile (-1..1). */
   readonly stick = { dx: 0, dy: 0 };
   /** Multiplicateur de vitesse (tests uniquement). */
@@ -65,6 +68,21 @@ export class Session {
     this.storage = storage;
     this.settings = new Store<Settings>(this.loadSettings());
     this.state = this.loadOrCreate();
+  }
+
+  // ---------- Gains hors ligne ----------
+
+  private hiddenAt: { real: number; sim: number } | null = null;
+
+  /** Le joueur revient : ajoute les gains de son absence et affiche la fenêtre si elle a été longue. */
+  private welcomeBack(secondes: number, arrierePlan: boolean): void {
+    const a = absenceGain(this.state, this.content, secondes, arrierePlan);
+    if (a.secondes <= 0) return;
+    applyAbsence(this.state, a);
+    if (a.secondes >= 60 && (a.gain > 0 || a.secondes >= 300)) this.absence.set(a);
+    else if (a.gain > 0) this.toast(`+${formatMoney(a.gain)} pendant que tu étais ailleurs.`, 'succes');
+    this.saveNow();
+    this.notify();
   }
 
   private storage: Storage | null;
@@ -383,6 +401,8 @@ export class Session {
       const r = deserialize(text, this.content);
       if (r.ok) {
         if (r.notice) queueMicrotask(() => this.toast(r.notice!, 'succes'));
+        // horloge incohérente (sauvegarde « dans le futur ») : absence ignorée, gain 0
+        if (r.savedAt > 0) queueMicrotask(() => this.welcomeBack((Date.now() - r.savedAt) / 1000, false));
         return r.state;
       }
       // On ne détruit jamais une sauvegarde : on la met de côté.
@@ -399,7 +419,16 @@ export class Session {
   startAutosave(): void {
     setInterval(() => this.saveNow(), 10_000);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.saveNow();
+      if (document.visibilityState === 'hidden') {
+        this.hiddenAt = { real: Date.now(), sim: this.state.time };
+        this.saveNow();
+      } else if (this.hiddenAt) {
+        // si la simulation a tourné pendant ce temps, on ne compte pas ce temps-là deux fois
+        const ran = (this.state.time - this.hiddenAt.sim) / Math.max(1, this.speed);
+        const away = (Date.now() - this.hiddenAt.real) / 1000 - ran;
+        this.hiddenAt = null;
+        if (away > 2) this.welcomeBack(away, true);
+      }
     });
     window.addEventListener('pagehide', () => this.saveNow());
   }

@@ -8,5 +8,6 @@
     "choix": 3
   },
   "tricheur": {"patienceMult": 2.5, "dureeExpulsion": 1},
-  "reputation": {"base": 2, "unite": 400}
+  "reputation": {"base": 2, "unite": 400},
+  "horsLigne": {"part": 0.5, "heuresMax": 8, "arrierePlanMinutes": 5, "lissage": 120}
 }

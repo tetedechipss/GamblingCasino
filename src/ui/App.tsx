@@ -24,6 +24,7 @@ export function App({ session }: { session: Session }) {
       {panel === 'cartes' && <Cards session={session} />}
       {panel === 'demenager' && <Move session={session} />}
       {panel === 'options' && <Options session={session} />}
+      <AbsenceModal session={session} />
       <Toasts session={session} />
       <div class="rotate-hint">
         <div class="rotate-phone">📱</div>
@@ -781,6 +782,35 @@ function Options({ session }: { session: Session }) {
       )}
       <p class="hint small">Aucun argent réel, aucune publicité. Bon jeu, patron !</p>
     </Panel>
+  );
+}
+
+function AbsenceModal({ session }: { session: Session }) {
+  const a = useStore(session.absence);
+  if (!a) return null;
+  const close = () => session.absence.set(null);
+  const limite = a.comptees < a.secondes;
+  return (
+    <div class="panel-backdrop center" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <section class="panel absence" role="dialog" aria-label="Pendant ton absence" data-testid="absence">
+        <h2>Pendant ton absence…</h2>
+        <p>Tu es parti {duree(a.secondes)}.</p>
+        {a.gain > 0 ? (
+          <>
+            <p class="absence-gain">+{formatMoney(a.gain)}</p>
+            <p class="hint">
+              Tes caissiers ont continué de ramasser ({Math.round((100 * a.gain) / Math.max(1e-9, a.revenu * a.comptees))} % du rythme habituel)
+              {limite && `, sur ${duree(a.comptees)} au plus`}.
+            </p>
+          </>
+        ) : (
+          <p class="hint">Personne n'a ramassé l'argent. Embauche un caissier : il continuera pendant que tu n'es pas là.</p>
+        )}
+        <button class="big-action" onClick={close} data-testid="absence-ok">
+          {a.gain > 0 ? 'Merci, l’équipe !' : 'D’accord'}
+        </button>
+      </section>
+    </div>
   );
 }
 

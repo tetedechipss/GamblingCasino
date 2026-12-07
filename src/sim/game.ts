@@ -438,6 +438,7 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
       manualCollected: 0,
       staffCollected: 0,
       incomeRate: 0,
+      ramassageCaissiers: 0,
       clientsServed: 0,
       clientsComplained: 0,
       patronDealTime: 0,
@@ -509,7 +510,10 @@ export function collect(s: GameState, c: Content, uid: number, by: 'patron' | nu
   e.pile = 0;
   s.money += amount;
   if (by === 'patron') s.stats.manualCollected += amount;
-  else s.stats.staffCollected += amount;
+  else {
+    s.stats.staffCollected += amount;
+    staffCollectedThisTick += amount;
+  }
   ev.push({ type: 'collect', uid, amount, by });
   return amount;
 }
@@ -822,6 +826,7 @@ function walk(p: { x: number; y: number; path: Cell[]; facing: 1 | -1 }, speed: 
 }
 
 let incomeThisTick = 0;
+let staffCollectedThisTick = 0;
 
 function faceTable(c: Content, p: { x: number; facing: 1 | -1 }, e: PlacedEquipment): void {
   const def = c.equipment[e.defId];
@@ -1317,6 +1322,7 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
   const v = venueOf(s, c);
   s.time += dt;
   incomeThisTick = 0;
+  staffCollectedThisTick = 0;
 
   s.spawnTimer -= dt;
   if (s.spawnTimer <= 0) {
@@ -1346,6 +1352,8 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
 
   const k = Math.min(1, dt / INCOME_SMOOTHING);
   s.stats.incomeRate += (incomeThisTick / dt - s.stats.incomeRate) * k;
+  const kc = Math.min(1, dt / Math.max(dt, c.regles.horsLigne.lissage));
+  s.stats.ramassageCaissiers += (staffCollectedThisTick / dt - s.stats.ramassageCaissiers) * kc;
   if (s.money < 0) s.money = 0;
   checkMilestones(s, c, ev);
   checkObjectives(s, c, ev);

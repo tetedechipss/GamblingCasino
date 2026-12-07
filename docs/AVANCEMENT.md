@@ -6,9 +6,9 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 |---|---|---|
 | 1 | Bricoleur, serveur, videur : pannes, boissons, tricheurs | fait |
 | 2 | Décoration, effets d'agencement, étoiles de qualité | fait |
-| 3 | Les 24 cartes bonus (1 parmi 3) | fait (« Sieste rentable » branchée à l'étape 5) |
+| 3 | Les 24 cartes bonus (1 parmi 3) | fait |
 | 4 | Déménagement vers l'arrière-salle, poker et craps, Réputation et son arbre, traits de patron | fait |
-| 5 | Gains hors ligne | à faire |
+| 5 | Gains hors ligne | fait |
 | 6 | Effets des clients laissés de côté en phase 2 (hors lieux 3 à 6) | à faire |
 | 7 | Simulateur `npm run balance` et réglages jusqu'au premier déménagement | à faire |
 
@@ -46,3 +46,13 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 - Effets des traits et de l'arbre : mêmes codes que les cartes.
 - Sauvegarde : version 6 (`meta` : Réputation, arbre, traits, lieux quittés). Une partie en cours la reçoit vide.
 - Pas encore de lieu après l'arrière-salle : le menu dit « la suite arrive bientôt » (phase 4).
+
+## Étape 5 — Gains hors ligne
+
+- La simulation tient une **moyenne récente de l'argent ramassé par les caissiers** (`ramassageCaissiers`, sur environ 2 minutes). Seul cet argent compte : sans caissier, l'absence ne rapporte rien (et ne coûte rien).
+- **Jeu fermé** : au retour, 50 % de cette moyenne × durée d'absence, 8 h au plus (`regles.json` → `horsLigne`). Fenêtre « Pendant ton absence… » avec le montant.
+- **Onglet en arrière-plan** : les 5 premières minutes comptent à 100 %, la suite comme jeu fermé. Si la simulation a quand même tourné pendant ce temps, ce temps n'est pas compté deux fois.
+- **Absence négative ou incohérente** (horloge changée, sauvegarde « du futur ») : 0. Importer un code de sauvegarde ne donne pas de gains hors ligne.
+- Le gain compte comme de l'argent gagné dans le lieu (paliers de cartes, Réputation).
+- Carte « Sieste rentable » (+50 %) activée ; « Rentier » dans l'arbre (+25 % et 2 h de plus par niveau).
+- Une ancienne sauvegarde qui a un caissier reçoit une moyenne estimée depuis le revenu actuel.

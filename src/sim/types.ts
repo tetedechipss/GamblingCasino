@@ -295,6 +295,16 @@ export interface Regles {
     /** Temps pour que le patron l'expulse (secondes). */
     dureeExpulsion: number;
   };
+  horsLigne: {
+    /** Part du revenu ramassé par les caissiers gagnée pendant l'absence (0,5 = 50 %). */
+    part: number;
+    /** Absence comptée au maximum (heures). */
+    heuresMax: number;
+    /** Onglet en arrière-plan : les premières minutes comptent à 100 %. */
+    arrierePlanMinutes: number;
+    /** Moyenne du ramassage des caissiers sur environ autant de secondes. */
+    lissage: number;
+  };
 }
 
 export interface Content {
@@ -436,6 +446,8 @@ export interface GameState {
     manualCollected: number;
     staffCollected: number;
     incomeRate: number;
+    /** Argent ramassé par les caissiers, moyenne récente ($/s) : sert aux gains hors ligne. */
+    ramassageCaissiers: number;
     clientsServed: number;
     clientsComplained: number;
     patronDealTime: number;

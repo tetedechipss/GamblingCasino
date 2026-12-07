@@ -263,7 +263,6 @@
     "description": "Dormir, c'est déjà travailler un peu.",
     "effets": [
       {"code": "hors-ligne", "mult": 1.5}
-    ],
-    "actif": false
+    ]
   }
 ]
