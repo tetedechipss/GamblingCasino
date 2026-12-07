@@ -35,9 +35,16 @@ function drawLegs(p: Pix, s: CharSpec, pose: Pose): void {
   const shoe = hex('#2a2030');
   const y0 = 26 + pose.dy;
   if (pose.sitting) {
-    // jambes vers l'avant
-    p.rect(13, y0, 8, 3, pant);
-    p.rect(21, y0, 2, 3, shoe);
+    // assis sur un tabouret de bar : cuisses à plat vers l'avant, bas des jambes qui pend
+    if (s.robe) {
+      const r = shade(hex(s.haut), -0.1);
+      p.rect(12, y0, 9, 2, r);
+      p.rect(18, y0 + 2, 3, 2, r);
+    } else {
+      p.rect(13, y0, 8, 2, pant);
+      p.rect(18, y0 + 2, 3, 2, shade(pant, -0.1));
+    }
+    p.rect(18, y0 + 4, 4, 1, shoe);
     return;
   }
   if (s.robe) {
