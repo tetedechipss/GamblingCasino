@@ -10,6 +10,7 @@
   "patience": 90,
   "vitesse": 0.9,
   "jeuxPreferes": ["roulette", "machine-a-sous"],
+  "jeuxExclusifs": false,
   "comportement": "amene-ami",
   "repliques": {
     "arrivee": ["Pas de photos ! Enfin, juste une.", "Chéri, où est mon tapis rouge ?"],
@@ -20,7 +21,7 @@
   },
   "apparence": {
     "tete": "humain",
-    "peau": "#a06a48",
+    "peau": "#eab290",
     "cheveux": "#f0d060",
     "coiffure": "long",
     "habit": "fourrure",
