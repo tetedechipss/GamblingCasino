@@ -2,10 +2,9 @@ import { loadContent } from '../src/content/index.ts';
 import {
   advance,
   buy,
-  center,
   collect,
   createGame,
-  dealerCellOf,
+  dealerSpot,
   fill,
   hire,
   hirePrice,
@@ -23,6 +22,8 @@ import type { Content, GameState } from '../src/sim/types.ts';
 import { packedPlacement } from './packing.ts';
 
 export const content: Content = loadContent();
+/** Objectif « Remplis la cave » (lu dans objectives.json). */
+export const FILL_GOAL = (content.objectives.find((o) => o.type === 'remplissage') as { cible: number } | undefined)?.cible ?? 0.6;
 
 export function newGame(seed = 42): GameState {
   return createGame(content, seed);
@@ -33,7 +34,7 @@ export interface Milestones {
   firstStaff?: number;
   firstCroupier?: number;
   fullyAutomated?: number;
-  fill60?: number;
+  fillGoal?: number;
 }
 
 /**
@@ -46,6 +47,7 @@ export function autoPlay(s: GameState, seconds: number, collectEvery = 15): Mile
   const c = content;
   const m: Milestones = {};
   let nextCollect = collectEvery;
+  const noSpot = new Set<string>();
   const steps = Math.round(seconds / DT);
   for (let i = 0; i < steps; i++) {
     step(s, c);
@@ -56,14 +58,14 @@ export function autoPlay(s: GameState, seconds: number, collectEvery = 15): Mile
       for (const e of s.equipment) collect(s, c, e.uid, 'patron');
     }
     if (i % 20 !== 0) continue;
-    if (m.fill60 === undefined && fill(s, c) >= 0.6) m.fill60 = t;
+    if (m.fillGoal === undefined && fill(s, c) >= FILL_GOAL) m.fillGoal = t;
 
     // Le patron se place derrière la première table sans croupier.
     const croupiers = staffCount(s, 'croupier');
     const tbl = tables(s, c);
     const uncovered = tbl.find((e) => !s.staff.some((q) => q.id === 'croupier' && q.targetUid === e.uid));
-    const d = uncovered && dealerCellOf(c, uncovered);
-    if (d) s.player = center(d);
+    const d = uncovered && dealerSpot(c, uncovered);
+    if (d) s.player = { ...d };
 
     // Embauches : un croupier pour chaque table au-delà de celle que tient le patron, puis le caissier.
     const tryHire = (id: string) => {
@@ -89,8 +91,14 @@ export function autoPlay(s: GameState, seconds: number, collectEvery = 15): Mile
       .sort((a, b) => b.value - a.value);
     for (const o of options) {
       if (s.money < o.price) continue;
+      // inutile de chercher encore une place si rien n'a changé depuis le dernier échec
+      const key = `${o.def.id}|${s.equipment.length}|${s.zones.length}`;
+      if (noSpot.has(key)) continue;
       const spot = packedPlacement(c, roomOf(s, c), s.equipment, o.def.id);
-      if (!spot) continue;
+      if (!spot) {
+        noSpot.add(key);
+        continue;
+      }
       if (buy(s, c, spot).ok) {
         m.firstPurchase ??= t;
         break;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { advance, hire } from '../src/sim/game.ts';
 import { deserialize, exportCode, importCode, serialize } from '../src/sim/save.ts';
 import { validateNpc } from '../src/sim/content.ts';
+import { canPlace } from '../src/sim/grid.ts';
 import { content, newGame } from './helpers.ts';
 
 const c = content;
@@ -56,6 +57,30 @@ describe('sauvegarde', () => {
     // la cave repart avec sa table de départ
     expect(r.state.equipment.map((e) => e.defId)).toEqual(['blackjack']);
     advance(r.state, c, 30);
+  });
+  it('une sauvegarde v2 (grandes cases) est réarrangée en petites cases', () => {
+    const s = newGame();
+    const v2 = {
+      ...s,
+      version: 2,
+      equipment: [
+        { uid: 1, defId: 'blackjack', x: 8, y: 7, rot: 0, level: 1, pile: 4, prixPaye: 0 },
+        { uid: 5, defId: 'machine-a-sous', x: 5, y: 6, rot: 0, level: 1, pile: 0, prixPaye: 25 },
+      ],
+      staff: [{ uid: 7, id: 'croupier', x: 9.5, y: 6.5, path: [], targetUid: 1, timer: 0, facing: 1 }],
+      clients: [],
+    };
+    const r = deserialize(JSON.stringify({ format: 1, savedAt: 5, state: v2 }), c);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.notice).toMatch(/réarrangée/);
+    expect(r.state.version).toBe(3);
+    expect(r.state.equipment.map((e) => e.defId).sort()).toEqual(['blackjack', 'machine-a-sous']);
+    const room = { venue: c.venues['cave']!, zones: r.state.zones };
+    for (const e of r.state.equipment) expect(canPlace(c, room, r.state.equipment, e, e.uid).ok).toBe(true);
+    expect(r.state.staff[0]!.sit).toBe(0);
+    advance(r.state, c, 60);
+    expect(r.state.staff[0]!.sit).toBe(1);
   });
   it('refuse une sauvegarde venue du futur', () => {
     const s = newGame();

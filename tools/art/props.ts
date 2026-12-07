@@ -340,22 +340,21 @@ export function stool(): Pix {
 }
 
 export function dealerMat(): Pix {
-  // Petit tapis au sol qui indique où se tient le croupier.
-  const p = new Pix(32, 32);
+  // Petit tapis (une demi-case de profondeur) qui indique où s'assoit le croupier.
+  const p = new Pix(32, 16);
   const felt = hex('#1f6a44');
-  p.rect(3, 6, 26, 20, shade(felt, -0.35));
-  p.rect(4, 7, 24, 18, felt);
-  p.rect(4, 7, 24, 1, shade(felt, 0.2));
-  for (let x = 5; x < 28; x += 3) {
-    p.set(x, 8, hex('#e8b84a'));
-    p.set(x, 23, hex('#e8b84a'));
+  p.rect(1, 1, 30, 14, shade(felt, -0.35));
+  p.rect(2, 2, 28, 12, felt);
+  p.rect(2, 2, 28, 1, shade(felt, 0.2));
+  for (let x = 3; x < 30; x += 3) {
+    p.set(x, 3, hex('#e8b84a'));
+    p.set(x, 12, hex('#e8b84a'));
   }
   // pique stylisé
   const g = hex('#f4f0e6');
-  p.rect(15, 12, 2, 7, g);
-  p.rect(13, 14, 6, 3, g);
-  p.rect(14, 13, 4, 1, g);
-  p.rect(14, 19, 4, 1, g);
+  p.rect(15, 5, 2, 6, g);
+  p.rect(13, 7, 6, 2, g);
+  p.rect(14, 6, 4, 1, g);
   return p;
 }
 
@@ -371,23 +370,5 @@ export function rockTile(): Pix {
     p.ellipse(x, y, 3 + rnd() * 3, 2 + rnd() * 2, shade(base, 0.08));
     p.set(x - 1, y - 1, shade(base, 0.18));
   }
-  return p;
-}
-
-export function saleSign(): Pix {
-  const p = new Pix(32, 32);
-  p.rect(15, 14, 2, 16, hex('#6b4a2a'));
-  p.rect(4, 4, 24, 13, hex('#e8d8b0'));
-  p.rect(4, 4, 24, 1, hex('#fff6dc'));
-  p.rect(4, 16, 24, 1, hex('#b8a880'));
-  // « $ » rouge
-  const r = hex('#c4373b');
-  p.rect(13, 6, 6, 2, r);
-  p.rect(13, 8, 2, 2, r);
-  p.rect(13, 10, 6, 1, r);
-  p.rect(17, 11, 2, 2, r);
-  p.rect(13, 13, 6, 2, r);
-  p.rect(15, 5, 2, 11, r);
-  p.outline(OUT);
   return p;
 }

@@ -17,6 +17,7 @@ Jeu web de gestion de casino en pixel art (Phaser 4 + Preact + TypeScript strict
 - `src/game/` : affichage Phaser (salle, personnages, caméra) ; contrôles clavier/joystick ; sons.
 - `src/ui/` : menus Preact en HTML par-dessus le canevas.
 - `src/content/` : données (JSON). `npcs/<id>/npc.json` + `sprite.png`, détectés automatiquement.
+- Deux échelles : cases du décor (32 px : lieu, caves, porte, positions des personnages) et petites cases (16 px, `SUB = 2` dans `src/sim/grid.ts` : `forme` des objets dans `equipment.json`, placement, chemins). Les clients s'assoient au bord des meubles (`places`, points en petites cases).
 - `public/assets/` : images (remplacer une image = remplacer le fichier). `tools/` : générateur d'images, vérification navigateur.
 
 Phaser 4 (pas 3) : vérifier l'API dans `node_modules/phaser/types` ou `node_modules/phaser/skills/` avant d'utiliser un exemple. Imports relatifs avec extension `.ts` (les scripts de `tools/` tournent sous Node directement).

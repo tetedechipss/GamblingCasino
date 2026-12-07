@@ -1,4 +1,4 @@
-import { buildLayout, canPlace, dealerCell, footprintCells, rotatedSize, seatCells, type Candidate, type Room } from '../src/sim/grid.ts';
+import { buildLayout, canPlace, footprintCells, rotatedSize, type Candidate, type Room } from '../src/sim/grid.ts';
 import type { Content, PlacedEquipment, Rot } from '../src/sim/types.ts';
 
 /**
@@ -12,7 +12,7 @@ export function packedPlacement(c: Content, room: Room, equipment: readonly Plac
   const used = (x: number, y: number) => {
     if (x < 0 || y < 0 || x >= l.w || y >= l.h) return true;
     const i = y * l.w + x;
-    return !l.owned[i] || l.blocked[i]! > 0 || l.seatOwner[i]! > 0 || l.dealerOwner[i]! > 0;
+    return !l.owned[i] || l.blocked[i]! !== 0;
   };
   let best: Candidate | null = null;
   let bestScore = -Infinity;
@@ -20,10 +20,8 @@ export function packedPlacement(c: Content, room: Room, equipment: readonly Plac
     const [w, h] = rotatedSize(def, rot);
     for (let y = 0; y <= l.h - h; y++)
       for (let x = 0; x <= l.w - w; x++) {
-        if (!l.owned[y * l.w + x]) continue;
-        const cells = [...footprintCells(def, x, y, rot), ...seatCells(def, x, y, rot)];
-        const d = dealerCell(def, x, y, rot);
-        if (d) cells.push(d);
+        const cells = footprintCells(def, x, y, rot);
+        if (cells.some(([a, b]) => used(a, b))) continue;
         const mine = new Set(cells.map(([a, b]) => a * 1000 + b));
         let score = 0;
         for (const [a, b] of cells)

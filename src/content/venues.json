@@ -19,7 +19,7 @@
       { "id": "galerie", "nom": "La galerie secrète", "description": "Personne ne sait où elle mène. Parfait pour un tripot.", "x": 15, "y": 0, "largeur": 5, "hauteur": 6, "prix": 2500 }
     ],
     "argentDepart": 20,
-    "equipementsDepart": [{ "id": "blackjack", "x": 8, "y": 7, "rot": 0 }],
+    "equipementsDepart": [{ "id": "blackjack", "x": 16, "y": 13, "rot": 0 }],
     "arrivees": { "base": 0.03, "parPlace": 0.012, "maxEnSalleEnPlus": 6 },
     "palette": { "fond": "#120c14", "lumiere": "#ffd890" }
   }

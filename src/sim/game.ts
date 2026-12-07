@@ -1,27 +1,32 @@
 // Simulation du casino : pas fixe, graine aléatoire, aucune dépendance à l'affichage.
 import {
+  approachCells,
   buildLayout,
   canPlace,
-  dealerCell,
+  cellAt,
+  cellCenter,
+  dealerPoint,
   entranceCell,
   fillRatio,
-  findPath,
   footprintCells,
+  isPatronFree,
   isWalkable,
   moveWithCollision,
   nearestWalkable,
-  pathToSeat,
+  pathToAny,
+  ptToTile,
   reachableFrom,
   rotatedSize,
-  seatCells,
+  seatPoints,
+  SUB,
   type Candidate,
   type Layout,
   type Room,
 } from './grid.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
-import type { Cell, Client, Content, GameState, PlacedEquipment, SimEvent, StaffDef, StaffMember, VenueDef, ZoneDef } from './types.ts';
+import type { Cell, Client, Content, GameState, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 /** Durée d'un pas de simulation (secondes). */
 export const DT = 0.05;
 /** Vitesse de marche de base, en cases par seconde. */
@@ -29,9 +34,11 @@ export const WALK = 2.2;
 export const PRICE_GROWTH = 1.15;
 export const RESALE = 0.5;
 /** Distance (en cases, depuis le bord de l'objet) à laquelle le patron ramasse tout seul. */
-export const REACH = 1.6;
-/** Distance à la place du croupier pour que le patron distribue. */
-export const DEAL_REACH = 0.65;
+export const REACH = 1.4;
+/** Distance à la place du croupier pour que le patron distribue (il s'y assoit). */
+export const DEAL_REACH = 0.3;
+/** Durée de la petite animation pour s'asseoir ou se lever (secondes). */
+export const SIT_TIME = 0.4;
 
 export interface Result {
   ok: boolean;
@@ -65,13 +72,13 @@ function invalidateLayout(s: GameState): void {
   layoutCache.delete(s);
 }
 
+/** Petite case dans l'encadrement de la porte (hors de la salle). */
 export function doorCell(v: VenueDef): Cell {
-  return [v.entree, v.hauteur];
+  return [v.entree * SUB, v.hauteur * SUB];
 }
 
-export function center(cell: Cell): { x: number; y: number } {
-  return { x: cell[0] + 0.5, y: cell[1] + 0.5 };
-}
+/** Centre d'une petite case, en cases du décor. */
+export const center = cellCenter;
 
 export function countOwned(s: GameState, defId: string): number {
   return s.equipment.filter((e) => e.defId === defId).length;
@@ -148,18 +155,37 @@ function dist(a: { x: number; y: number }, b: { x: number; y: number }): number 
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-export function dealerCellOf(c: Content, e: PlacedEquipment): Cell | null {
+/** Où s'assoit le croupier de cette table, en cases du décor (null pour une machine). */
+export function dealerSpot(c: Content, e: PlacedEquipment): { x: number; y: number } | null {
   const def = c.equipment[e.defId];
-  return def ? dealerCell(def, e.x, e.y, e.rot) : null;
+  const p = def && dealerPoint(def, e.x, e.y, e.rot);
+  return p ? ptToTile(p) : null;
+}
+
+/** Où s'assoit le client n° index, en cases du décor. */
+export function seatSpot(c: Content, e: PlacedEquipment, index: number): { x: number; y: number } | null {
+  const def = c.equipment[e.defId];
+  const p = def && seatPoints(def, e.x, e.y, e.rot)[index];
+  return p ? ptToTile(p) : null;
+}
+
+function approachesOf(c: Content, e: PlacedEquipment, p: Pt | null): Cell[] {
+  const def = c.equipment[e.defId];
+  return def && p ? approachCells(def, e.x, e.y, e.rot, p) : [];
+}
+
+/** Le patron est-il assis à la place du croupier de cette table ? */
+export function patronDeals(s: GameState, c: Content, e: PlacedEquipment): boolean {
+  const spot = dealerSpot(c, e);
+  return !!spot && dist(s.player, spot) <= DEAL_REACH;
 }
 
 /** Qui fait tourner cet équipement ? Les machines n'ont besoin de personne. */
 export function dealtBy(s: GameState, c: Content, e: PlacedEquipment): 'machine' | 'patron' | StaffMember | null {
-  const d = dealerCellOf(c, e);
-  if (!d) return 'machine';
-  const spot = center(d);
+  const spot = dealerSpot(c, e);
+  if (!spot) return 'machine';
   if (dist(s.player, spot) <= DEAL_REACH) return 'patron';
-  for (const m of s.staff) if (m.targetUid === e.uid && c.staff[m.id]?.tache === 'distribuer' && m.path.length === 0 && dist(m, spot) < 0.1) return m;
+  for (const m of s.staff) if (m.targetUid === e.uid && c.staff[m.id]?.tache === 'distribuer' && m.sit >= 1) return m;
   return null;
 }
 
@@ -212,6 +238,12 @@ export function buyZone(s: GameState, c: Content, zoneId: string, ev: SimEvent[]
 
 // ---------- Nouvelle partie ----------
 
+/** Le patron commence au milieu de la dernière allée (case du décor). */
+export function startPosition(v: VenueDef): { x: number; y: number } {
+  const a = v.allees[v.allees.length - 1] ?? [v.entree, v.hauteur - 1];
+  return { x: a[0] + 0.5, y: a[1] + 0.5 };
+}
+
 export function createGame(c: Content, seed: number, venueId?: string): GameState {
   const venue = venueId ? c.venues[venueId] : Object.values(c.venues).sort((a, b) => a.numero - b.numero)[0];
   if (!venue) throw new Error('Aucun lieu dans venues.json');
@@ -226,7 +258,7 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     clients: [],
     staff: [],
     staffLevels: {},
-    player: center(venue.allees[venue.allees.length - 1] ?? entranceCell(venue)),
+    player: startPosition(venue),
     playerCollectTimer: 0,
     nextUid: 1,
     spawnTimer: 2,
@@ -294,13 +326,15 @@ export function collect(s: GameState, c: Content, uid: number, by: 'patron' | nu
   return amount;
 }
 
-/** Distance d'un point au bord d'un équipement, en cases. */
+/** Distance d'un point (cases du décor) au bord d'un équipement, en cases du décor. */
 export function distanceTo(c: Content, e: PlacedEquipment, x: number, y: number): number {
   const def = c.equipment[e.defId];
   if (!def) return Infinity;
   const [w, h] = rotatedSize(def, e.rot);
-  const dx = Math.max(e.x - x, 0, x - (e.x + w));
-  const dy = Math.max(e.y - y, 0, y - (e.y + h));
+  const x0 = e.x / SUB;
+  const y0 = e.y / SUB;
+  const dx = Math.max(x0 - x, 0, x - (x0 + w / SUB));
+  const dy = Math.max(y0 - y, 0, y - (y0 + h / SUB));
   return Math.hypot(dx, dy);
 }
 
@@ -314,7 +348,7 @@ export function hire(s: GameState, c: Content, staffId: string, ev: SimEvent[] =
   s.money -= price;
   const v = venueOf(s, c);
   const door = center(doorCell(v));
-  s.staff.push({ uid: s.nextUid++, id: staffId, x: door.x, y: door.y, path: [entranceCell(v)], targetUid: null, timer: 0, facing: 1 });
+  s.staff.push({ uid: s.nextUid++, id: staffId, x: door.x, y: door.y, path: [entranceCell(v)], targetUid: null, timer: 0, facing: 1, sit: 0 });
   checkObjectives(s, c, ev);
   return { ok: true };
 }
@@ -340,18 +374,24 @@ function layoutChanged(s: GameState, c: Content, ev: SimEvent[], changedUid: num
   invalidateLayout(s);
   const l = layoutOf(s, c);
   const exists = new Set(s.equipment.map((e) => e.uid));
+  const untouched = (uid: number | null) => uid !== null && uid !== changedUid && exists.has(uid);
   for (const cl of s.clients) {
-    if (cl.seat && (cl.seat.uid === changedUid || !exists.has(cl.seat.uid))) {
+    if (cl.seat && !untouched(cl.seat.uid)) {
       const line = pick(s, c.texts.tableDeplacee);
       if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
+      cl.sit = 0;
+      unstick(l, cl);
       leave(s, c, cl);
       continue;
     }
-    if (cl.phase === 'joue') continue; // assis sur son tabouret : on ne le bouge pas
+    if (cl.phase === 'installe' || cl.phase === 'joue' || cl.phase === 'leve') continue; // à sa place : on ne le bouge pas
     unstick(l, cl);
     repathClient(s, c, cl);
   }
   for (const m of s.staff) {
+    // Un croupier assis à une table qui n'a pas bougé reste à sa place.
+    if (m.sit > 0 && c.staff[m.id]?.tache === 'distribuer' && untouched(m.targetUid)) continue;
+    m.sit = 0;
     unstick(l, m);
     m.targetUid = null;
     m.path = [];
@@ -359,60 +399,82 @@ function layoutChanged(s: GameState, c: Content, ev: SimEvent[], changedUid: num
   }
   // Le patron ne doit jamais rester coincé dans un meuble ou dans un coin fermé.
   const reach = reachableFrom(l, l.entrance);
-  const pc: Cell = [Math.floor(s.player.x), Math.floor(s.player.y)];
-  if (!isWalkable(l, pc[0], pc[1]) || !reach[pc[1] * l.w + pc[0]]) s.player = center(nearestWalkable(l, s.player.x, s.player.y));
+  const [px, py] = cellAt(s.player.x, s.player.y);
+  const i = py * l.w + px;
+  if (!isPatronFree(l, px, py) || (!reach[i] && !l.dealer[i])) s.player = center(nearestWalkable(l, s.player.x, s.player.y));
   ev.push({ type: 'layout' });
   checkObjectives(s, c, ev);
 }
 
 function unstick(l: Layout, p: { x: number; y: number }): void {
-  const cx = Math.floor(p.x);
-  const cy = Math.floor(p.y);
+  const [cx, cy] = cellAt(p.x, p.y);
   if (cy >= l.h) return; // encore dans l'encadrement de la porte
   if (!isWalkable(l, cx, cy)) Object.assign(p, center(nearestWalkable(l, p.x, p.y)));
 }
 
 function currentCell(l: Layout, p: { x: number; y: number }): Cell {
-  const cell: Cell = [Math.floor(p.x), Math.floor(p.y)];
+  const cell = cellAt(p.x, p.y);
   if (cell[1] >= l.h) return l.entrance;
   return cell;
 }
 
-function seatCellOf(s: GameState, c: Content, seat: { uid: number; index: number }): Cell | null {
-  const e = s.equipment.find((q) => q.uid === seat.uid);
-  const def = e && c.equipment[e.defId];
-  if (!e || !def) return null;
-  return seatCells(def, e.x, e.y, e.rot)[seat.index] ?? null;
-}
-
-/** Chemin vers une case (ou un tabouret), en partant éventuellement de l'encadrement de la porte. */
-function pathFor(s: GameState, c: Content, from: { x: number; y: number }, to: Cell, toSeat = false): Cell[] | null {
+/** Chemin vers l'une des petites cases visées, en partant éventuellement de l'encadrement de la porte. */
+function pathFor(s: GameState, c: Content, from: { x: number; y: number }, targets: readonly Cell[]): Cell[] | null {
   const l = layoutOf(s, c);
-  const inDoor = Math.floor(from.y) >= l.h;
-  const start = currentCell(l, from);
-  const p = toSeat ? pathToSeat(l, start, to) : findPath(l, start, to);
+  const inDoor = cellAt(from.x, from.y)[1] >= l.h;
+  const p = pathToAny(l, currentCell(l, from), targets);
   if (!p) return null;
   return inDoor ? [l.entrance, ...p] : p;
+}
+
+function seatApproaches(s: GameState, c: Content, seat: { uid: number; index: number }): Cell[] {
+  const e = s.equipment.find((q) => q.uid === seat.uid);
+  const def = e && c.equipment[e.defId];
+  if (!e || !def) return [];
+  return approachesOf(c, e, seatPoints(def, e.x, e.y, e.rot)[seat.index] ?? null);
 }
 
 function repathClient(s: GameState, c: Content, cl: Client): void {
   const v = venueOf(s, c);
   if (cl.phase === 'vers-place' && cl.seat) {
-    const target = seatCellOf(s, c, cl.seat);
-    const p = target && pathFor(s, c, cl, target, true);
+    const p = pathFor(s, c, cl, seatApproaches(s, c, cl.seat));
     if (p) cl.path = p;
     else leave(s, c, cl);
   } else if (cl.phase === 'depart' || cl.phase === 'rale') {
-    const p = pathFor(s, c, cl, entranceCell(v));
+    const p = pathFor(s, c, cl, [entranceCell(v)]);
     cl.path = [...(p ?? []), doorCell(v)];
   }
 }
 
+/** Le client s'en va : s'il est assis, il se lève d'abord (petite animation). */
 function leave(s: GameState, c: Content, cl: Client): void {
+  if (cl.sit > 0 && cl.seat) {
+    const l = layoutOf(s, c);
+    const reach = reachableFrom(l, l.entrance);
+    const out = seatApproaches(s, c, cl.seat).find(([x, y]) => inReach(l, reach, x, y));
+    if (out) {
+      cl.phase = 'leve';
+      cl.path = [out];
+      cl.earning = false;
+      return;
+    }
+  }
+  cl.sit = 0;
   cl.seat = null;
   cl.phase = 'depart';
   cl.earning = false;
   repathClient(s, c, cl);
+}
+
+function inReach(l: Layout, reach: Uint8Array, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < l.w && y < l.h && reach[y * l.w + x] === 1;
+}
+
+/** Glisse vers un point pendant l'animation : arrive pile quand sit atteint 0 ou 1. */
+function slideTo(p: { x: number; y: number }, target: { x: number; y: number }, remaining: number, dt: number): void {
+  const k = Math.min(1, dt / Math.max(dt, remaining));
+  p.x += (target.x - p.x) * k;
+  p.y += (target.y - p.y) * k;
 }
 
 // ---------- Clients ----------
@@ -450,6 +512,7 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[]): void {
     timer: 0,
     facing: 1,
     earning: false,
+    sit: 0,
   };
   s.clients.push(cl);
   s.seen[npc.id] = (s.seen[npc.id] ?? 0) + 1;
@@ -486,7 +549,7 @@ function walk(p: { x: number; y: number; path: Cell[]; facing: 1 | -1 }, speed: 
     const dx = t.x - p.x;
     const dy = t.y - p.y;
     const d = Math.hypot(dx, dy);
-    if (Math.abs(dx) > 0.05) p.facing = dx > 0 ? 1 : -1;
+    if (Math.abs(dx) > 0.03) p.facing = dx > 0 ? 1 : -1;
     if (d <= budget) {
       p.x = t.x;
       p.y = t.y;
@@ -503,6 +566,13 @@ function walk(p: { x: number; y: number; path: Cell[]; facing: 1 | -1 }, speed: 
 
 let incomeThisTick = 0;
 
+function faceTable(c: Content, p: { x: number; facing: 1 | -1 }, e: PlacedEquipment): void {
+  const def = c.equipment[e.defId];
+  if (!def) return;
+  const cx = (e.x + rotatedSize(def, e.rot)[0] / 2) / SUB;
+  if (Math.abs(cx - p.x) > 0.15) p.facing = cx > p.x ? 1 : -1;
+}
+
 function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimEvent[], removed: Set<number>): void {
   const npc = c.npcs[cl.npcId];
   const speed = WALK * (npc?.vitesse ?? 1);
@@ -513,26 +583,45 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     }
     return;
   }
+  if (cl.phase === 'leve') {
+    // se lève et revient sur la case libre à côté de la table
+    const out = cl.path[0];
+    const remaining = cl.sit * SIT_TIME;
+    cl.sit = Math.max(0, cl.sit - dt / SIT_TIME);
+    if (out) slideTo(cl, center(out), remaining, dt);
+    if (cl.sit <= 0) {
+      cl.path = [];
+      cl.seat = null;
+      cl.phase = 'depart';
+      repathClient(s, c, cl);
+    }
+    return;
+  }
   cl.patience -= dt;
+  const e = cl.seat && s.equipment.find((q) => q.uid === cl.seat!.uid);
   if (cl.phase === 'vers-place') {
     if (walk(cl, speed, dt)) {
-      cl.phase = 'joue';
-      cl.timer = 0;
+      cl.phase = 'installe';
+      cl.sit = 0;
     } else if (cl.patience <= 0) leave(s, c, cl);
     return;
   }
-  // phase « joue » : assis sur son tabouret
-  const e = cl.seat && s.equipment.find((q) => q.uid === cl.seat!.uid);
-  if (!e || !npc) {
+  if (!e || !npc || !cl.seat) {
     leave(s, c, cl);
     return;
   }
-  const def = c.equipment[e.defId]!;
-  const [w, h] = rotatedSize(def, e.rot);
-  const cx = e.x + w / 2;
-  if (Math.abs(cx - cl.x) > 0.2) cl.facing = cx > cl.x ? 1 : -1;
-  void h;
-
+  if (cl.phase === 'installe') {
+    // petite animation : il se glisse sur le tabouret, au bord de la table
+    const spot = seatSpot(c, e, cl.seat.index);
+    const remaining = (1 - cl.sit) * SIT_TIME;
+    cl.sit = Math.min(1, cl.sit + dt / SIT_TIME);
+    if (spot) slideTo(cl, spot, remaining, dt);
+    faceTable(c, cl, e);
+    if (cl.sit >= 1) cl.phase = 'joue';
+    return;
+  }
+  // phase « joue » : assis à la table
+  faceTable(c, cl, e);
   const rate = seatRate(s, c, e, cl.npcId);
   const cap = pileCap(s, c, e);
   const room = cap - e.pile;
@@ -603,8 +692,10 @@ function accessCells(s: GameState, c: Content, e: PlacedEquipment): Cell[] {
 
 function goToPost(s: GameState, c: Content, m: StaffMember): void {
   const v = venueOf(s, c);
-  const post = v.allees[v.allees.length - 1] ?? entranceCell(v);
-  if (Math.floor(m.x) !== post[0] || Math.floor(m.y) !== post[1]) m.path = pathFor(s, c, m, post) ?? [];
+  const a = v.allees[v.allees.length - 1] ?? [v.entree, v.hauteur - 1];
+  const post: Cell = [a[0] * SUB, a[1] * SUB];
+  const [cx, cy] = cellAt(m.x, m.y);
+  if (cx !== post[0] || cy !== post[1]) m.path = pathFor(s, c, m, [post]) ?? [];
 }
 
 function updateCashier(s: GameState, c: Content, m: StaffMember, dt: number, ev: SimEvent[]): void {
@@ -634,17 +725,20 @@ function updateCashier(s: GameState, c: Content, m: StaffMember, dt: number, ev:
     }
   }
   if (best) {
-    const cells = accessCells(s, c, best).sort((a, b) => dist(center(a), m) - dist(center(b), m));
-    for (const cell of cells) {
-      const p = pathFor(s, c, m, cell);
-      if (p) {
-        m.path = p;
-        m.targetUid = best.uid;
-        return;
-      }
+    const p = pathFor(s, c, m, accessCells(s, c, best));
+    if (p) {
+      m.path = p;
+      m.targetUid = best.uid;
+      return;
     }
   }
   goToPost(s, c, m);
+}
+
+function standUp(s: GameState, c: Content, m: StaffMember): void {
+  if (m.sit <= 0) return;
+  m.sit = 0;
+  unstick(layoutOf(s, c), m);
 }
 
 function updateDealer(s: GameState, c: Content, m: StaffMember, dt: number): void {
@@ -652,12 +746,13 @@ function updateDealer(s: GameState, c: Content, m: StaffMember, dt: number): voi
   const taken = new Set(s.staff.filter((o) => o !== m && c.staff[o.id]?.tache === 'distribuer' && o.targetUid !== null).map((o) => o.targetUid));
   let table = m.targetUid !== null ? s.equipment.find((e) => e.uid === m.targetUid) : undefined;
   if (!table || taken.has(table.uid)) {
+    standUp(s, c, m);
     table = tables(s, c)
       .filter((e) => !taken.has(e.uid))
-      .sort((a, b) => dist(center(dealerCellOf(c, a)!), m) - dist(center(dealerCellOf(c, b)!), m))[0];
+      .sort((a, b) => dist(dealerSpot(c, a)!, m) - dist(dealerSpot(c, b)!, m))[0];
     m.targetUid = table?.uid ?? null;
     m.path = [];
-    if (table) m.path = pathFor(s, c, m, dealerCellOf(c, table)!) ?? [];
+    if (table) m.path = pathFor(s, c, m, approachesOf(c, table, dealerPointOf(c, table))) ?? [];
   }
   if (m.path.length) {
     walk(m, staffSpeed(s, c, m.id), dt);
@@ -671,29 +766,36 @@ function updateDealer(s: GameState, c: Content, m: StaffMember, dt: number): voi
     }
     return;
   }
-  const spot = center(dealerCellOf(c, table)!);
-  if (dist(m, spot) > 0.1) {
-    // Pas encore arrivé (chemin introuvable un moment) : on réessaie de temps en temps.
-    m.timer -= dt;
-    if (m.timer <= 0) {
-      m.timer = 1;
-      m.path = pathFor(s, c, m, dealerCellOf(c, table)!) ?? [];
+  const spot = dealerSpot(c, table)!;
+  if (m.sit < 1) {
+    // Arrivé à côté de sa place ? Il s'y installe (petite animation). Sinon il réessaie de temps en temps.
+    const near = m.sit > 0 || approachesOf(c, table, dealerPointOf(c, table)).some((cell) => dist(center(cell), m) < 0.05);
+    if (near) {
+      const remaining = (1 - m.sit) * SIT_TIME;
+      m.sit = Math.min(1, m.sit + dt / SIT_TIME);
+      slideTo(m, spot, remaining, dt);
+    } else {
+      m.timer -= dt;
+      if (m.timer <= 0) {
+        m.timer = 1;
+        m.path = pathFor(s, c, m, approachesOf(c, table, dealerPointOf(c, table))) ?? [];
+      }
+      return;
     }
-    return;
   }
-  // À son poste : regarde la table.
-  const def = c.equipment[table.defId]!;
-  const [w] = rotatedSize(def, table.rot);
-  const cx = table.x + w / 2;
-  if (Math.abs(cx - m.x) > 0.2) m.facing = cx > m.x ? 1 : -1;
+  faceTable(c, m, table);
+}
+
+function dealerPointOf(c: Content, e: PlacedEquipment): Pt | null {
+  const def = c.equipment[e.defId];
+  return def ? dealerPoint(def, e.x, e.y, e.rot) : null;
 }
 
 // ---------- Patron ----------
 
 function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): void {
   for (const e of tables(s, c)) {
-    const d = dealerCellOf(c, e);
-    if (d && dist(s.player, center(d)) <= DEAL_REACH) {
+    if (patronDeals(s, c, e)) {
       s.stats.patronDealTime += dt;
       break;
     }

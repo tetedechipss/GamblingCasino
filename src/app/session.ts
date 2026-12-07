@@ -1,6 +1,6 @@
 // La partie en cours : relie la simulation, la sauvegarde, l'affichage Phaser et les menus.
 import * as G from '../sim/game.ts';
-import { canPlace, findPlacement, footprintCells, rotatedSize, type Candidate, type PlacementCheck } from '../sim/grid.ts';
+import { canPlace, cellAt, findPlacement, footprintCells, rotatedSize, type Candidate, type PlacementCheck } from '../sim/grid.ts';
 import { formatMoney } from '../sim/format.ts';
 import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
@@ -145,7 +145,9 @@ export class Session {
       this.toast('Pas assez d’argent', 'erreur');
       return;
     }
-    const near: [number, number] = [Math.floor(this.state.player.x), Math.floor(this.state.player.y) - 2];
+    // un peu au-dessus du patron (en petites cases)
+    const [px, py] = cellAt(this.state.player.x, this.state.player.y);
+    const near: [number, number] = [px, py - 4];
     const spot = findPlacement(this.content, G.roomOf(this.state, this.content), this.state.equipment, defId, near);
     this.panel.set('none');
     if (!spot) {
@@ -166,7 +168,7 @@ export class Session {
     return { ...b, check: canPlace(this.content, G.roomOf(this.state, this.content), this.state.equipment, cand, b.movingUid ?? 0) };
   }
 
-  /** Centre le fantôme sur la case visée. */
+  /** Centre le fantôme sur la petite case visée. */
   setGhostCell(cx: number, cy: number): void {
     const b = this.build.get();
     if (b.mode !== 'place') return;
@@ -243,7 +245,7 @@ export class Session {
     const bx = Math.round(e.x + (w0 - w1) / 2);
     const by = Math.round(e.y + (h0 - h1) / 2);
     let last: G.Result = { ok: false };
-    for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1], [-1, -1]] as const) {
+    for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1], [-1, -1], [1, 1], [-2, 0], [0, -2], [2, 0], [0, 2]] as const) {
       last = G.move(this.state, this.content, uid, bx + dx, by + dy, rot, ev);
       if (last.ok) break;
     }

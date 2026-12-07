@@ -3,13 +3,18 @@
 import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
-import { dealerCellOf, dealtBy, pileCap, zoneAvailable } from '../sim/game.ts';
-import { dealerCell, footprintCells, ownedMask, rotatedSize, seatCells } from '../sim/grid.ts';
-import type { EquipmentDef, PlacedEquipment, Rot, SimEvent } from '../sim/types.ts';
+import { dealtBy, patronDeals, pileCap, tables } from '../sim/game.ts';
+import { bodyRect, dealerPoint, ownedMask, rotatedSize, seatPoints, shapeCells, SUB } from '../sim/grid.ts';
+import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent } from '../sim/types.ts';
 import type { Controls } from './controls.ts';
 import { sfx, vibrate } from './sfx.ts';
 
+/** Case du décor, en pixels. */
 const T = 32;
+/** Petite case (placement des objets), en pixels. */
+const S = T / SUB;
+/** Les pieds d'un personnage sont un peu sous son point de position. */
+const FEET = 5;
 const BASE = import.meta.env.BASE_URL;
 const PLAYER_SPEED = 3.6; // cases par seconde
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
@@ -33,12 +38,22 @@ interface CharView {
   phase: number;
 }
 
+/** Comment dessiner un personnage à cette image. */
+interface Pose {
+  moving: boolean;
+  /** 0 debout, 1 assis, entre les deux : petit saut pour s'installer. */
+  sit: number;
+  /** Profondeur imposée (assis à une table), sinon calculée depuis les pieds. */
+  depth?: number;
+}
+
 interface EqView {
   sprite: Phaser.GameObjects.Image;
   pile: Phaser.GameObjects.Image;
   full: Phaser.GameObjects.Text;
   noDealer: Phaser.GameObjects.Text;
   stools: Phaser.GameObjects.Image[];
+  dealerStool: Phaser.GameObjects.Image | null;
   mat: Phaser.GameObjects.Image | null;
   sig: string;
 }
@@ -79,7 +94,7 @@ export class RoomScene extends Phaser.Scene {
   preload(): void {
     const c = this.session.content;
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => this.failed.add(file.key));
-    for (const f of ['floor_0', 'floor_1', 'floor_2', 'wall_brick', 'wall_top', 'doorway', 'pipe_h', 'bulb', 'rock', 'dealer_mat', 'sale_sign'])
+    for (const f of ['floor_0', 'floor_1', 'floor_2', 'wall_brick', 'wall_top', 'doorway', 'pipe_h', 'bulb', 'rock', 'dealer_mat'])
       this.load.image(f, `${BASE}assets/tiles/${f}.png`);
     for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3']) this.load.image(f, `${BASE}assets/fx/${f}.png`);
     this.load.image('stool', `${BASE}assets/equipment/stool.png`);
@@ -168,7 +183,8 @@ export class RoomScene extends Phaser.Scene {
     const W = v.largeur;
     const H = v.hauteur;
     const owned = ownedMask({ venue: v, zones: s.state.zones });
-    const isOwned = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && owned[y * W + x] === 1;
+    // case du décor possédée = ses petites cases le sont
+    const isOwned = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && owned[y * SUB * W * SUB + x * SUB] === 1;
     const add = <O extends Phaser.GameObjects.GameObject>(o: O): O => {
       this.decor.push(o);
       return o;
@@ -202,38 +218,10 @@ export class RoomScene extends Phaser.Scene {
             this.glows.push(glow);
           }
         } else {
+          // Les caves voisines pas encore achetées restent de la roche : elles s'achètent dans la Boutique.
           add(this.add.image(px, py, y >= H || x < 0 || x >= W || y < 0 ? 'wall_top' : 'rock').setOrigin(0).setDepth(1));
         }
       }
-    // Panneaux « À vendre » sur les caves voisines achetables
-    for (const z of v.zones) {
-      if (!zoneAvailable(s.state, s.content, z)) continue;
-      // Case de la zone à deux cases de la salle (pour ne pas cacher le mur ni le patron), au plus près du centre.
-      let best: [number, number] = [z.x, z.y];
-      let bd = Infinity;
-      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-      for (let y = z.y; y < z.y + z.hauteur; y++)
-        for (let x = z.x; x < z.x + z.largeur; x++) {
-          const second = dirs.some(([dx, dy]) => isOwned(x + 2 * dx, y + 2 * dy) && !isOwned(x + dx, y + dy));
-          const first = dirs.some(([dx, dy]) => isOwned(x + dx, y + dy));
-          if (!second && !first) continue;
-          const d = (second ? 0 : 100) + Math.abs(x + 0.5 - (z.x + z.largeur / 2)) + Math.abs(y + 0.5 - (z.y + z.hauteur / 2));
-          if (d < bd) {
-            bd = d;
-            best = [x, y];
-          }
-        }
-      const px = this.ox + best[0] * T + 16;
-      const py = this.oy + best[1] * T + 30;
-      add(this.add.image(px, py, 'sale_sign').setOrigin(0.5, 1).setDepth(py));
-      add(
-        this.makeText(`À vendre\n${formatMoney(z.prix)}`, 12, '#ffe066')
-          .setAlign('center')
-          .setOrigin(0.5, 1)
-          .setPosition(px, py - 30)
-          .setDepth(py + 1),
-      );
-    }
     this.decorSig = this.roomSig();
   }
 
@@ -247,12 +235,19 @@ export class RoomScene extends Phaser.Scene {
 
   // ---------- Conversions ----------
 
+  /** Position en cases du décor → pixels. */
   private toWorld(x: number, y: number): { x: number; y: number } {
     return { x: this.ox + x * T, y: this.oy + y * T };
   }
 
+  /** Point en petites cases → pixels. */
+  private subToWorld(p: Pt): { x: number; y: number } {
+    return { x: this.ox + p[0] * S, y: this.oy + p[1] * S };
+  }
+
+  /** Pixels → petite case. */
   private toCell(wx: number, wy: number): [number, number] {
-    return [Math.floor((wx - this.ox) / T), Math.floor((wy - this.oy) / T)];
+    return [Math.floor((wx - this.ox) / S), Math.floor((wy - this.oy) / S)];
   }
 
   private texFor(def: EquipmentDef, rot: Rot): { key: string; angle: number } {
@@ -260,14 +255,26 @@ export class RoomScene extends Phaser.Scene {
     return { key: `eq:${def.image}`, angle: rot * 90 };
   }
 
+  /** L'image recouvre le meuble (cases T) : posée au sol pour une machine, centrée pour une table. */
   private placeEquipmentSprite(img: Phaser.GameObjects.Image, def: EquipmentDef, x: number, y: number, rot: Rot): void {
     const { key, angle } = this.texFor(def, rot);
-    const [w, h] = rotatedSize(def, rot);
     img.setTexture(key).setAngle(angle);
-    const tl = this.toWorld(x, y);
-    if (def.imagesParRotation) img.setOrigin(0.5, 1).setPosition(tl.x + (w * T) / 2, tl.y + h * T);
-    else img.setOrigin(0.5, 0.5).setPosition(tl.x + (w * T) / 2, tl.y + (h * T) / 2);
-    img.setDepth(tl.y + h * T);
+    const b = bodyRect(def, x, y, rot);
+    const left = this.ox + b.x * S;
+    const top = this.oy + b.y * S;
+    if (def.imagesParRotation) {
+      img.setOrigin(0.5, 1).setPosition(left + (b.w * S) / 2, top + b.h * S + 4);
+      img.setDepth(top + b.h * S);
+    } else {
+      img.setOrigin(0.5, 0.5).setPosition(left + (b.w * S) / 2, top + (b.h * S) / 2);
+      img.setDepth(top + (b.h * S) / 2);
+    }
+  }
+
+  /** Profondeur d'une personne assise à ce point : devant le meuble, sauf de l'autre côté (au nord). */
+  private seatDepth(def: EquipmentDef, e: PlacedEquipment, p: Pt, eqDepth: number, k = 0): number {
+    const b = bodyRect(def, e.x, e.y, e.rot);
+    return p[1] >= b.y + b.h * 0.25 ? eqDepth + 1 + k * 0.01 : eqDepth - 1 - k * 0.01;
   }
 
   // ---------- Entrée souris / tactile ----------
@@ -288,7 +295,7 @@ export class RoomScene extends Phaser.Scene {
       if (b.mode === 'place') {
         const [cx, cy] = this.toCell(p.worldX, p.worldY);
         const def = this.session.content.equipment[b.defId];
-        dragGhost = !!def && footprintCells(def, b.x, b.y, b.rot).some(([x, y]) => x === cx && y === cy);
+        dragGhost = !!def && shapeCells(def, b.x, b.y, b.rot).some(({ cell: [x, y] }) => Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 1);
       }
     });
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
@@ -363,9 +370,9 @@ export class RoomScene extends Phaser.Scene {
           pile: this.add.image(0, 0, 'pile_1').setVisible(false),
           full: this.makeText('PLEIN !', 10, '#ff5a5a').setOrigin(0.5, 1).setVisible(false),
           noDealer: this.makeText('Pas de croupier !', 11, '#ffb84a').setOrigin(0.5, 1).setVisible(false),
-          // Chaque place est un tabouret (on ne peut pas marcher dessus), machines comprises.
           stools: def.places.map(() => this.add.image(0, 0, 'stool').setOrigin(0.5, 1)),
-          mat: def.croupier ? this.add.image(0, 0, 'dealer_mat').setOrigin(0).setDepth(0.5) : null,
+          dealerStool: def.croupier ? this.add.image(0, 0, 'stool').setOrigin(0.5, 1) : null,
+          mat: def.croupier ? this.add.image(0, 0, 'dealer_mat').setDepth(0.5) : null,
           sig: '',
         };
         this.eqs.set(e.uid, v);
@@ -374,14 +381,22 @@ export class RoomScene extends Phaser.Scene {
       if (sig !== v.sig) {
         v.sig = sig;
         this.placeEquipmentSprite(v.sprite, def, e.x, e.y, e.rot);
-        seatCells(def, e.x, e.y, e.rot).forEach(([x, y], i) => {
-          const w = this.toWorld(x, y);
-          v.stools[i]?.setPosition(w.x + 16, w.y + T - 2).setDepth(w.y + T - 4);
+        // un tabouret sous chaque place, au bord du meuble
+        seatPoints(def, e.x, e.y, e.rot).forEach((p, i) => {
+          const w = this.subToWorld(p);
+          v.stools[i]?.setPosition(w.x, w.y + FEET + 3).setDepth(this.seatDepth(def, e, p, v.sprite.depth, i) - 0.005);
         });
-        const d = dealerCell(def, e.x, e.y, e.rot);
-        if (d && v.mat) {
-          const w = this.toWorld(d[0], d[1]);
-          v.mat.setPosition(w.x, w.y);
+        const d = dealerPoint(def, e.x, e.y, e.rot);
+        if (d && v.dealerStool && v.mat) {
+          const w = this.subToWorld(d);
+          v.dealerStool.setPosition(w.x, w.y + FEET + 3).setDepth(this.seatDepth(def, e, d, v.sprite.depth) - 0.005);
+          // petit tapis sur les cases D (une demi-case de profondeur)
+          const cells = shapeCells(def, e.x, e.y, e.rot).filter((q) => q.kind === 'D').map((q) => q.cell);
+          const xs = cells.map((q) => q[0]);
+          const ys = cells.map((q) => q[1]);
+          const cx = this.ox + ((Math.min(...xs) + Math.max(...xs) + 1) / 2) * S;
+          const cy = this.oy + ((Math.min(...ys) + Math.max(...ys) + 1) / 2) * S;
+          v.mat.setPosition(cx, cy).setAngle(e.rot * 90);
         }
       }
       const moving = b.mode === 'place' && b.movingUid === e.uid;
@@ -389,6 +404,7 @@ export class RoomScene extends Phaser.Scene {
       const a = moving ? 0.25 : 1;
       v.sprite.setAlpha(a);
       for (const st of v.stools) st.setAlpha(a);
+      v.dealerStool?.setAlpha(a);
       if (selected) v.sprite.setTint(0xfff2a0);
       else v.sprite.clearTint();
       // Place du croupier : verte quand quelqu'un distribue, clignote quand des clients attendent.
@@ -401,7 +417,7 @@ export class RoomScene extends Phaser.Scene {
         else v.mat.clearTint();
         v.noDealer
           .setVisible(waiting && b.mode === 'off')
-          .setPosition(v.sprite.x, v.sprite.y - v.sprite.displayHeight / 2 - 4 + Math.sin(this.time.now / 200) * 2)
+          .setPosition(v.mat.x, v.mat.y - 26 + Math.sin(this.time.now / 200) * 2)
           .setDepth(9500);
       }
       this.updatePile(v, e, def);
@@ -413,6 +429,7 @@ export class RoomScene extends Phaser.Scene {
         v.full.destroy();
         v.noDealer.destroy();
         v.mat?.destroy();
+        v.dealerStool?.destroy();
         for (const st of v.stools) st.destroy();
         this.eqs.delete(uid);
       }
@@ -423,17 +440,18 @@ export class RoomScene extends Phaser.Scene {
     const ratio = cap > 0 ? e.pile / cap : 0;
     const visible = e.pile >= 0.5;
     v.pile.setVisible(visible);
-    const [w, h] = rotatedSize(def, e.rot);
-    const tl = this.toWorld(e.x, e.y);
+    const b = bodyRect(def, e.x, e.y, e.rot);
+    const left = this.ox + b.x * S;
+    const top = this.oy + b.y * S;
     const isFull = ratio >= 0.999;
     const bob = isFull ? Math.round(Math.sin(this.time.now / 120) * 1.5) : 0;
     // Sur le plateau pour les tables, au-dessus pour les machines.
-    const py = def.imagesParRotation ? tl.y + h * T - v.sprite.height + 6 : tl.y + (h * T) / 2 + 6;
+    const py = def.imagesParRotation ? top + b.h * S + 4 - v.sprite.height + 8 : top + (b.h * S) / 2 + 2;
     v.pile
       .setTexture(ratio < 0.34 ? 'pile_1' : ratio < 0.8 ? 'pile_2' : 'pile_3')
-      .setPosition(tl.x + (w * T) / 2, py + bob)
+      .setPosition(left + (b.w * S) / 2, py + bob)
       .setOrigin(0.5, 1)
-      .setDepth(v.sprite.depth + 1);
+      .setDepth(v.sprite.depth + (def.imagesParRotation ? 2 : 0.5));
     if (isFull) v.pile.setTint(Math.floor(this.time.now / 250) % 2 ? 0xff8080 : 0xffffff);
     else v.pile.clearTint();
     v.full.setVisible(visible && isFull).setPosition(v.pile.x, v.pile.y - 16).setDepth(9400);
@@ -451,11 +469,21 @@ export class RoomScene extends Phaser.Scene {
     v.bubble?.destroy();
   }
 
+  /** Profondeur d'une personne assise (client ou croupier) à cet équipement. */
+  private sitterDepth(uid: number, point: (def: EquipmentDef, e: PlacedEquipment) => Pt | null, k: number): number | undefined {
+    const s = this.session;
+    const e = s.state.equipment.find((q) => q.uid === uid);
+    const def = e && s.content.equipment[e.defId];
+    const v = e && this.eqs.get(e.uid);
+    const p = def && e ? point(def, e) : null;
+    return def && e && v && p ? this.seatDepth(def, e, p, v.sprite.depth, k) : undefined;
+  }
+
   private syncCharacters(before: Map<string, { x: number; y: number }>, stepped: boolean, alpha: number): void {
     const s = this.session;
     const seen = new Set<string>();
     const now = this.time.now / 1000;
-    const update = (k: string, texId: string, x: number, y: number, facing: number, moving: boolean, sitting: boolean) => {
+    const update = (k: string, texId: string, x: number, y: number, facing: number, pose: Pose) => {
       seen.add(k);
       let v = this.chars.get(k);
       if (!v) {
@@ -472,13 +500,17 @@ export class RoomScene extends Phaser.Scene {
       }
       const rx = v.px + (v.x - v.px) * Math.min(1, alpha);
       const ry = v.py + (v.y - v.py) * Math.min(1, alpha);
-      this.poseChar(v, rx, ry, facing, moving, sitting, now);
+      this.poseChar(v, rx, ry, facing, pose, now);
     };
     for (const cl of s.state.clients) {
-      const moving = cl.path.length > 0;
-      update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, moving, cl.phase === 'joue');
+      const seat = cl.seat;
+      const depth = seat && cl.sit > 0 ? this.sitterDepth(seat.uid, (def, e) => seatPoints(def, e.x, e.y, e.rot)[seat.index] ?? null, seat.index) : undefined;
+      update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, { moving: cl.path.length > 0 && cl.sit === 0, sit: cl.sit, ...(depth !== undefined ? { depth } : {}) });
     }
-    for (const m of s.state.staff) update(`s${m.uid}`, m.id, m.x, m.y, m.facing, m.path.length > 0, false);
+    for (const m of s.state.staff) {
+      const depth = m.sit > 0 && m.targetUid !== null ? this.sitterDepth(m.targetUid, (def, e) => dealerPoint(def, e.x, e.y, e.rot), 0) : undefined;
+      update(`s${m.uid}`, m.id, m.x, m.y, m.facing, { moving: m.path.length > 0, sit: m.sit, ...(depth !== undefined ? { depth } : {}) });
+    }
     for (const [k, v] of this.chars)
       if (!seen.has(k)) {
         this.destroyChar(v);
@@ -486,29 +518,30 @@ export class RoomScene extends Phaser.Scene {
       }
   }
 
-  private poseChar(v: CharView, x: number, y: number, facing: number, moving: boolean, sitting: boolean, now: number): void {
+  private poseChar(v: CharView, x: number, y: number, facing: number, pose: Pose, now: number): void {
     const w = this.toWorld(x, y);
-    // Assis sur un tabouret : un peu plus haut, juste devant le tabouret.
-    const feetY = sitting ? w.y + 6 : w.y + 10;
-    const depth = sitting ? w.y + 13 : feetY;
-    let dy = 0;
+    const feetY = w.y + FEET;
+    const sitting = pose.sit >= 0.5;
+    const installing = pose.sit > 0 && pose.sit < 1;
+    let dy = installing ? -Math.round(Math.sin(Math.PI * pose.sit) * 7) : 0; // petit saut pour s'asseoir
     let angle = 0;
     if (v.mode === 'sheet') {
-      const anim = `${v.tex}:${moving ? 'walk' : sitting ? 'sit' : 'idle'}`;
+      const anim = `${v.tex}:${pose.moving ? 'walk' : sitting ? 'sit' : 'idle'}`;
       if (v.sprite.anims.currentAnim?.key !== anim) v.sprite.play(anim);
     } else {
       // Image simple : le jeu l'anime lui-même (rebond, balancement).
-      const t = now * (moving ? 11 : 3) + v.phase;
-      if (moving) {
-        dy = -Math.round(Math.abs(Math.sin(t)) * 2);
+      const t = now * (pose.moving ? 11 : 3) + v.phase;
+      if (pose.moving) {
+        dy -= Math.round(Math.abs(Math.sin(t)) * 2);
         angle = Math.sin(t) * 5;
-      } else if (sitting) {
-        dy = Math.round(Math.sin(t) * 0.6);
+      } else if (sitting && !installing) {
+        dy += Math.round(Math.sin(t) * 0.6);
         angle = Math.sin(t * 0.7) * 2;
-      } else dy = Math.sin(t) > 0.6 ? -1 : 0;
+      } else if (!installing) dy = Math.sin(t) > 0.6 ? -1 : 0;
     }
+    const depth = pose.depth ?? feetY;
     v.sprite.setPosition(Math.round(w.x), Math.round(feetY + dy)).setAngle(angle).setFlipX(facing < 0).setDepth(depth);
-    v.shadow.setVisible(!sitting).setPosition(Math.round(w.x), Math.round(feetY - 1)).setDepth(depth - 0.5);
+    v.shadow.setVisible(pose.sit === 0).setPosition(Math.round(w.x), Math.round(feetY - 1)).setDepth(depth - 0.5);
     if (v.bubble) {
       if (this.time.now > v.bubbleUntil) {
         v.bubble.destroy();
@@ -524,17 +557,20 @@ export class RoomScene extends Phaser.Scene {
     const v = this.player;
     let facing = dir.dx < -0.1 ? -1 : dir.dx > 0.1 ? 1 : v.sprite.flipX ? -1 : 1;
     if (!moving) {
-      // Derrière une table : il se tourne vers elle.
-      for (const e of s.state.equipment) {
-        const d = dealerCellOf(s.content, e);
-        if (d && Math.hypot(p.x - d[0] - 0.5, p.y - d[1] - 0.5) < 0.7) {
-          const def = s.content.equipment[e.defId]!;
-          const cx = e.x + rotatedSize(def, e.rot)[0] / 2;
-          if (Math.abs(cx - p.x) > 0.2) facing = cx > p.x ? 1 : -1;
-        }
+      // Sur la place du croupier : il s'assoit à la table, comme un croupier.
+      for (const e of tables(s.state, s.content)) {
+        if (!patronDeals(s.state, s.content, e)) continue;
+        const def = s.content.equipment[e.defId]!;
+        const d = dealerPoint(def, e.x, e.y, e.rot)!;
+        const cx = (e.x + rotatedSize(def, e.rot)[0] / 2) / SUB;
+        if (Math.abs(cx - p.x) > 0.15) facing = cx > p.x ? 1 : -1;
+        const ev = this.eqs.get(e.uid);
+        const depth = ev ? this.seatDepth(def, e, d, ev.sprite.depth) : undefined;
+        this.poseChar(v, d[0] / SUB, d[1] / SUB, facing, { moving: false, sit: 1, ...(depth !== undefined ? { depth } : {}) }, this.time.now / 1000);
+        return;
       }
     }
-    this.poseChar(v, p.x, p.y, facing, moving, false, this.time.now / 1000);
+    this.poseChar(v, p.x, p.y, facing, { moving, sit: 0 }, this.time.now / 1000);
   }
 
   // ---------- Événements visuels ----------
@@ -670,11 +706,18 @@ export class RoomScene extends Phaser.Scene {
       return;
     }
     const v = this.venue();
+    const W = v.largeur * SUB;
     const owned = ownedMask({ venue: v, zones: s.state.zones });
-    // grille sur les zones possédées
-    g.lineStyle(1, 0xffffff, 0.12);
+    // quadrillage en petites cases (plus marqué tous les 2 : cases du décor)
+    for (let y = 0; y < v.hauteur * SUB; y++)
+      for (let x = 0; x < W; x++) {
+        if (!owned[y * W + x]) continue;
+        g.lineStyle(1, 0xffffff, 0.07);
+        g.strokeRect(this.ox + x * S, this.oy + y * S, S, S);
+      }
+    g.lineStyle(1, 0xffffff, 0.14);
     for (let y = 0; y < v.hauteur; y++)
-      for (let x = 0; x < v.largeur; x++) if (owned[y * v.largeur + x]) g.strokeRect(this.ox + x * T, this.oy + y * T, T, T);
+      for (let x = 0; x < v.largeur; x++) if (owned[y * SUB * W + x * SUB]) g.strokeRect(this.ox + x * T, this.oy + y * T, T, T);
     // allées obligatoires
     for (const [x, y] of [[v.entree, v.hauteur - 1], ...v.allees] as [number, number][]) {
       g.fillStyle(0xffd84a, 0.18);
@@ -685,8 +728,7 @@ export class RoomScene extends Phaser.Scene {
       if (!def || (b.mode === 'place' && b.movingUid === e.uid)) continue;
       if (b.mode === 'select' && b.selectedUid === e.uid) {
         g.lineStyle(2, 0xffe066, 1);
-        const [w, h] = rotatedSize(def, e.rot);
-        g.strokeRect(this.ox + e.x * T, this.oy + e.y * T, w * T, h * T);
+        for (const { cell } of shapeCells(def, e.x, e.y, e.rot)) g.strokeRect(this.ox + cell[0] * S, this.oy + cell[1] * S, S, S);
       }
     }
     if (b.mode !== 'place') {
@@ -696,18 +738,18 @@ export class RoomScene extends Phaser.Scene {
     const def = s.content.equipment[b.defId];
     if (!def) return;
     const color = b.check.ok ? 0x3ad870 : 0xff4a4a;
-    g.fillStyle(color, 0.35);
-    for (const [x, y] of footprintCells(def, b.x, b.y, b.rot)) g.fillRect(this.ox + x * T, this.oy + y * T, T, T);
-    g.lineStyle(2, color, 0.9);
-    for (const [x, y] of seatCells(def, b.x, b.y, b.rot)) {
-      g.fillStyle(color, 0.2);
-      g.fillRect(this.ox + x * T + 2, this.oy + y * T + 2, T - 4, T - 4);
-      g.strokeCircle(this.ox + x * T + 16, this.oy + y * T + 16, 6);
+    for (const { cell, kind } of shapeCells(def, b.x, b.y, b.rot)) {
+      g.fillStyle(color, kind === 'T' ? 0.35 : 0.2);
+      g.fillRect(this.ox + cell[0] * S, this.oy + cell[1] * S, S, S);
+      if (kind === 'D') {
+        g.lineStyle(2, color, 0.9);
+        g.strokeRect(this.ox + cell[0] * S + 1, this.oy + cell[1] * S + 1, S - 2, S - 2);
+      }
     }
-    const d = dealerCell(def, b.x, b.y, b.rot);
-    if (d) {
-      g.lineStyle(2, color, 0.9);
-      g.strokeRect(this.ox + d[0] * T + 4, this.oy + d[1] * T + 4, T - 8, T - 8);
+    g.lineStyle(2, color, 0.9);
+    for (const p of seatPoints(def, b.x, b.y, b.rot)) {
+      const w = this.subToWorld(p);
+      g.strokeCircle(w.x, w.y, 4);
     }
     this.placeEquipmentSprite(this.ghost, def, b.x, b.y, b.rot);
     this.ghost.setVisible(true).setDepth(9001).setAlpha(0.8);

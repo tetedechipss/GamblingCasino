@@ -7,10 +7,15 @@
     "prix": 60,
     "revenuParPlace": 0.4,
     "plafond": 40,
-    "largeur": 3,
-    "hauteur": 2,
-    "places": [[0, 2], [1, 2], [2, 2]],
-    "croupier": [1, -1],
+    "forme": [
+      "..DD..",
+      "TTTTTT",
+      "TTTTTT",
+      "TTTTTT",
+      "TTTTTT"
+    ],
+    "places": [[1.25, 4.45], [3, 4.65], [4.75, 4.45]],
+    "croupier": [3, 0.5],
     "lieux": ["cave"],
     "image": "blackjack.png"
   },
@@ -22,9 +27,11 @@
     "prix": 25,
     "revenuParPlace": 0.4,
     "plafond": 20,
-    "largeur": 1,
-    "hauteur": 1,
-    "places": [[0, 1]],
+    "forme": [
+      "TT",
+      "PP"
+    ],
+    "places": [[1, 1.4]],
     "lieux": ["cave"],
     "imagesParRotation": ["machine-a-sous_0.png", "machine-a-sous_1.png", "machine-a-sous_2.png", "machine-a-sous_3.png"]
   },
@@ -36,10 +43,15 @@
     "prix": 400,
     "revenuParPlace": 1,
     "plafond": 160,
-    "largeur": 4,
-    "hauteur": 2,
-    "places": [[0, 2], [1, 2], [2, 2], [3, 2]],
-    "croupier": [1, -1],
+    "forme": [
+      ".DD.....",
+      "TTTTTTTT",
+      "TTTTTTTT",
+      "TTTTTTTT",
+      "TTTTTTTT"
+    ],
+    "places": [[1, 4.45], [3, 4.45], [5, 4.45], [7, 4.45]],
+    "croupier": [2, 0.5],
     "lieux": ["cave"],
     "image": "roulette.png"
   }

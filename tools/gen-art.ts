@@ -40,7 +40,6 @@ out(`${A}/tiles/bulb.png`, P.bulb);
 out(`${A}/fx/shadow.png`, P.shadow);
 out(`${A}/tiles/rock.png`, P.rockTile);
 out(`${A}/tiles/dealer_mat.png`, P.dealerMat);
-out(`${A}/tiles/sale_sign.png`, P.saleSign);
 out(`${A}/equipment/stool.png`, P.stool);
 
 // Équipements

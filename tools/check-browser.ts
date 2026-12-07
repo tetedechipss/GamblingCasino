@@ -84,10 +84,11 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   const earnedBefore = await page.evaluate(() => (window as unknown as Win).__session.state.stats.totalEarned);
   if (earnedBefore > 0) errors.push('[test] la table a rapporté sans croupier');
   await walkTo(7.5, 11.5);
-  await walkTo(7.5, 6.5);
-  await walkTo(9.5, 6.5);
+  await walkTo(7.5, 6.4);
+  await walkTo(9.5, 6.4);
+  await walkTo(9.5, 6.75); // place du croupier : il s'y assoit
   const pos = await player();
-  if (Math.hypot(pos.x - 9.5, pos.y - 6.5) > 0.6) errors.push(`[test] le patron n'a pas atteint la place du croupier (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)})`);
+  if (Math.hypot(pos.x - 9.5, pos.y - 6.75) > 0.3) errors.push(`[test] le patron n'a pas atteint la place du croupier (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)})`);
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/${name}-2-distribue.png` });
   const st = await page.evaluate(() => ({ ...(window as unknown as Win).__session.state.stats }));

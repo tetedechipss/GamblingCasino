@@ -1,8 +1,8 @@
 // Sauvegarde versionnée : une mise à jour du jeu ne doit jamais casser une partie.
 // Pur (pas de localStorage ici) : la couche app/ s'occupe du stockage.
 import { center, createGame, doorCell, STATE_VERSION } from './game.ts';
-import { buildLayout, entranceCell, isWalkable } from './grid.ts';
-import type { Content, GameState } from './types.ts';
+import { buildLayout, cellAt, entranceCell, findPlacement, isPatronFree, SUB } from './grid.ts';
+import type { Content, GameState, PlacedEquipment } from './types.ts';
 
 export const SAVE_FORMAT = 1;
 const CODE_PREFIX = 'CAVE1:';
@@ -42,7 +42,34 @@ const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
           : 'Mise à jour : la cave a été réaménagée (tabourets, croupiers, caves voisines).',
     };
   },
+  // v2 -> v3 : grille en petites cases (2 × 2 par case), tables sans rangée de tabourets.
+  // Les objets sont reposés au plus près de leur ancienne place (voir replaceAfterMigration).
+  2: (s) => ({
+    ...s,
+    version: 3,
+    clients: [],
+    staff: (Array.isArray(s['staff']) ? (s['staff'] as Raw[]) : []).map((m) => ({ ...m, x: NaN, y: NaN, path: [], targetUid: null, timer: 0, sit: 0 })),
+    // (une sauvegarde v1 n'a plus d'équipements à ce stade : la cave repart de celle de départ)
+    _replace: Array.isArray(s['equipment']),
+  }),
 };
+
+/** Après la migration v2 -> v3 : repose chaque objet près de son ancienne place, ou le rembourse. */
+function replaceAfterMigration(s: GameState, c: Content): number {
+  const room = { venue: c.venues[s.venueId]!, zones: s.zones };
+  const old = s.equipment;
+  const placed: PlacedEquipment[] = [];
+  let refund = 0;
+  for (const e of old) {
+    // ancienne position en cases du décor -> petites cases (centre approximatif de l'ancien objet)
+    const spot = findPlacement(c, room, placed, e.defId, [e.x * SUB + 2, e.y * SUB + 2], e.rot);
+    if (spot) placed.push({ ...e, x: spot.x, y: spot.y, rot: spot.rot });
+    else refund += e.prixPaye + e.pile;
+  }
+  s.equipment = placed;
+  s.money += refund;
+  return refund;
+}
 
 export function serialize(s: GameState, now: number): string {
   const file: SaveFile = { format: SAVE_FORMAT, savedAt: now, state: s };
@@ -70,10 +97,16 @@ export function deserialize(text: string, c: Content): LoadResult {
     raw = m(raw);
     v++;
   }
-  const notice = typeof raw['_notice'] === 'string' ? (raw['_notice'] as string) : undefined;
+  let notice = typeof raw['_notice'] === 'string' ? (raw['_notice'] as string) : undefined;
+  const replace = raw['_replace'] === true;
   delete raw['_notice'];
+  delete raw['_replace'];
   try {
     const state = sanitize(raw as unknown as GameState, c);
+    if (replace) {
+      const refund = replaceAfterMigration(state, c);
+      notice ??= `Mise à jour : les joueurs s'assoient maintenant au bord des tables, ta cave a été réarrangée${refund > 0 ? ` (+${Math.floor(refund)} $ remboursés pour ce qui ne rentrait plus)` : ''}.`;
+    }
     return notice ? { ok: true, state, savedAt: Number(f.savedAt) || 0, notice } : { ok: true, state, savedAt: Number(f.savedAt) || 0 };
   } catch (e) {
     return { ok: false, error: `Sauvegarde abîmée : ${(e as Error).message}` };
@@ -102,7 +135,7 @@ export function sanitize(s: GameState, c: Content): GameState {
     .filter((e) => c.equipment[e.defId])
     .map((e) => ({ ...e, pile: Math.max(0, num(e.pile, 0)), level: Math.max(1, num(e.level, 1)) }));
   const uids = new Set(out.equipment.map((e) => e.uid));
-  out.clients = (Array.isArray(s.clients) ? s.clients : []).filter((cl) => c.npcs[cl.npcId]);
+  out.clients = (Array.isArray(s.clients) ? s.clients : []).filter((cl) => c.npcs[cl.npcId]).map((cl) => ({ ...cl, sit: num(cl.sit, 0) }));
   for (const cl of out.clients)
     if (cl.seat && !uids.has(cl.seat.uid)) {
       cl.seat = null;
@@ -122,11 +155,13 @@ export function sanitize(s: GameState, c: Content): GameState {
         y: fresh ? door.y : m.y,
         path: fresh ? [entranceCell(venue)] : Array.isArray(m.path) ? m.path : [],
         targetUid: fresh ? null : m.targetUid ?? null,
+        sit: fresh ? 0 : num(m.sit, 0),
       };
     });
   out.nextUid = Math.max(nextUid, ...out.staff.map((m) => m.uid + 1));
   const l = buildLayout({ venue, zones: out.zones }, c, out.equipment);
-  if (!out.player || !isWalkable(l, Math.floor(num(out.player.x, -1)), Math.floor(num(out.player.y, -1)))) out.player = base.player;
+  const [px, py] = cellAt(num(out.player?.x, -1), num(out.player?.y, -1));
+  if (!out.player || !isPatronFree(l, px, py)) out.player = base.player;
   out.objectiveIndex = Math.min(Math.max(0, num(out.objectiveIndex, 0)), c.objectives.length);
   out.version = STATE_VERSION;
   return out;

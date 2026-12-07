@@ -3,11 +3,12 @@ import {
   advance,
   buy,
   buyZone,
-  center,
   collect,
-  dealerCellOf,
+  dealerSpot,
   dealtBy,
   hire,
+  hirePrice,
+  seatSpot,
   move,
   pileCap,
   priceOf,
@@ -24,9 +25,9 @@ import { autoPlay, content, newGame } from './helpers.ts';
 
 const c = content;
 
-/** Le patron va se placer derrière la table de départ. */
+/** Le patron va s'asseoir à la place du croupier de la table de départ. */
 function patronDeals(s: GameState): void {
-  s.player = center(dealerCellOf(c, s.equipment[0]!)!);
+  s.player = { ...dealerSpot(c, s.equipment[0]!)! };
 }
 
 describe('nouvelle partie', () => {
@@ -77,17 +78,17 @@ describe('économie', () => {
   it('acheter sans argent est refusé et l’argent ne descend jamais sous 0', () => {
     const s = newGame();
     s.money = 10;
-    const r = buy(s, c, { defId: 'roulette', x: 0, y: 4, rot: 0 });
+    const r = buy(s, c, { defId: 'roulette', x: 10, y: 19, rot: 0 });
     expect(r.ok).toBe(false);
     expect(s.money).toBe(10);
   });
   it('acheter, déplacer gratuitement puis revendre à 50 %', () => {
     const s = newGame();
     s.money = 100;
-    expect(buy(s, c, { defId: 'machine-a-sous', x: 5, y: 6, rot: 0 }).ok).toBe(true);
+    expect(buy(s, c, { defId: 'machine-a-sous', x: 10, y: 12, rot: 0 }).ok).toBe(true);
     expect(s.money).toBe(75);
     const uid = s.equipment[1]!.uid;
-    expect(move(s, c, uid, 6, 6, 0).ok).toBe(true);
+    expect(move(s, c, uid, 12, 12, 0).ok).toBe(true);
     expect(s.money).toBe(75);
     expect(sell(s, c, uid).ok).toBe(true);
     expect(s.money).toBe(75 + 12);
@@ -97,13 +98,61 @@ describe('économie', () => {
     advance(s, c, 30);
     const seated = s.clients.find((q) => q.seat);
     expect(seated).toBeDefined();
-    expect(move(s, c, s.equipment[0]!.uid, 5, 9, 0).ok).toBe(true);
+    expect(move(s, c, s.equipment[0]!.uid, 10, 18, 0).ok).toBe(true);
     expect(seated!.phase).toBe('depart');
     advance(s, c, 30);
   });
 });
 
+describe('s’asseoir', () => {
+  it('un client marche jusqu’à côté de la table, puis s’installe au bord (petite animation)', () => {
+    const s = newGame();
+    const phases = new Set<string>();
+    for (let i = 0; i < 1200 && !s.clients.some((q) => q.phase === 'joue'); i++) {
+      step(s, c);
+      for (const q of s.clients) phases.add(q.phase);
+    }
+    expect(phases.has('installe')).toBe(true);
+    const cl = s.clients.find((q) => q.phase === 'joue')!;
+    expect(cl.sit).toBe(1);
+    const spot = seatSpot(c, s.equipment[0]!, cl.seat!.index)!;
+    expect(Math.hypot(cl.x - spot.x, cl.y - spot.y)).toBeLessThan(0.01);
+  });
+  it('le croupier embauché s’assoit à sa place', () => {
+    const s = newGame();
+    s.money = 1000;
+    hire(s, c, 'croupier');
+    advance(s, c, 40);
+    const m = s.staff[0]!;
+    expect(m.sit).toBe(1);
+    const spot = dealerSpot(c, s.equipment[0]!)!;
+    expect(Math.hypot(m.x - spot.x, m.y - spot.y)).toBeLessThan(0.01);
+  });
+  it('un client qui a fini se lève puis repart', () => {
+    const s = newGame();
+    patronDeals(s);
+    const seen = new Set<string>();
+    for (let i = 0; i < 6000; i++) {
+      step(s, c);
+      for (const q of s.clients) seen.add(q.phase);
+      if (seen.has('leve') && seen.has('depart')) break;
+    }
+    expect(seen.has('leve')).toBe(true);
+  });
+  it('acheter un objet ne fait pas lever le croupier d’une autre table', () => {
+    const s = newGame();
+    s.money = 1000;
+    hire(s, c, 'croupier');
+    advance(s, c, 40);
+    expect(buy(s, c, { defId: 'machine-a-sous', x: 26, y: 20, rot: 0 }).ok).toBe(true);
+    expect(s.staff[0]!.sit).toBe(1);
+  });
+});
+
 describe('croupier', () => {
+  it('le premier croupier coûte 80 $', () => {
+    expect(hirePrice(newGame(), c, 'croupier')).toBe(80);
+  });
   it('sans personne derrière la table, les clients attendent et rien ne tombe', () => {
     const s = newGame();
     advance(s, c, 60);
@@ -114,7 +163,7 @@ describe('croupier', () => {
   it('une machine à sous tourne toute seule', () => {
     const s = newGame();
     s.money = 25;
-    expect(buy(s, c, { defId: 'machine-a-sous', x: 13, y: 10, rot: 0 }).ok).toBe(true);
+    expect(buy(s, c, { defId: 'machine-a-sous', x: 26, y: 20, rot: 0 }).ok).toBe(true);
     expect(dealtBy(s, c, s.equipment[1]!)).toBe('machine');
   });
   it('loin de la table, le patron ne ramasse rien ; à côté, il ramasse sans cliquer', () => {
@@ -124,7 +173,7 @@ describe('croupier', () => {
     advance(s, c, 90);
     expect(s.stats.manualCollected).toBe(0);
     expect(s.equipment[0]!.pile).toBeGreaterThan(2);
-    s.player = { x: 10, y: 10.5 }; // juste devant les tabourets
+    s.player = { x: 9.5, y: 9.6 }; // juste devant la table
     advance(s, c, 2);
     expect(s.stats.manualCollected).toBeGreaterThan(0);
   });
@@ -173,7 +222,7 @@ describe('caves voisines', () => {
     expect(buyZone(s, c, 'cellier').ok).toBe(false);
     expect(zoneAvailable(s, c, zone('reserve'))).toBe(true);
     // on peut maintenant poser une machine dans le cellier
-    expect(buy(s, c, { defId: 'machine-a-sous', x: 1, y: 8, rot: 0 }).ok).toBe(true);
+    expect(buy(s, c, { defId: 'machine-a-sous', x: 2, y: 16, rot: 0 }).ok).toBe(true);
   });
 });
 
@@ -188,7 +237,7 @@ describe('déterminisme', () => {
 });
 
 describe('rythme (joueur automatique)', () => {
-  it('premier achat en moins de 30 s, premier employé vers 3 min, cave remplie à 60 % en ~10 min', () => {
+  it('premier achat en moins de 30 s, premier employé après 1 min, cave remplie (objectif) en ~10 min', () => {
     const results = [1, 2, 3, 4, 5].map((seed) => {
       const s = newGame(seed);
       const m = autoPlay(s, 900);
@@ -200,7 +249,7 @@ describe('rythme (joueur automatique)', () => {
         achat: m.firstPurchase?.toFixed(0),
         employe: m.firstStaff?.toFixed(0),
         auto: m.fullyAutomated?.toFixed(0),
-        remplie60: m.fill60?.toFixed(0),
+        remplie: m.fillGoal?.toFixed(0),
         objectif: s.objectiveIndex,
         equipements: s.equipment.length,
         argent: Math.round(s.money),
@@ -211,11 +260,12 @@ describe('rythme (joueur automatique)', () => {
       expect(m.firstPurchase).toBeDefined();
       expect(m.firstPurchase!).toBeLessThan(30);
       expect(m.firstStaff).toBeDefined();
-      expect(m.firstStaff!).toBeGreaterThan(90);
+      // le premier croupier coûte 80 $ (choix du créateur) : on l'embauche vite
+      expect(m.firstStaff!).toBeGreaterThan(60);
       expect(m.firstStaff!).toBeLessThan(300);
     }
     // Le joueur automatique place sans optimiser : on exige la cave pleine dans la majorité des parties.
-    expect(results.filter(({ m }) => m.fill60 !== undefined && m.fill60 < 15 * 60).length).toBeGreaterThanOrEqual(3);
+    expect(results.filter(({ m }) => m.fillGoal !== undefined && m.fillGoal < 15 * 60).length).toBeGreaterThanOrEqual(3);
   });
 });
 

@@ -1,14 +1,43 @@
 // Grille de la salle : zones possédées, placement, accès, chemins (A*), collisions du patron.
+//
+// Deux échelles :
+//  - les cases du décor (32 px) : taille du lieu, caves voisines, porte, allées ; positions des personnages ;
+//  - les petites cases (16 px, SUB × SUB par case du décor) : formes et placement des objets, chemins.
+//
 // Règles d'accès :
-//  - on ne marche ni sur un équipement ni sur un tabouret ;
-//  - chaque tabouret doit toucher une case libre accessible depuis l'entrée ;
-//  - chaque place de croupier doit être accessible depuis l'entrée.
-import type { Cell, Content, EquipmentDef, PlacedEquipment, Rot, VenueDef } from './types.ts';
+//  - on ne marche pas sur un objet (T), ni sur le tabouret d'une machine (P), ni sur la place d'un croupier (D) ;
+//    seul le patron peut aller s'asseoir sur une place de croupier ;
+//  - chaque place de client et de croupier doit avoir, juste à côté, une petite case libre accessible depuis l'entrée.
+import type { Cell, Content, EquipmentDef, PlacedEquipment, Pt, Rot, VenueDef } from './types.ts';
+
+/** Petites cases par case du décor (dans chaque direction). */
+export const SUB = 2;
+/** Distance max (petites cases) entre une place et la case d'où l'on s'y assoit. */
+const APPROACH = 1.8;
 
 export interface Room {
   venue: VenueDef;
   zones: readonly string[];
 }
+
+// ---------- Conversions ----------
+
+/** Petite case qui contient un point (coordonnées en cases du décor). */
+export function cellAt(x: number, y: number): Cell {
+  return [Math.floor(x * SUB), Math.floor(y * SUB)];
+}
+
+/** Centre d'une petite case, en cases du décor. */
+export function cellCenter(c: Cell): { x: number; y: number } {
+  return { x: (c[0] + 0.5) / SUB, y: (c[1] + 0.5) / SUB };
+}
+
+/** Point en petites cases → cases du décor. */
+export function ptToTile(p: Pt): { x: number; y: number } {
+  return { x: p[0] / SUB, y: p[1] / SUB };
+}
+
+// ---------- Formes ----------
 
 export function rotatedSize(def: EquipmentDef, rot: Rot): [number, number] {
   return rot % 2 === 0 ? [def.largeur, def.hauteur] : [def.hauteur, def.largeur];
@@ -26,83 +55,165 @@ export function rotateCell(c: Cell, w: number, h: number, rot: Rot): Cell {
   return [x, y];
 }
 
-export function footprintCells(def: EquipmentDef, x: number, y: number, rot: Rot): Cell[] {
-  const [w, h] = rotatedSize(def, rot);
-  const out: Cell[] = [];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.push([x + i, y + j]);
+/** Même chose pour un point précis. */
+export function rotatePoint(p: Pt, w: number, h: number, rot: Rot): Pt {
+  let [x, y] = p;
+  let bw = w;
+  let bh = h;
+  for (let i = 0; i < rot; i++) {
+    [x, y] = [bh - y, x];
+    [bw, bh] = [bh, bw];
+  }
+  return [x, y];
+}
+
+export type CellKind = 'T' | 'D' | 'P';
+
+export function shapeCells(def: EquipmentDef, x: number, y: number, rot: Rot): { cell: Cell; kind: CellKind }[] {
+  const out: { cell: Cell; kind: CellKind }[] = [];
+  def.forme.forEach((row, j) =>
+    [...row].forEach((ch, i) => {
+      if (ch === '.') return;
+      const [rx, ry] = rotateCell([i, j], def.largeur, def.hauteur, rot);
+      out.push({ cell: [x + rx, y + ry], kind: ch as CellKind });
+    }),
+  );
   return out;
 }
 
-function placeRel(def: EquipmentDef, c: Cell, x: number, y: number, rot: Rot): Cell {
-  const [rx, ry] = rotateCell(c, def.largeur, def.hauteur, rot);
+/** Toutes les petites cases occupées par l'objet. */
+export function footprintCells(def: EquipmentDef, x: number, y: number, rot: Rot): Cell[] {
+  return shapeCells(def, x, y, rot).map((s) => s.cell);
+}
+
+/** Rectangle du meuble lui-même (cases T), en petites cases. Sert à dessiner l'image. */
+export function bodyRect(def: EquipmentDef, x: number, y: number, rot: Rot): { x: number; y: number; w: number; h: number } {
+  const cells = shapeCells(def, x, y, rot).filter((s) => s.kind === 'T');
+  const xs = cells.map((s) => s.cell[0]);
+  const ys = cells.map((s) => s.cell[1]);
+  const x0 = Math.min(...xs);
+  const y0 = Math.min(...ys);
+  return { x: x0, y: y0, w: Math.max(...xs) - x0 + 1, h: Math.max(...ys) - y0 + 1 };
+}
+
+function placePoint(def: EquipmentDef, p: Pt, x: number, y: number, rot: Rot): Pt {
+  const [rx, ry] = rotatePoint(p, def.largeur, def.hauteur, rot);
   return [x + rx, y + ry];
 }
 
-/** Tabourets des clients. */
-export function seatCells(def: EquipmentDef, x: number, y: number, rot: Rot): Cell[] {
-  return def.places.map((p) => placeRel(def, p, x, y, rot));
+/** Où s'assoient les clients (petites cases). */
+export function seatPoints(def: EquipmentDef, x: number, y: number, rot: Rot): Pt[] {
+  return def.places.map((p) => placePoint(def, p, x, y, rot));
 }
 
-/** Place du croupier (null pour les machines). */
-export function dealerCell(def: EquipmentDef, x: number, y: number, rot: Rot): Cell | null {
-  return def.croupier ? placeRel(def, def.croupier, x, y, rot) : null;
+/** Où s'assoit le croupier (null pour les machines). */
+export function dealerPoint(def: EquipmentDef, x: number, y: number, rot: Rot): Pt | null {
+  return def.croupier ? placePoint(def, def.croupier, x, y, rot) : null;
+}
+
+/** Petites cases juste à côté de l'objet d'où l'on peut rejoindre ce point (les plus proches d'abord). */
+export function approachCells(def: EquipmentDef, x: number, y: number, rot: Rot, p: Pt): Cell[] {
+  const mine = new Set(footprintCells(def, x, y, rot).map(([a, b]) => `${a},${b}`));
+  const out: { c: Cell; d: number }[] = [];
+  const seen = new Set<string>();
+  for (const k of mine) {
+    const [a, b] = k.split(',').map(Number) as [number, number];
+    for (const [dx, dy] of DIR4) {
+      const n: Cell = [a + dx, b + dy];
+      const key = `${n[0]},${n[1]}`;
+      if (mine.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      const d = Math.hypot(n[0] + 0.5 - p[0], n[1] + 0.5 - p[1]);
+      if (d <= APPROACH) out.push({ c: n, d });
+    }
+  }
+  return out.sort((u, v) => u.d - v.d).map((o) => o.c);
+}
+
+// ---------- Plan de la salle ----------
+
+/** Une place (client ou croupier) qui doit rester accessible. */
+export interface Need {
+  uid: number;
+  kind: 'place' | 'croupier';
+  cells: Cell[];
 }
 
 export interface Layout {
+  /** Taille en petites cases. */
   w: number;
   h: number;
   owned: Uint8Array;
-  /** uid de l'équipement qui occupe la case (0 = libre). */
+  /** uid de l'objet qui occupe la petite case (0 = libre, -1 = objet en cours de placement). */
   blocked: Int32Array;
-  /** uid de l'équipement dont c'est un tabouret (0 = aucun). */
-  seatOwner: Int32Array;
-  /** uid de la table dont c'est la place de croupier (0 = aucune). */
-  dealerOwner: Int32Array;
+  /** 1 si c'est une place de croupier (le patron peut s'y mettre). */
+  dealer: Uint8Array;
   aisle: Uint8Array;
   entrance: Cell;
+  needs: Need[];
 }
+
+const DIR4: Cell[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DIR8: Cell[] = [...DIR4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 export function inBounds(l: { w: number; h: number }, x: number, y: number): boolean {
   return x >= 0 && y >= 0 && x < l.w && y < l.h;
 }
 
+/** Petite case d'entrée (juste à l'intérieur de la porte). */
 export function entranceCell(v: VenueDef): Cell {
-  return [v.entree, v.hauteur - 1];
+  return [v.entree * SUB, v.hauteur * SUB - 1];
 }
 
+/** Petites cases possédées (1) ou non (0). */
 export function ownedMask(room: Room): Uint8Array {
   const { venue: v } = room;
-  const m = new Uint8Array(v.largeur * v.hauteur);
+  const W = v.largeur * SUB;
+  const m = new Uint8Array(W * v.hauteur * SUB);
   for (const z of v.zones) {
     if (!room.zones.includes(z.id)) continue;
-    for (let y = z.y; y < z.y + z.hauteur; y++)
-      for (let x = z.x; x < z.x + z.largeur; x++) if (x >= 0 && y >= 0 && x < v.largeur && y < v.hauteur) m[y * v.largeur + x] = 1;
+    for (let y = z.y * SUB; y < (z.y + z.hauteur) * SUB; y++)
+      for (let x = z.x * SUB; x < (z.x + z.largeur) * SUB; x++) if (x >= 0 && y >= 0 && x < W && y < v.hauteur * SUB) m[y * W + x] = 1;
   }
   return m;
 }
 
+function needsOf(def: EquipmentDef, uid: number, x: number, y: number, rot: Rot): Need[] {
+  const out: Need[] = seatPoints(def, x, y, rot).map((p) => ({ uid, kind: 'place' as const, cells: approachCells(def, x, y, rot, p) }));
+  const d = dealerPoint(def, x, y, rot);
+  if (d) out.push({ uid, kind: 'croupier', cells: approachCells(def, x, y, rot, d) });
+  return out;
+}
+
+function stamp(l: Layout, def: EquipmentDef, uid: number, x: number, y: number, rot: Rot): void {
+  for (const { cell, kind } of shapeCells(def, x, y, rot)) {
+    if (!inBounds(l, cell[0], cell[1])) continue;
+    const i = cell[1] * l.w + cell[0];
+    l.blocked[i] = uid;
+    if (kind === 'D') l.dealer[i] = 1;
+  }
+  l.needs.push(...needsOf(def, uid, x, y, rot));
+}
+
 export function buildLayout(room: Room, content: Content, equipment: readonly PlacedEquipment[]): Layout {
   const v = room.venue;
-  const w = v.largeur;
-  const h = v.hauteur;
+  const w = v.largeur * SUB;
+  const h = v.hauteur * SUB;
   const l: Layout = {
     w,
     h,
     owned: ownedMask(room),
     blocked: new Int32Array(w * h),
-    seatOwner: new Int32Array(w * h),
-    dealerOwner: new Int32Array(w * h),
+    dealer: new Uint8Array(w * h),
     aisle: new Uint8Array(w * h),
     entrance: entranceCell(v),
+    needs: [],
   };
-  for (const [x, y] of [entranceCell(v), ...v.allees]) if (inBounds(l, x, y)) l.aisle[y * w + x] = 1;
+  for (const [tx, ty] of [[v.entree, v.hauteur - 1] as Cell, ...v.allees])
+    for (let j = 0; j < SUB; j++) for (let i = 0; i < SUB; i++) if (inBounds(l, tx * SUB + i, ty * SUB + j)) l.aisle[(ty * SUB + j) * w + tx * SUB + i] = 1;
   for (const e of equipment) {
     const def = content.equipment[e.defId];
-    if (!def) continue;
-    for (const [x, y] of footprintCells(def, e.x, e.y, e.rot)) if (inBounds(l, x, y)) l.blocked[y * w + x] = e.uid;
-    for (const [x, y] of seatCells(def, e.x, e.y, e.rot)) if (inBounds(l, x, y)) l.seatOwner[y * w + x] = e.uid;
-    const d = dealerCell(def, e.x, e.y, e.rot);
-    if (d && inBounds(l, d[0], d[1])) l.dealerOwner[d[1] * w + d[0]] = e.uid;
+    if (def) stamp(l, def, e.uid, e.x, e.y, e.rot);
   }
   return l;
 }
@@ -111,17 +222,17 @@ export function isOwned(l: Layout, x: number, y: number): boolean {
   return inBounds(l, x, y) && l.owned[y * l.w + x] === 1;
 }
 
-/** Case où l'on peut marcher : possédée, sans équipement ni tabouret. */
+/** Petite case où clients et employés peuvent marcher. */
 export function isWalkable(l: Layout, x: number, y: number): boolean {
-  if (!isOwned(l, x, y)) return false;
-  const i = y * l.w + x;
-  return l.blocked[i] === 0 && l.seatOwner[i] === 0;
+  return isOwned(l, x, y) && l.blocked[y * l.w + x] === 0;
 }
 
-const DIR4: Cell[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const DIR8: Cell[] = [...DIR4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/** Le patron peut en plus aller sur les places de croupier. */
+export function isPatronFree(l: Layout, x: number, y: number): boolean {
+  return isOwned(l, x, y) && (l.blocked[y * l.w + x] === 0 || l.dealer[y * l.w + x] === 1);
+}
 
-/** Cases accessibles à pied depuis une case de départ (parcours en largeur, 4 directions). */
+/** Petites cases accessibles à pied depuis une case de départ (parcours en largeur, 4 directions). */
 export function reachableFrom(l: Layout, start: Cell): Uint8Array {
   const seen = new Uint8Array(l.w * l.h);
   if (!isWalkable(l, start[0], start[1])) return seen;
@@ -144,11 +255,6 @@ export function reachableFrom(l: Layout, start: Cell): Uint8Array {
   return seen;
 }
 
-/** Cases libres voisines d'un tabouret (d'où l'on peut s'y asseoir). */
-export function seatApproaches(l: Layout, seat: Cell): Cell[] {
-  return DIR4.map(([dx, dy]) => [seat[0] + dx, seat[1] + dy] as Cell).filter(([x, y]) => isWalkable(l, x, y));
-}
-
 export interface PlacementCheck {
   ok: boolean;
   reason?: string;
@@ -167,49 +273,26 @@ export function canPlace(content: Content, room: Room, equipment: readonly Place
   if (!def) return { ok: false, reason: 'Équipement inconnu' };
   const others = equipment.filter((e) => e.uid !== ignoreUid);
   const l = buildLayout(room, content, others);
-  const foot = footprintCells(def, cand.x, cand.y, cand.rot);
-  const seats = seatCells(def, cand.x, cand.y, cand.rot);
-  const dealer = dealerCell(def, cand.x, cand.y, cand.rot);
-  const all = dealer ? [...foot, ...seats, dealer] : [...foot, ...seats];
-  for (const [x, y] of all) if (!isOwned(l, x, y)) return { ok: false, reason: 'Ça dépasse de la salle' };
-  const taken = (i: number, what: string): PlacementCheck | null => {
-    if (l.aisle[i]) return { ok: false, reason: `${what} tomberait dans l'allée de l'entrée` };
-    if (l.blocked[i]) return { ok: false, reason: `${what} serait sur un autre équipement` };
-    if (l.seatOwner[i]) return { ok: false, reason: `${what} serait sur un tabouret d'un autre jeu` };
-    if (l.dealerOwner[i]) return { ok: false, reason: `${what} serait sur la place d'un croupier` };
-    return null;
-  };
-  for (const [x, y] of foot) {
-    const r = taken(y * l.w + x, 'Ça');
-    if (r) return r;
+  const cells = footprintCells(def, cand.x, cand.y, cand.rot);
+  for (const [x, y] of cells) if (!isOwned(l, x, y)) return { ok: false, reason: 'Ça dépasse de la salle' };
+  for (const [x, y] of cells) {
+    const i = y * l.w + x;
+    if (l.aisle[i]) return { ok: false, reason: "Ça tomberait dans l'allée de l'entrée" };
+    if (l.blocked[i]) return { ok: false, reason: 'Ça serait sur un autre équipement' };
   }
-  for (const [x, y] of seats) {
-    const r = taken(y * l.w + x, 'Un tabouret');
-    if (r) return r;
-  }
-  if (dealer) {
-    const r = taken(dealer[1] * l.w + dealer[0], 'La place du croupier');
-    if (r) return r;
-  }
-  // Accès : on pose l'objet et ses tabourets, puis on vérifie que tout reste atteignable.
-  for (const [x, y] of foot) l.blocked[y * l.w + x] = -1;
-  for (const [x, y] of seats) l.seatOwner[y * l.w + x] = -1;
-  if (dealer) l.dealerOwner[dealer[1] * l.w + dealer[0]] = -1;
+  // On pose l'objet, puis on vérifie que chaque place reste atteignable depuis l'entrée.
+  const before = l.needs.length;
+  stamp(l, def, -1, cand.x, cand.y, cand.rot);
   const reach = reachableFrom(l, l.entrance);
-  const reached = (x: number, y: number) => reach[y * l.w + x] === 1;
-  if (dealer && !reached(dealer[0], dealer[1])) return { ok: false, reason: 'Le croupier ne pourrait pas atteindre sa place' };
-  for (const s of seats) if (!seatApproaches(l, s).some(([x, y]) => reached(x, y))) return { ok: false, reason: 'Les clients ne pourraient pas atteindre un tabouret' };
-  for (let i = 0; i < l.w * l.h; i++) {
-    const x = i % l.w;
-    const y = (i - x) / l.w;
-    if ((l.seatOwner[i] ?? 0) > 0 && !seatApproaches(l, [x, y]).some(([ax, ay]) => reached(ax, ay)))
-      return { ok: false, reason: "Ça couperait l'accès aux tabourets d'un autre jeu" };
-    if ((l.dealerOwner[i] ?? 0) > 0 && !reach[i]) return { ok: false, reason: "Ça couperait l'accès à la place d'un croupier" };
-  }
+  const ok = (n: Need) => n.cells.some(([x, y]) => inBounds(l, x, y) && reach[y * l.w + x] === 1);
+  for (const n of l.needs.slice(before))
+    if (!ok(n)) return { ok: false, reason: n.kind === 'croupier' ? 'Le croupier ne pourrait pas atteindre sa place' : 'Les clients ne pourraient pas atteindre une place' };
+  for (const n of l.needs.slice(0, before))
+    if (!ok(n)) return { ok: false, reason: n.kind === 'croupier' ? "Ça couperait l'accès à la place d'un croupier" : "Ça couperait l'accès aux places d'un autre jeu" };
   return { ok: true };
 }
 
-/** Cherche un emplacement valide, le plus proche possible de la case visée. */
+/** Cherche un emplacement valide, le plus proche possible de la petite case visée. */
 export function findPlacement(
   content: Content,
   room: Room,
@@ -223,17 +306,19 @@ export function findPlacement(
   const def = content.equipment[defId];
   if (!def) return null;
   const v = room.venue;
+  const W = v.largeur * SUB;
+  const H = v.hauteur * SUB;
   const owned = ownedMask(room);
   const options: { c: Candidate; d: number }[] = [];
   const rots: Rot[] = onlyPreferredRot ? [preferRot] : [preferRot, ...([0, 1, 2, 3] as Rot[]).filter((r) => r !== preferRot)];
   for (const rot of rots) {
     const [w, h] = rotatedSize(def, rot);
-    for (let y = 0; y <= v.hauteur - h; y++)
-      for (let x = 0; x <= v.largeur - w; x++) {
-        if (!owned[y * v.largeur + x]) continue;
-        const cx = x + w / 2 - 0.5;
-        const cy = y + h / 2 - 0.5;
-        const d = Math.hypot(cx - near[0], cy - near[1]) + (rot === preferRot ? 0 : 0.75);
+    for (let y = 0; y <= H - h; y++)
+      for (let x = 0; x <= W - w; x++) {
+        if (!owned[y * W + x] && !owned[(y + h - 1) * W + x + w - 1]) continue;
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        const d = Math.hypot(cx - near[0] - 0.5, cy - near[1] - 0.5) + (rot === preferRot ? 0 : 1.5);
         options.push({ c: { defId, x, y, rot }, d });
       }
   }
@@ -242,7 +327,7 @@ export function findPlacement(
   return null;
 }
 
-/** Part de la surface aménageable occupée (équipements, tabourets, places de croupier ; allées exclues). */
+/** Part de la surface aménageable occupée par les objets (allées exclues). */
 export function fillRatio(content: Content, room: Room, equipment: readonly PlacedEquipment[]): number {
   const l = buildLayout(room, content, equipment);
   let usable = 0;
@@ -250,12 +335,12 @@ export function fillRatio(content: Content, room: Room, equipment: readonly Plac
   for (let i = 0; i < l.w * l.h; i++) {
     if (!l.owned[i] || l.aisle[i]) continue;
     usable++;
-    if (l.blocked[i] || l.seatOwner[i] || l.dealerOwner[i]) used++;
+    if (l.blocked[i]) used++;
   }
   return usable ? used / usable : 0;
 }
 
-// ---------- Chemins (A*, 8 directions sans couper les coins) ----------
+// ---------- Chemins (A*, 8 directions sans couper les coins, en petites cases) ----------
 
 export function findPath(l: Layout, from: Cell, to: Cell): Cell[] | null {
   if (!isWalkable(l, to[0], to[1])) return null;
@@ -272,11 +357,40 @@ export function findPath(l: Layout, from: Cell, to: Cell): Cell[] | null {
     return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
   };
   g[start] = 0;
-  const open: { i: number; f: number }[] = [{ i: start, f: h(start) }];
-  while (open.length) {
-    let best = 0;
-    for (let k = 1; k < open.length; k++) if (open[k]!.f < open[best]!.f) best = k;
-    const { i } = open.splice(best, 1)[0]!;
+  // file de priorité (tas binaire)
+  const heap: { i: number; f: number }[] = [];
+  const push = (n: { i: number; f: number }) => {
+    heap.push(n);
+    let k = heap.length - 1;
+    while (k > 0) {
+      const p = (k - 1) >> 1;
+      if (heap[p]!.f <= heap[k]!.f) break;
+      [heap[p], heap[k]] = [heap[k]!, heap[p]!];
+      k = p;
+    }
+  };
+  const pop = () => {
+    const top = heap[0]!;
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      let k = 0;
+      for (;;) {
+        const a = 2 * k + 1;
+        const b = a + 1;
+        let m = k;
+        if (a < heap.length && heap[a]!.f < heap[m]!.f) m = a;
+        if (b < heap.length && heap[b]!.f < heap[m]!.f) m = b;
+        if (m === k) break;
+        [heap[m], heap[k]] = [heap[k]!, heap[m]!];
+        k = m;
+      }
+    }
+    return top;
+  };
+  push({ i: start, f: h(start) });
+  while (heap.length) {
+    const { i } = pop();
     if (i === goal) break;
     if (closed[i]) continue;
     closed[i] = 1;
@@ -292,7 +406,7 @@ export function findPath(l: Layout, from: Cell, to: Cell): Cell[] | null {
       if (ng < g[ni]!) {
         g[ni] = ng;
         came[ni] = i;
-        open.push({ i: ni, f: ng + h(ni) });
+        push({ i: ni, f: ng + h(ni) });
       }
     }
   }
@@ -302,20 +416,19 @@ export function findPath(l: Layout, from: Cell, to: Cell): Cell[] | null {
   return path.reverse();
 }
 
-/** Chemin jusqu'à un tabouret : on marche jusqu'à une case voisine libre, puis on s'assoit. */
-export function pathToSeat(l: Layout, from: Cell, seat: Cell): Cell[] | null {
+/** Le plus court chemin vers l'une des cases visées. */
+export function pathToAny(l: Layout, from: Cell, targets: readonly Cell[]): Cell[] | null {
   let best: Cell[] | null = null;
-  for (const a of seatApproaches(l, seat)) {
-    const p = findPath(l, from, a);
+  for (const t of targets) {
+    const p = findPath(l, from, t);
     if (p && (!best || p.length < best.length)) best = p;
   }
-  return best ? [...best, seat] : null;
+  return best;
 }
 
-/** Case libre accessible la plus proche (pour remettre quelqu'un coincé). */
+/** Petite case libre accessible la plus proche d'un point (en cases du décor), pour remettre quelqu'un coincé. */
 export function nearestWalkable(l: Layout, x: number, y: number): Cell {
-  const cx = Math.floor(x);
-  const cy = Math.floor(y);
+  const [cx, cy] = cellAt(x, y);
   let best: Cell = l.entrance;
   let bd = Infinity;
   const reach = reachableFrom(l, l.entrance);
@@ -331,16 +444,20 @@ export function nearestWalkable(l: Layout, x: number, y: number): Cell {
   return best;
 }
 
-// ---------- Déplacement du patron avec collisions ----------
+// ---------- Déplacement du patron avec collisions (positions en cases du décor) ----------
+
+/** Rayon du patron : assez fin pour passer entre deux objets séparés d'une petite case. */
+export const PATRON_RADIUS = 0.22;
 
 export function collides(l: Layout, x: number, y: number, r: number): boolean {
   for (const [ox, oy] of [[-r, -r], [r, -r], [-r, r], [r, r]] as const) {
-    if (!isWalkable(l, Math.floor(x + ox), Math.floor(y + oy))) return true;
+    const [cx, cy] = cellAt(x + ox, y + oy);
+    if (!isPatronFree(l, cx, cy)) return true;
   }
   return false;
 }
 
-export function moveWithCollision(l: Layout, pos: { x: number; y: number }, dx: number, dy: number, r = 0.3): { x: number; y: number } {
+export function moveWithCollision(l: Layout, pos: { x: number; y: number }, dx: number, dy: number, r = PATRON_RADIUS): { x: number; y: number } {
   let { x, y } = pos;
   if (dx && !collides(l, x + dx, y, r)) x += dx;
   if (dy && !collides(l, x, y + dy, r)) y += dy;

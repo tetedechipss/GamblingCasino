@@ -4,7 +4,7 @@
     "nom": "Croupier",
     "description": "Distribue à ta place derrière une table. A appris en regardant des films.",
     "tache": "distribuer",
-    "prix": 160,
+    "prix": 80,
     "plusieurs": true,
     "multPrixEmbauche": 1.6,
     "vitesse": 1.0,

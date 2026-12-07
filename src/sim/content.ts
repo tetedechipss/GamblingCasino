@@ -94,6 +94,23 @@ function byId<T extends { id: string }>(list: unknown, what: string): Record<str
   return out;
 }
 
+/** Vérifie la forme d'un équipement et calcule sa taille (erreur claire si la forme est mal écrite). */
+export function prepareEquipment(d: EquipmentDef): EquipmentDef {
+  const where = `equipment.json, « ${d.id} »`;
+  const forme = d.forme;
+  if (!Array.isArray(forme) || !forme.length || forme.some((r) => typeof r !== 'string'))
+    throw new Error(`${where} : « forme » doit être une liste de lignes, par exemple ["TT", "PP"].`);
+  const w = forme[0]!.length;
+  if (forme.some((r) => r.length !== w)) throw new Error(`${where} : toutes les lignes de « forme » doivent avoir la même longueur.`);
+  const bad = forme.join('').replace(/[TDP.]/g, '');
+  if (bad) throw new Error(`${where} : lettre inconnue « ${bad[0]} » dans la forme (T = meuble, D = croupier, P = tabouret, . = libre).`);
+  if (!forme.join('').includes('T')) throw new Error(`${where} : la forme doit contenir au moins un T (le meuble).`);
+  const hasD = forme.join('').includes('D');
+  if (hasD !== !!d.croupier) throw new Error(`${where} : une table avec une case D doit avoir « croupier », et inversement.`);
+  if (!Array.isArray(d.places) || !d.places.length) throw new Error(`${where} : il faut au moins une place dans « places ».`);
+  return { ...d, largeur: w, hauteur: forme.length };
+}
+
 export function buildContent(raw: RawContent): Content {
   const warnings: string[] = [];
   const npcs: Record<string, NpcDef> = {};
@@ -105,7 +122,7 @@ export function buildContent(raw: RawContent): Content {
     npcs[npc.id] = npc;
   }
   const content: Content = {
-    equipment: byId<EquipmentDef>(raw.equipment, 'equipment.json'),
+    equipment: Object.fromEntries(Object.entries(byId<EquipmentDef>(raw.equipment, 'equipment.json')).map(([id, d]) => [id, prepareEquipment(d)])),
     venues: byId<VenueDef>(raw.venues, 'venues.json'),
     staff: byId<StaffDef>(raw.staff, 'staff.json'),
     npcs,

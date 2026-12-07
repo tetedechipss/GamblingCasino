@@ -8,6 +8,6 @@
   { "id": "cave-voisine", "texte": "Achète une cave voisine (Boutique)", "type": "zones", "cible": 1 },
   { "id": "roulette", "texte": "Achète une roulette rafistolée", "type": "posseder", "equipement": "roulette", "cible": 1 },
   { "id": "revenu-5", "texte": "Atteins 5 $/s de revenu", "type": "revenu", "cible": 5 },
-  { "id": "cave-pleine", "texte": "Remplis la cave à 60 % (Aménager)", "type": "remplissage", "cible": 0.6 },
+  { "id": "cave-pleine", "texte": "Remplis la cave à 65 % (Aménager)", "type": "remplissage", "cible": 0.65 },
   { "id": "fin-cave", "texte": "La cave tourne toute seule. Bravo, patron !", "type": "jamais" }
 ]

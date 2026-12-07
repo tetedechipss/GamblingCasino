@@ -2,9 +2,16 @@
 
 export type Rot = 0 | 1 | 2 | 3;
 export type Cell = [number, number];
+/** Point précis (peut avoir des virgules), en petites cases. */
+export type Pt = [number, number];
 
 // ---------- Contenu (fichiers de données) ----------
 
+/**
+ * Les objets se posent sur une grille de petites cases (16 px, 2 × 2 par case du décor).
+ * `forme` dessine l'objet, une ligne par rangée de petites cases :
+ *   T = le meuble (on ne passe pas), D = la place du croupier, P = le tabouret d'une machine, . = libre.
+ */
 export interface EquipmentDef {
   id: string;
   nom: string;
@@ -13,12 +20,14 @@ export interface EquipmentDef {
   prix: number;
   revenuParPlace: number;
   plafond: number;
+  forme: string[];
+  /** Calculés depuis la forme (en petites cases). */
   largeur: number;
   hauteur: number;
-  /** Tabourets des clients (cases relatives, orientation de départ). On ne peut pas marcher dessus. */
-  places: Cell[];
-  /** Case où se tient le croupier (tables uniquement). Sans croupier, la table ne rapporte rien. */
-  croupier?: Cell;
+  /** Où s'assoient les clients (points en petites cases, depuis le coin haut-gauche de la forme). */
+  places: Pt[];
+  /** Où s'assoit le croupier (tables uniquement). Sans croupier, la table ne rapporte rien. */
+  croupier?: Pt;
   lieux: string[];
   image?: string;
   imagesParRotation?: string[];
@@ -44,14 +53,16 @@ export interface VenueDef {
   description: string;
   qualiteMax: number;
   multiplicateur: number;
-  /** Taille totale de la grille, caves voisines comprises. */
+  /** Taille totale du lieu en cases du décor (32 px), caves voisines comprises. */
   largeur: number;
   hauteur: number;
-  /** Colonne de la porte, sur la dernière ligne de la grille. */
+  /** Colonne de la porte (case du décor), sur la dernière ligne. */
   entree: number;
+  /** Cases du décor qui doivent rester libres (passage depuis la porte). */
   allees: Cell[];
   zones: ZoneDef[];
   argentDepart: number;
+  /** Position en petites cases. */
   equipementsDepart: { id: string; x: number; y: number; rot: Rot }[];
   arrivees: { base: number; parPlace: number; maxEnSalleEnPlus: number };
   palette: { fond: string; lumiere: string };
@@ -130,6 +141,7 @@ export interface Content {
 export interface PlacedEquipment {
   uid: number;
   defId: string;
+  /** Coin haut-gauche de la forme, en petites cases. */
   x: number;
   y: number;
   rot: Rot;
@@ -138,7 +150,8 @@ export interface PlacedEquipment {
   prixPaye: number;
 }
 
-export type ClientPhase = 'vers-place' | 'joue' | 'depart' | 'rale';
+/** vers-place : marche vers la table ; installe / leve : petite animation pour s'asseoir / se lever. */
+export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale';
 
 export interface Client {
   id: number;
@@ -154,6 +167,8 @@ export interface Client {
   facing: 1 | -1;
   /** Gagne de l'argent en ce moment (pour l'affichage). */
   earning: boolean;
+  /** 0 = debout, 1 = assis, entre les deux = en train de s'asseoir ou de se lever. */
+  sit: number;
 }
 
 export interface StaffMember {
@@ -166,8 +181,11 @@ export interface StaffMember {
   targetUid: number | null;
   timer: number;
   facing: 1 | -1;
+  /** 0 = debout, 1 = assis (croupier à sa table). */
+  sit: number;
 }
 
+/** Positions des personnages (x, y) : en cases du décor (32 px), avec virgules. */
 export interface GameState {
   version: number;
   rng: number;
