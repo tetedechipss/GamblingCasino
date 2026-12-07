@@ -108,6 +108,22 @@ export interface NpcDef {
   sprite?: string;
 }
 
+/** Comportement spécial d'un client (comportements.json). */
+export interface ComportementDef {
+  id: string;
+  nom: string;
+  /** Explication pour le créateur (atelier PNJ, documentation). */
+  description: string;
+  /** Phrase affichée au joueur dans la collection (facultative). */
+  joueur?: string;
+  /** false = effet prévu pour plus tard : le client joue normalement en attendant. */
+  actif: boolean;
+  /** Probabilité de l'effet (0 à 1), si le comportement en a une. */
+  chance?: number;
+  /** Textes propres au comportement (répliques, monnaie affichée…). */
+  textes?: string[];
+}
+
 export type ObjectiveDef =
   | { id: string; texte: string; type: 'ramasser'; cible: number }
   | { id: string; texte: string; type: 'croupier-patron'; cible: number }
@@ -130,6 +146,7 @@ export interface Content {
   venues: Record<string, VenueDef>;
   staff: Record<string, StaffDef>;
   npcs: Record<string, NpcDef>;
+  comportements: Record<string, ComportementDef>;
   objectives: ObjectiveDef[];
   texts: Texts;
   /** Problèmes détectés au chargement (affichés au créateur, jamais bloquants). */
@@ -223,6 +240,8 @@ export interface GameState {
 export type SimEvent =
   | { type: 'say'; clientId: number; text: string; mood: 'normal' | 'colere' }
   | { type: 'client-arrive'; clientId: number }
+  /** Premier passage de ce client : il rejoint la collection. */
+  | { type: 'nouveau-client'; npcId: string }
   | { type: 'client-part'; clientId: number }
   /** by : 'patron' ou l'uid de l'employé. */
   | { type: 'collect'; uid: number; amount: number; by: 'patron' | number }

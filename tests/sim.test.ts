@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advance,
+  bringFriend,
   buy,
   buyZone,
   collect,
@@ -223,6 +224,42 @@ describe('caves voisines', () => {
     expect(zoneAvailable(s, c, zone('reserve'))).toBe(true);
     // on peut maintenant poser une machine dans le cellier
     expect(buy(s, c, { defId: 'machine-a-sous', x: 2, y: 16, rot: 0 }).ok).toBe(true);
+  });
+});
+
+describe('clients spéciaux et collection', () => {
+  it('un client vu pour la première fois rejoint la collection (une seule fois)', () => {
+    const s = newGame();
+    const found: string[] = [];
+    for (let i = 0; i < 6000; i++) for (const e of step(s, c)) if (e.type === 'nouveau-client') found.push(e.npcId);
+    expect(found.length).toBeGreaterThan(3);
+    expect(new Set(found).size).toBe(found.length);
+    for (const id of found) expect(s.seen[id]).toBeGreaterThan(0);
+    // la Baleine ne vient pas dans la cave
+    expect(s.seen['la-baleine']).toBeUndefined();
+  });
+  it('« amène un ami » fait arriver le client suivant presque tout de suite', () => {
+    const s = newGame();
+    s.spawnTimer = 30;
+    expect(bringFriend(s, c, 0)).toBe(false);
+    expect(s.spawnTimer).toBe(30);
+    expect(bringFriend(s, c, 1)).toBe(true);
+    expect(s.spawnTimer).toBeLessThan(2);
+  });
+  it('l’Influenceuse amène parfois quelqu’un', () => {
+    const only = { ...c, npcs: { 'influenceuse-sans-abonnes': c.npcs['influenceuse-sans-abonnes']! } };
+    const s = newGame(5);
+    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0 });
+    let said = 0;
+    const lines = c.comportements['amene-ami']!.textes!;
+    for (let i = 0; i < 4000; i++) for (const e of step(s, only)) if (e.type === 'say' && lines.includes(e.text)) said++;
+    expect(said).toBeGreaterThan(0);
+  });
+  it('les Trois Ratons dépensent pour trois sur une seule place', () => {
+    const s = newGame();
+    s.player = { ...dealerSpot(c, s.equipment[0]!)! };
+    const e = s.equipment[0]!;
+    expect(seatRate(s, c, e, 'trois-ratons-sous-un-imper')).toBeCloseTo(3 * seatRate(s, c, e, 'mamie-jackpot'));
   });
 });
 

@@ -1,0 +1,30 @@
+{
+  "id": "influenceuse-sans-abonnes",
+  "nom": "Influenceuse Sans Abonnés",
+  "description": "Filme tout en direct pour ses zéro abonnés. Amène parfois quelqu'un.",
+  "rarete": "commun",
+  "lieuMin": 1,
+  "qualiteMin": 1,
+  "poids": 6,
+  "budget": 40,
+  "generosite": 1.1,
+  "patience": 80,
+  "vitesse": 1,
+  "jeuxPreferes": ["machine-a-sous", "roulette"],
+  "comportement": "amene-ami",
+  "repliques": {
+    "arrivee": ["Coucou les abonnés ! Enfin… l'abonné.", "Lien en bio, tout le monde !"],
+    "attente": ["Y a pas de réseau dans cette cave ?", "Ça fera un super contenu."],
+    "depart": ["Pensez à liker la cave !", "Je fais un live depuis le trottoir."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0c8a0",
+    "cheveux": "#f0d060",
+    "coiffure": "long",
+    "haut": "#ff5aa8",
+    "bas": "#f4f4f8",
+    "lunettes": "soleil",
+    "accessoire": "telephone"
+  }
+}

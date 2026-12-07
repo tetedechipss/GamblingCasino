@@ -7,7 +7,7 @@
   "qualiteMin": 1,
   "poids": 3,
   "budget": 60,
-  "generosite": 2.0,
+  "generosite": 2,
   "patience": 120,
   "vitesse": 0.9,
   "jeuxPreferes": ["blackjack", "roulette"],
@@ -16,5 +16,16 @@
     "arrivee": ["Paix sur ce tripot.", "Le monastère croit que je fais une retraite."],
     "attente": ["Patience est vertu.", "Om… om… ommmh, c'est long."],
     "depart": ["Me voilà allégé.", "Mission pauvreté : accomplie."]
+  },
+  "apparence": {
+    "format": "simple",
+    "tete": "humain",
+    "peau": "#e0b088",
+    "cheveux": "#5a3a22",
+    "coiffure": "tonsure",
+    "habit": "robe",
+    "haut": "#7a5232",
+    "bas": "#5a3a22",
+    "accessoire": "chapelet"
   }
 }

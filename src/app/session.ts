@@ -35,7 +35,7 @@ export interface Toast {
   kind: 'info' | 'erreur' | 'succes';
 }
 
-export type Panel = 'none' | 'boutique' | 'employes' | 'options';
+export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'options';
 
 export class Session {
   readonly content: Content;
@@ -45,6 +45,8 @@ export class Session {
   readonly build = new Store<BuildState>({ mode: 'off' });
   readonly panel = new Store<Panel>('none');
   readonly toasts = new Store<Toast[]>([]);
+  /** Clients découverts depuis la dernière visite du menu Clients (pastille sur le bouton). */
+  readonly discovered = new Store<string[]>([]);
   readonly settings: Store<Settings>;
   /** Direction du joystick tactile (-1..1). */
   readonly stick = { dx: 0, dy: 0 };
@@ -98,6 +100,10 @@ export class Session {
       if (e.type === 'objective') {
         const o = this.content.objectives[e.index];
         if (o) this.toast(`Nouvel objectif : ${o.texte}`, 'succes');
+      } else if (e.type === 'nouveau-client') {
+        const npc = this.content.npcs[e.npcId];
+        if (npc) this.toast(`Nouveau client : ${npc.nom} ! Il rejoint ta collection (menu Clients).`, 'succes');
+        this.discovered.update((l) => (l.includes(e.npcId) ? l : [...l, e.npcId]));
       }
     }
     for (const l of this.listeners) l(ev);

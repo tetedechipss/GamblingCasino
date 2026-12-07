@@ -515,6 +515,7 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[]): void {
     sit: 0,
   };
   s.clients.push(cl);
+  if (!s.seen[npc.id]) ev.push({ type: 'nouveau-client', npcId: npc.id });
   s.seen[npc.id] = (s.seen[npc.id] ?? 0) + 1;
   ev.push({ type: 'client-arrive', clientId: cl.id });
 
@@ -525,7 +526,10 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[]): void {
     cl.seat = { uid: seat.uid, index: seat.index };
     repathClient(s, c, cl);
     if (cl.phase === 'vers-place') {
-      if (random(s) < 0.35) {
+      if (npc.comportement === 'amene-ami' && bringFriend(s, c, c.comportements['amene-ami']?.chance ?? 0)) {
+        const line = pick(s, c.comportements['amene-ami']?.textes ?? []);
+        if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
+      } else if (random(s) < 0.35) {
         const line = pick(s, npc.repliques.arrivee);
         if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
       }
@@ -539,6 +543,20 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[]): void {
   s.stats.clientsComplained++;
   const line = pick(s, c.texts.aucunePlace);
   if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
+}
+
+/** Délai (secondes) avant l'arrivée d'un client amené par un autre. */
+export const FRIEND_DELAY = 1.2;
+
+/**
+ * Effet réutilisable « amène quelqu'un » : avec cette probabilité, le prochain client arrive presque tout de suite.
+ * (Sert à l'Influenceuse ; servira aussi à la carte « Bouche-à-oreille ».)
+ */
+export function bringFriend(s: GameState, c: Content, chance: number): boolean {
+  if (chance <= 0 || random(s) >= chance) return false;
+  void c;
+  s.spawnTimer = Math.min(s.spawnTimer, FRIEND_DELAY);
+  return true;
 }
 
 /** Avance vers le prochain point du chemin. Renvoie true si le chemin est terminé. */

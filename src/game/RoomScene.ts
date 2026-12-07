@@ -41,6 +41,8 @@ interface CharView {
   bubbleUntil: number;
   phase: number;
   cropped: boolean;
+  /** Prochain petit effet propre au client (monnaie bizarre…), en ms. */
+  fxAt: number;
 }
 
 /** Comment dessiner un personnage à cette image. */
@@ -485,7 +487,7 @@ export class RoomScene extends Phaser.Scene {
   private makeChar(t: { key: string; mode: CharMode }): CharView {
     const shadow = this.add.image(0, 0, 'shadow').setOrigin(0.5, 0.5);
     const sprite = this.add.sprite(0, 0, t.key, t.mode === 'sheet' ? 'f0' : undefined).setOrigin(0.5, 1);
-    return { sprite, shadow, tex: t.key, mode: t.mode, px: 0, py: 0, x: 0, y: 0, bubble: null, bubbleW: 0, bubbleUntil: 0, phase: Math.random() * 10, cropped: false };
+    return { sprite, shadow, tex: t.key, mode: t.mode, px: 0, py: 0, x: 0, y: 0, bubble: null, bubbleW: 0, bubbleUntil: 0, phase: Math.random() * 10, cropped: false, fxAt: 0 };
   }
 
   private destroyChar(v: CharView): void {
@@ -531,6 +533,7 @@ export class RoomScene extends Phaser.Scene {
       const seat = cl.seat;
       const depth = seat && cl.sit > 0 ? this.sitterDepth(seat.uid, (def, e) => seatPoints(def, e.x, e.y, e.rot)[seat.index] ?? null, seat.index) : undefined;
       update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, { moving: cl.path.length > 0 && cl.sit === 0, sit: cl.sit, ...(depth !== undefined ? { depth } : {}) });
+      if (cl.earning) this.clientFx(cl.npcId, this.chars.get(`c${cl.id}`)!);
     }
     for (const m of s.state.staff) {
       const depth = m.sit > 0 && m.targetUid !== null ? this.sitterDepth(m.targetUid, (def, e) => dealerPoint(def, e.x, e.y, e.rot), 0) : undefined;
@@ -541,6 +544,20 @@ export class RoomScene extends Phaser.Scene {
         this.destroyChar(v);
         this.chars.delete(k);
       }
+  }
+
+  /** Petits effets visuels propres à certains comportements (aucun effet sur l'argent). */
+  private clientFx(npcId: string, v: CharView): void {
+    const c = this.session.content;
+    const npc = c.npcs[npcId];
+    if (npc?.comportement !== 'monnaie-bizarre') return;
+    const now = this.time.now;
+    if (!v.fxAt) v.fxAt = now + 800 + Math.random() * 1500;
+    if (now < v.fxAt) return;
+    v.fxAt = now + 2500 + Math.random() * 2500;
+    const list = c.comportements['monnaie-bizarre']?.textes ?? [];
+    const text = list[Math.floor(Math.random() * list.length)];
+    if (text) this.floatText(text, v.sprite.x, v.sprite.y - 30, '#9bf07a');
   }
 
   private poseChar(v: CharView, x: number, y: number, facing: number, pose: Pose, now: number): void {

@@ -1,9 +1,9 @@
 // Interface en HTML par-dessus le jeu : bandeau, menus, aménagement.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { Session } from '../app/session.ts';
 import { formatMoney, formatNumber } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
-import type { EquipmentDef, ZoneDef } from '../sim/types.ts';
+import type { EquipmentDef, NpcDef, Rarete, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 
 export function App({ session }: { session: Session }) {
@@ -17,6 +17,7 @@ export function App({ session }: { session: Session }) {
       {build.mode !== 'off' && <BuildBar session={session} />}
       {panel === 'boutique' && <Shop session={session} />}
       {panel === 'employes' && <Staff session={session} />}
+      {panel === 'clients' && <Collection session={session} />}
       {panel === 'options' && <Options session={session} />}
       <Toasts session={session} />
       <div class="rotate-hint">
@@ -61,7 +62,8 @@ function Hud({ session }: { session: Session }) {
 }
 
 function MenuBar({ session }: { session: Session }) {
-  const open = (p: 'boutique' | 'employes' | 'options') => session.panel.set(session.panel.get() === p ? 'none' : p);
+  const discovered = useStore(session.discovered);
+  const open = (p: 'boutique' | 'employes' | 'clients' | 'options') => session.panel.set(session.panel.get() === p ? 'none' : p);
   return (
     <nav class="menubar">
       <button onClick={() => open('boutique')} data-testid="btn-boutique">
@@ -69,6 +71,10 @@ function MenuBar({ session }: { session: Session }) {
       </button>
       <button onClick={() => open('employes')} data-testid="btn-employes">
         <span class="ico">👔</span>Employés
+      </button>
+      <button onClick={() => open('clients')} data-testid="btn-clients" class="with-badge">
+        <span class="ico">📖</span>Clients
+        {discovered.length > 0 && <span class="badge">{discovered.length}</span>}
       </button>
       <button onClick={() => session.openBuild()} data-testid="btn-amenager">
         <span class="ico">🔨</span>Aménager
@@ -105,13 +111,18 @@ function EquipmentThumb({ def }: { def: EquipmentDef }) {
 }
 
 /** Premier dessin du personnage (image simple 32×32 ou planche 128×96), agrandi ×2. */
-function CharThumb({ image }: { image: string }) {
+function CharThumb({ src, hidden = false }: { src: string; hidden?: boolean }) {
   return (
-    <div class="thumb thumb-char">
+    <div class={`thumb thumb-char ${hidden ? 'silhouette' : ''}`}>
       <img
-        src={`${BASE}assets/characters/${image}`}
+        src={src}
         alt=""
         draggable={false}
+        onError={(e) => {
+          const img = e.currentTarget;
+          const fallback = `${BASE}assets/characters/fallback.png`;
+          if (!img.src.endsWith(fallback)) img.src = fallback;
+        }}
         onLoad={(e) => {
           const img = e.currentTarget;
           img.style.width = `${img.naturalWidth * 2}px`;
@@ -223,7 +234,7 @@ function Staff({ session }: { session: Session }) {
         const lvlMax = !Number.isFinite(up);
         return (
           <article class="card card-staff" key={d.id}>
-            <CharThumb image={d.image} />
+            <CharThumb src={`${BASE}assets/characters/${d.image}`} />
             <div class="card-main">
               <h3>
                 {d.nom} {count > 0 && <span class="lvl">niv. {lvl}</span>}
@@ -259,6 +270,71 @@ function Staff({ session }: { session: Session }) {
         );
       })}
       <p class="hint">Sans croupier, c'est toi qui distribues : va sur le tapis vert derrière la table.</p>
+    </Panel>
+  );
+}
+
+const RARETE: Record<Rarete, string> = { commun: 'Commun', rare: 'Rare', legendaire: 'Légendaire' };
+const RARETE_ORDRE: Record<Rarete, number> = { commun: 0, rare: 1, legendaire: 2 };
+
+/** Où et quand ce client peut venir (pour les clients encore jamais vus). */
+function whereNpc(session: Session, n: NpcDef): string {
+  const s = session.state;
+  const c = session.content;
+  const v = G.venueOf(s, c);
+  if (n.lieuMin > v.numero) return 'Fréquente des lieux plus prestigieux. Déménage pour le rencontrer.';
+  if (n.qualiteMin > G.quality(s, c).stars) return `Ne vient que si ta clientèle atteint ${'★'.repeat(n.qualiteMin)}.`;
+  return 'Peut passer ici. Patience…';
+}
+
+function Collection({ session }: { session: Session }) {
+  const s = session.state;
+  const c = session.content;
+  // Les clients découverts depuis la dernière visite restent marqués « Nouveau ! » tant que le menu est ouvert,
+  // et la pastille du bouton s'éteint.
+  const [discovered] = useState(() => session.discovered.get());
+  useEffect(() => session.discovered.set([]), [session]);
+  const list = Object.values(c.npcs).sort(
+    (a, b) => a.lieuMin - b.lieuMin || RARETE_ORDRE[a.rarete] - RARETE_ORDRE[b.rarete] || a.qualiteMin - b.qualiteMin || a.nom.localeCompare(b.nom, 'fr'),
+  );
+  const seenCount = list.filter((n) => s.seen[n.id]).length;
+  const gameName = (id: string) => c.equipment[id]?.nom.split(' ').slice(0, 3).join(' ') ?? id;
+  return (
+    <Panel title="Clients" onClose={() => session.panel.set('none')}>
+      <p class="hint" data-testid="collection-count">
+        Collection : <b>{seenCount}</b> / {list.length} clients rencontrés.
+      </p>
+      {list.map((n) => {
+        const seen = s.seen[n.id] ?? 0;
+        const special = c.comportements[n.comportement];
+        return (
+          <article class={`card npc ${seen ? '' : 'unknown'} rarete-${n.rarete}`} key={n.id} data-testid={`npc-${n.id}`}>
+            <CharThumb src={n.sprite ?? `${BASE}assets/characters/fallback.png`} hidden={!seen} />
+            <div class="card-main">
+              <h3>
+                {seen ? n.nom : '???'} <span class={`rarete ${n.rarete}`}>{RARETE[n.rarete]}</span>
+                {discovered.includes(n.id) && <span class="new-tag">Nouveau !</span>}
+              </h3>
+              {seen ? (
+                <>
+                  <p class="desc">{n.description}</p>
+                  <p class="stats">
+                    Budget {formatMoney(n.budget * G.venueOf(s, c).multiplicateur)} · Générosité ×{formatNumber(n.generosite)} · Patience {Math.round(n.patience)} s ·
+                    Vitesse ×{formatNumber(n.vitesse)}
+                  </p>
+                  {n.jeuxPreferes.length > 0 && <p class="stats dim">Adore : {n.jeuxPreferes.map(gameName).join(', ')}</p>}
+                  {special?.actif && special.joueur && <p class="stats special">{special.joueur}</p>}
+                  <p class="stats dim">
+                    Venu {seen} fois
+                  </p>
+                </>
+              ) : (
+                <p class="desc">{whereNpc(session, n)}</p>
+              )}
+            </div>
+          </article>
+        );
+      })}
     </Panel>
   );
 }

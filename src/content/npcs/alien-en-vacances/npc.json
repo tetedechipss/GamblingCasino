@@ -1,0 +1,29 @@
+{
+  "id": "alien-en-vacances",
+  "nom": "Alien en Vacances",
+  "description": "A traversé trois galaxies pour un week-end en cave. Paie en monnaie bizarre.",
+  "rarete": "rare",
+  "lieuMin": 1,
+  "qualiteMin": 1,
+  "poids": 3,
+  "budget": 80,
+  "generosite": 1.5,
+  "patience": 150,
+  "vitesse": 1,
+  "jeuxPreferes": ["roulette", "machine-a-sous"],
+  "comportement": "monnaie-bizarre",
+  "repliques": {
+    "arrivee": ["Salutations, terriens ! C'est ici, le spa ?", "Mon guide disait « cinq étoiles »."],
+    "attente": ["Sur ma planète, on joue avec les orteils.", "Vous acceptez les zorgs ?"],
+    "depart": ["Je mettrai une bonne note sur Galacto-Avis.", "Bip bip, à l'année-lumière prochaine !"]
+  },
+  "apparence": {
+    "tete": "alien",
+    "peau": "#7ad870",
+    "coiffure": "chauve",
+    "haut": "#2aa8c8",
+    "bas": "#f0e0b0",
+    "motif": "fleurs",
+    "accessoire": "appareil-photo"
+  }
+}

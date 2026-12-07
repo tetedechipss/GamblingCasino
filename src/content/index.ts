@@ -7,6 +7,7 @@ import venues from './venues.json';
 import staff from './staff.json';
 import objectives from './objectives.json';
 import texts from './texts.json';
+import comportements from './comportements.json';
 
 // Chargés en texte brut : une faute de frappe dans un npc.json donne un message clair au lieu de tout casser.
 const npcJson = import.meta.glob('./npcs/*/npc.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
@@ -32,7 +33,7 @@ export function loadContent(): Content {
     const spriteUrl = sprites.get(folder);
     npcs.push(spriteUrl ? { folder, json, spriteUrl } : { folder, json });
   }
-  const content = buildContent({ equipment, venues, staff, objectives, texts, npcs });
+  const content = buildContent({ equipment, venues, staff, objectives, texts, comportements, npcs });
   content.warnings.unshift(...parseErrors);
   return content;
 }

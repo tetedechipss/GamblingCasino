@@ -8,8 +8,25 @@ import './ui/style.css';
 const content = loadContent();
 for (const w of content.warnings) console.warn(w);
 
-const session = new Session(content);
+// Mode test (développement seulement, utilisé par l'atelier PNJ) : ?client=<id> fait venir uniquement ce client,
+// dans une partie neuve qui n'est jamais sauvegardée (la vraie partie n'est pas touchée).
+const testNpc = import.meta.env.DEV ? new URLSearchParams(location.search).get('client') : null;
+const testMode = !!testNpc && !!content.npcs[testNpc];
+if (testMode) {
+  for (const n of Object.values(content.npcs)) n.poids = n.id === testNpc ? 1 : 0;
+  Object.assign(content.npcs[testNpc]!, { lieuMin: 1, qualiteMin: 1 });
+}
+
+const session = new Session(content, testMode ? null : (globalThis.localStorage ?? null));
 session.startAutosave();
+if (testMode) {
+  session.state.money = 2000;
+  session.hire('croupier');
+  session.state.spawnTimer = 0.5;
+  session.toast(`Mode test : seul « ${content.npcs[testNpc!]!.nom} » vient jouer. Partie d'essai, rien n'est sauvegardé.`, 'succes');
+} else if (testNpc) {
+  queueMicrotask(() => session.toast(`Mode test : le client « ${testNpc} » est introuvable ou mal rempli (voir les messages en rouge).`, 'erreur'));
+}
 if (import.meta.env.DEV) {
   for (const w of content.warnings) session.toast(w, 'erreur');
   // Pour les tests automatiques : ?vitesse=10 accélère la simulation.

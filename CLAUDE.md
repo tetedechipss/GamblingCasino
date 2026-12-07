@@ -4,11 +4,12 @@ Jeu web de gestion de casino en pixel art (Phaser 4 + Preact + TypeScript strict
 
 ## Commandes
 
-- `npm run dev` : lance le jeu sur http://localhost:5173 (`?vitesse=10` accélère la simulation, en dev seulement)
+- `npm run dev` : lance le jeu sur http://localhost:5173 (en dev seulement : `?vitesse=10` accélère la simulation, `?client=<id>` partie d'essai non sauvegardée avec ce seul client)
+- `npm run npc` : atelier PNJ (http://localhost:5173/atelier), aussi disponible pendant `npm run dev`. Guide : [docs/AJOUTER_UN_PNJ.md](docs/AJOUTER_UN_PNJ.md)
 - `npm test` : tests Vitest (simulation, grille, sauvegarde, contenu, rythme)
 - `npm run build` : vérification des types puis version en ligne dans `dist/`
-- `npm run check` : avec `npm run dev` lancé, joue dans Chromium (PC + téléphone horizontal), captures dans `test-results/`
-- `npm run art` : génère les images provisoires manquantes (`-- --force` pour tout recréer)
+- `npm run check` : avec `npm run dev` lancé, joue dans Chromium (PC + téléphone horizontal) puis crée/teste/supprime un client dans l'atelier, captures dans `test-results/`
+- `npm run art` : génère les images provisoires manquantes, dont les `sprite.png` des clients qui ont une `apparence` (`-- --force` pour tout recréer)
 
 ## Architecture
 
@@ -16,9 +17,10 @@ Jeu web de gestion de casino en pixel art (Phaser 4 + Preact + TypeScript strict
 - `src/app/` : la partie en cours (`Session`) : relie simulation, sauvegarde (localStorage), Phaser et menus.
 - `src/game/` : affichage Phaser (salle, personnages, caméra) ; contrôles clavier/joystick ; sons.
 - `src/ui/` : menus Preact en HTML par-dessus le canevas.
-- `src/content/` : données (JSON). `npcs/<id>/npc.json` + `sprite.png`, détectés automatiquement.
+- `src/content/` : données (JSON). `npcs/<id>/npc.json` + `sprite.png`, détectés automatiquement ; `comportements.json` (effets spéciaux des clients, `actif: false` = prévu en phase 3).
 - Deux échelles : cases du décor (32 px : lieu, caves, porte, positions des personnages) et petites cases (16 px, `SUB = 2` dans `src/sim/grid.ts` : `forme` des objets dans `equipment.json`, placement, chemins). Les clients s'assoient au bord des meubles (`places`, points en petites cases).
-- `public/assets/` : images (remplacer une image = remplacer le fichier). `tools/` : générateur d'images, vérification navigateur.
+- `public/assets/` : images (remplacer une image = remplacer le fichier). `tools/` : générateur d'images (`art/`, dessin des personnages partagé avec l'atelier), vérification navigateur.
+- `tools/atelier/` : atelier PNJ (page Preact + plugin Vite `apply: 'serve'`, donc absent du build ; API locale seulement, écrit dans `src/content/npcs/`).
 
 Phaser 4 (pas 3) : vérifier l'API dans `node_modules/phaser/types` ou `node_modules/phaser/skills/` avant d'utiliser un exemple. Imports relatifs avec extension `.ts` (les scripts de `tools/` tournent sous Node directement).
 

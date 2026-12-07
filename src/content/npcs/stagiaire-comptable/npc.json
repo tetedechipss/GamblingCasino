@@ -9,12 +9,24 @@
   "budget": 30,
   "generosite": 0.8,
   "patience": 200,
-  "vitesse": 1.0,
+  "vitesse": 1,
   "jeuxPreferes": ["blackjack"],
   "comportement": "normal",
   "repliques": {
     "arrivee": ["J'ai fait un tableur.", "Statistiquement, je suis là."],
     "attente": ["Retenue de 1…", "Je recompte."],
     "depart": ["Bilan : négatif. Mais formateur !", "Je note ça en frais pro."]
+  },
+  "apparence": {
+    "format": "simple",
+    "tete": "humain",
+    "peau": "#f0c8a0",
+    "cheveux": "#6a4428",
+    "coiffure": "court",
+    "haut": "#f4f4f8",
+    "bas": "#3a4458",
+    "lunettes": "rondes",
+    "cravate": "#2f62c4",
+    "accessoire": "calculatrice"
   }
 }

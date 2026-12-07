@@ -1,0 +1,32 @@
+{
+  "id": "plombier-egare",
+  "nom": "Le Plombier Égaré",
+  "description": "Croit qu'on l'a appelé pour réparer l'évier. Cherche encore l'évier.",
+  "rarete": "commun",
+  "lieuMin": 1,
+  "qualiteMin": 1,
+  "poids": 6,
+  "budget": 35,
+  "generosite": 1,
+  "patience": 70,
+  "vitesse": 1,
+  "jeuxPreferes": ["machine-a-sous"],
+  "comportement": "plombier",
+  "repliques": {
+    "arrivee": ["C'est ici, l'évier qui fuit ?", "On m'a appelé pour une fuite."],
+    "attente": ["Elle fuit où, cette machine ?", "Je facture le déplacement, hein."],
+    "depart": ["Bon, l'évier, c'était pas ici.", "Je repasse avec mon devis."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#d8a070",
+    "cheveux": "#4a2a18",
+    "coiffure": "court",
+    "haut": "#e0702a",
+    "bas": "#3a4458",
+    "chapeau": "bonnet",
+    "chapeauCouleur": "#2f62c4",
+    "barbe": "#4a2a18",
+    "accessoire": "cle"
+  }
+}

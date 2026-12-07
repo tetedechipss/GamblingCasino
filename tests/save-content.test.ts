@@ -1,8 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { advance, hire } from '../src/sim/game.ts';
+import { advance, hire, STATE_VERSION } from '../src/sim/game.ts';
 import { deserialize, exportCode, importCode, serialize } from '../src/sim/save.ts';
-import { validateNpc } from '../src/sim/content.ts';
+import { buildContent, validateNpc } from '../src/sim/content.ts';
 import { canPlace } from '../src/sim/grid.ts';
+import { pngSize } from '../tools/atelier/files.ts';
+import { drawCharacter, type CharSpec } from '../tools/art/characters.ts';
+import { inflateSync } from 'node:zlib';
+import equipment from '../src/content/equipment.json';
+import venues from '../src/content/venues.json';
+import staff from '../src/content/staff.json';
+import objectives from '../src/content/objectives.json';
+import texts from '../src/content/texts.json';
+import comportements from '../src/content/comportements.json';
 import { content, newGame } from './helpers.ts';
 
 const c = content;
@@ -82,6 +92,19 @@ describe('sauvegarde', () => {
     advance(r.state, c, 60);
     expect(r.state.staff[0]!.sit).toBe(1);
   });
+  it('une partie de la phase 1 (4 clients vus) se recharge telle quelle', () => {
+    const s = newGame();
+    s.seen = { 'mamie-jackpot': 12, 'gege-le-pigeon': 3, 'stagiaire-comptable': 5, 'moine-decomplexe': 1 };
+    s.money = 321;
+    const r = deserialize(JSON.stringify({ format: 1, savedAt: 9, state: { ...s, version: 3 } }), c);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(STATE_VERSION).toBe(3);
+    expect(r.notice).toBeUndefined();
+    expect(r.state.seen).toEqual(s.seen);
+    expect(r.state.money).toBe(321);
+    advance(r.state, c, 60);
+  });
   it('refuse une sauvegarde venue du futur', () => {
     const s = newGame();
     const r = deserialize(JSON.stringify({ format: 1, savedAt: 0, state: { ...s, version: 999 } }), c);
@@ -101,10 +124,52 @@ describe('sauvegarde', () => {
 });
 
 describe('contenu', () => {
-  it('les 4 premiers clients sont chargés sans avertissement', () => {
-    expect(Object.keys(c.npcs).sort()).toEqual(['gege-le-pigeon', 'mamie-jackpot', 'moine-decomplexe', 'stagiaire-comptable']);
+  it('les 12 clients sont chargés sans avertissement', () => {
+    expect(Object.keys(c.npcs).sort()).toEqual([
+      'alien-en-vacances',
+      'chevalier-anachronique',
+      'gege-le-pigeon',
+      'influenceuse-sans-abonnes',
+      'la-baleine',
+      'mamie-jackpot',
+      'moine-decomplexe',
+      'plombier-egare',
+      'stagiaire-comptable',
+      'tricheur-a-fausse-moustache',
+      'trois-ratons-sous-un-imper',
+      'vampire-insomniaque',
+    ]);
     expect(c.warnings).toEqual([]);
-    for (const n of Object.values(c.npcs)) expect(n.sprite).toBeTruthy();
+    for (const n of Object.values(c.npcs)) {
+      expect(n.sprite).toBeTruthy();
+      expect(c.comportements[n.comportement]).toBeDefined();
+      expect(n.repliques.arrivee.length).toBeGreaterThan(0);
+    }
+  });
+  it('chaque sprite.png fait 32×32 ou 128×96, et correspond à son apparence', () => {
+    for (const id of Object.keys(c.npcs)) {
+      const dir = new URL(`../src/content/npcs/${id}/`, import.meta.url);
+      const bytes = readFileSync(new URL('sprite.png', dir));
+      const size = pngSize(bytes);
+      expect([size?.w, size?.h], id).toSatisfy(([w, h]: number[]) => (w === 32 && h === 32) || (w === 128 && h === 96));
+      const look = JSON.parse(readFileSync(new URL('npc.json', dir), 'utf8')).apparence as CharSpec | undefined;
+      if (!look) continue;
+      // L'image enregistrée est bien celle de l'apparence (l'atelier pourra la retoucher).
+      const drawn = drawCharacter(look);
+      expect([drawn.w, drawn.h], id).toEqual([size!.w, size!.h]);
+      expect(decodeRgba(bytes, size!.w), id).toEqual(Array.from(drawn.data));
+    }
+  });
+  it('un comportement inconnu donne un message et le client joue normalement', () => {
+    const raw = { equipment, venues, staff, objectives, texts, comportements, npcs: [{ folder: 'x', json: { ...c.npcs['mamie-jackpot']!, id: 'x', comportement: 'danseur' } }] };
+    const built = buildContent(raw);
+    expect(built.npcs['x']!.comportement).toBe('normal');
+    expect(built.warnings.join('\n')).toMatch(/danseur/);
+  });
+  it('les clients prévus pour plus tard sont bien limités', () => {
+    // La Baleine ne vient qu'à partir de l'arrière-salle avec une clientèle ★★ (phase 3).
+    expect(c.npcs['la-baleine']!.lieuMin).toBeGreaterThan(1);
+    for (const n of Object.values(c.npcs)) if (n.lieuMin === 1) expect(n.qualiteMin).toBe(1);
   });
   it('un client mal rempli donne des messages clairs', () => {
     const r = validateNpc({ folder: 'bidule', json: { id: 'truc', nom: '', rarete: 'mythique', budget: 'beaucoup' } });
@@ -115,3 +180,43 @@ describe('contenu', () => {
     expect(r.errors.join('\n')).toMatch(/dossier/);
   });
 });
+
+/** Pixels d'un PNG RGBA 8 bits (filtres PNG décodés), pour comparer à un dessin. */
+function decodeRgba(buf: Buffer, w: number): number[] {
+  let off = 8;
+  const idat: Buffer[] = [];
+  while (off < buf.length) {
+    const len = buf.readUInt32BE(off);
+    if (buf.toString('ascii', off + 4, off + 8) === 'IDAT') idat.push(buf.subarray(off + 8, off + 8 + len));
+    off += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = w * 4;
+  const h = raw.length / (stride + 1);
+  const out: number[] = [];
+  let prev = new Uint8Array(stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)]!;
+    const line = new Uint8Array(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    for (let i = 0; i < stride; i++) {
+      const a = i >= 4 ? line[i - 4]! : 0;
+      const b = prev[i]!;
+      const cc = i >= 4 ? prev[i - 4]! : 0;
+      let pr = 0;
+      if (f === 1) pr = a;
+      else if (f === 2) pr = b;
+      else if (f === 3) pr = (a + b) >> 1;
+      else if (f === 4) {
+        const p = a + b - cc;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - cc);
+        pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : cc;
+      }
+      line[i] = (line[i]! + pr) & 255;
+    }
+    out.push(...line);
+    prev = line;
+  }
+  return out;
+}

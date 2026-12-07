@@ -1,0 +1,43 @@
+[
+  {
+    "id": "normal",
+    "nom": "Normal",
+    "description": "Entre, joue, paie, repart. Rien de spécial.",
+    "actif": true
+  },
+  {
+    "id": "amene-ami",
+    "nom": "Amène un ami",
+    "description": "En arrivant, il fait parfois venir un autre client juste derrière lui.",
+    "joueur": "Amène parfois un autre client.",
+    "actif": true,
+    "chance": 0.5,
+    "textes": ["Venez, c'est ici ! Enfin, viens.", "J'ai ramené mon abonné !", "Mon public me suit partout."]
+  },
+  {
+    "id": "monnaie-bizarre",
+    "nom": "Monnaie bizarre",
+    "description": "Paie comme tout le monde, mais des pièces étranges flottent au-dessus de lui pendant qu'il joue (effet visuel).",
+    "joueur": "Paie en monnaie bizarre. Le caissier fait la conversion.",
+    "actif": true,
+    "textes": ["+3 zorgs", "+1 glorb", "+½ plouk", "+7 bzzt", "+2 ☄"]
+  },
+  {
+    "id": "nocturne",
+    "nom": "Nocturne",
+    "description": "Ne vient que si la salle est sombre. Phase 3 (lumières et décoration) : pour l'instant il vient comme les autres, la cave étant déjà bien sombre.",
+    "actif": false
+  },
+  {
+    "id": "plombier",
+    "nom": "Plombier",
+    "description": "Répare gratuitement une machine en panne en passant. Phase 3 (pannes) : pour l'instant il joue normalement.",
+    "actif": false
+  },
+  {
+    "id": "tricheur",
+    "nom": "Tricheur",
+    "description": "Bloque une place sans payer jusqu'à ce qu'un videur l'expulse. Phase 3 (videur) : pour l'instant il joue honnêtement.",
+    "actif": false
+  }
+]

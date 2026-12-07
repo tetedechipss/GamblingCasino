@@ -1,0 +1,751 @@
+// Atelier PNJ : créer, dupliquer et modifier les clients du jeu sans toucher au code.
+// Ouvert par `npm run npc` (ou http://localhost:5173/atelier pendant `npm run dev`). Absent de la version en ligne.
+import { render } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import comportementsData from '../../src/content/comportements.json';
+import equipmentData from '../../src/content/equipment.json';
+import venuesData from '../../src/content/venues.json';
+import { RARETES, validateNpc } from '../../src/sim/content.ts';
+import type { ComportementDef, Rarete } from '../../src/sim/types.ts';
+import { CHOIX, drawCharacter, type CharSpec } from '../art/characters.ts';
+import { hasTransparency, looksLikeSheet, prepareImport, type ImportOptions, type Rgba } from './image.ts';
+import { startRows, startScene, toCanvas } from './preview.ts';
+import { slugify } from './text.ts';
+import './style.css';
+
+const API = '/api/atelier/clients';
+/** Enregistrement en cours : le serveur de développement recharge toutes les pages quand un client change, l'atelier compris. */
+const PENDING = 'atelier-pnj/enregistrement';
+/** Dernier enregistrement réussi (pour garder le message après ce rechargement). */
+const SAVED = 'atelier-pnj/enregistre';
+
+function recentSave(): string | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(SAVED) ?? 'null') as { id: string; t: number } | null;
+    return v && Date.now() - v.t < 15_000 ? v.id : null;
+  } catch {
+    return null;
+  }
+}
+const comportements = comportementsData as ComportementDef[];
+const jeux = (equipmentData as { id: string; nom: string; categorie: string }[]).filter((e) => e.categorie !== 'deco');
+const venues = venuesData as { numero: number; nom: string; qualiteMax: number }[];
+const RARETE_NOM: Record<Rarete, string> = { commun: 'Commun', rare: 'Rare', legendaire: 'Légendaire' };
+
+interface Entry {
+  id: string;
+  json: Record<string, unknown> | null;
+  erreur?: string;
+  sprite?: string;
+}
+
+/** Valeurs du formulaire (les nombres restent du texte pendant la saisie). */
+interface Form {
+  id: string;
+  nom: string;
+  description: string;
+  rarete: Rarete;
+  lieuMin: string;
+  qualiteMin: string;
+  poids: string;
+  budget: string;
+  generosite: string;
+  patience: string;
+  vitesse: string;
+  jeuxPreferes: string[];
+  comportement: string;
+  arrivee: string;
+  attente: string;
+  depart: string;
+}
+
+type ImageMode =
+  | { kind: 'actuelle' }
+  | { kind: 'composer'; spec: CharSpec }
+  | { kind: 'importer'; src: Rgba | null; name: string; options: ImportOptions };
+
+const EMPTY_FORM: Form = {
+  id: '',
+  nom: '',
+  description: '',
+  rarete: 'commun',
+  lieuMin: '1',
+  qualiteMin: '1',
+  poids: '5',
+  budget: '40',
+  generosite: '1',
+  patience: '90',
+  vitesse: '1',
+  jeuxPreferes: [],
+  comportement: 'normal',
+  arrivee: '',
+  attente: '',
+  depart: '',
+};
+
+// ---------- Outils ----------
+
+const num = (s: string) => Number(String(s).replace(',', '.').trim());
+const lines = (s: string) =>
+  s
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+function formFromJson(id: string, j: Record<string, unknown>): Form {
+  const str = (k: string, d = '') => (typeof j[k] === 'string' ? (j[k] as string) : d);
+  const n = (k: string, d: string) => (typeof j[k] === 'number' ? String(j[k]) : d);
+  const rep = (typeof j['repliques'] === 'object' && j['repliques'] !== null ? j['repliques'] : {}) as Record<string, unknown>;
+  const ls = (k: string) => (Array.isArray(rep[k]) ? (rep[k] as unknown[]).filter((x) => typeof x === 'string').join('\n') : '');
+  return {
+    id,
+    nom: str('nom'),
+    description: str('description'),
+    rarete: RARETES.includes(j['rarete'] as Rarete) ? (j['rarete'] as Rarete) : 'commun',
+    lieuMin: n('lieuMin', '1'),
+    qualiteMin: n('qualiteMin', '1'),
+    poids: n('poids', '5'),
+    budget: n('budget', '40'),
+    generosite: n('generosite', '1'),
+    patience: n('patience', '90'),
+    vitesse: n('vitesse', '1'),
+    jeuxPreferes: Array.isArray(j['jeuxPreferes']) ? (j['jeuxPreferes'] as unknown[]).filter((x): x is string => typeof x === 'string') : [],
+    comportement: str('comportement', 'normal'),
+    arrivee: ls('arrivee'),
+    attente: ls('attente'),
+    depart: ls('depart'),
+  };
+}
+
+function jsonFromForm(f: Form, base: Record<string, unknown> | null, apparence: CharSpec | null | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    ...(base ?? {}),
+    id: f.id,
+    nom: f.nom.trim(),
+    description: f.description.trim(),
+    rarete: f.rarete,
+    lieuMin: num(f.lieuMin),
+    qualiteMin: num(f.qualiteMin),
+    poids: num(f.poids),
+    budget: num(f.budget),
+    generosite: num(f.generosite),
+    patience: num(f.patience),
+    vitesse: num(f.vitesse),
+    jeuxPreferes: f.jeuxPreferes,
+    comportement: f.comportement,
+    repliques: { arrivee: lines(f.arrivee), attente: lines(f.attente), depart: lines(f.depart) },
+  };
+  // null = image importée : l'ancienne composition ne correspond plus. undefined = on garde ce qu'il y avait.
+  if (apparence === null) delete out['apparence'];
+  else if (apparence) out['apparence'] = apparence;
+  return out;
+}
+
+const SKIN = ['#f2cfb0', '#f0c8a0', '#e0b088', '#c89070', '#a06a48', '#6a4430', '#dcdce8', '#7ad870', '#8a8a94', '#5a7aa8'];
+const HAIR = ['#1a1418', '#3a2418', '#6a4428', '#c8a060', '#f0d060', '#d8d8e0', '#c4373b', '#7a3b8f', '#2f62c4'];
+const CLOTH = ['#c4373b', '#e0702a', '#f0d060', '#3ad870', '#2aa8c8', '#2f62c4', '#8a4aa8', '#ff5aa8', '#f4f4f8', '#3a3a48', '#7a5232', '#1e1e2a'];
+const pickOne = <T,>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)]!;
+const keysOf = <K extends string>(o: Record<K, string>) => Object.keys(o) as K[];
+
+function randomSpec(): CharSpec {
+  const tete = Math.random() < 0.7 ? 'humain' : pickOne(keysOf(CHOIX.tete));
+  const spec: CharSpec = {
+    tete,
+    peau: tete === 'alien' ? '#7ad870' : tete === 'raton' ? '#8a8a94' : tete === 'baleine' ? '#5a7aa8' : pickOne(SKIN.slice(0, 6)),
+    cheveux: pickOne(HAIR),
+    coiffure: pickOne(keysOf(CHOIX.coiffure)),
+    habit: Math.random() < 0.75 ? 'normal' : pickOne(keysOf(CHOIX.habit)),
+    haut: pickOne(CLOTH),
+    bas: pickOne(['#2a2a34', '#3a4458', '#5a3a22', '#4a4a5a', '#f4f4f8']),
+    motif: Math.random() < 0.7 ? 'aucun' : pickOne(['fleurs', 'rayures'] as const),
+    chapeau: Math.random() < 0.5 ? 'aucun' : pickOne(keysOf(CHOIX.chapeau)),
+    chapeauCouleur: pickOne(CLOTH),
+    lunettes: Math.random() < 0.6 ? 'aucune' : pickOne(['rondes', 'soleil'] as const),
+    accessoire: Math.random() < 0.4 ? 'aucun' : pickOne(keysOf(CHOIX.accessoire)),
+  };
+  if (Math.random() < 0.25) spec.cravate = pickOne(CLOTH);
+  if (Math.random() < 0.15) spec.barbe = spec.cheveux;
+  if (Math.random() < 0.15) spec.moustache = spec.cheveux;
+  if (Math.random() < 0.1) spec.cape = '#141018';
+  return spec;
+}
+
+const DEFAULT_SPEC: CharSpec = { tete: 'humain', peau: '#f0c8a0', cheveux: '#6a4428', coiffure: 'court', habit: 'normal', haut: '#2aa8c8', bas: '#3a4458' };
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('image illisible'));
+    img.src = src;
+  });
+}
+
+function rgbaFromSource(img: CanvasImageSource & { width: number; height: number }): Rgba {
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height);
+  return { w: d.width, h: d.height, data: d.data };
+}
+
+async function readFile(file: File): Promise<Rgba> {
+  const bmp = await createImageBitmap(file);
+  try {
+    return rgbaFromSource(bmp);
+  } finally {
+    bmp.close();
+  }
+}
+
+// ---------- Application ----------
+
+function Atelier() {
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [current, setCurrent] = useState<string | null>(null); // id en cours, null = nouveau
+  const [base, setBase] = useState<Record<string, unknown> | null>(null);
+  const [form, setForm] = useState<Form>(EMPTY_FORM);
+  const [idTouched, setIdTouched] = useState(false);
+  const [image, setImage] = useState<ImageMode>({ kind: 'composer', spec: DEFAULT_SPEC });
+  const [existing, setExisting] = useState<HTMLCanvasElement | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; lignes: string[] } | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = async (): Promise<Entry[]> => {
+    const r = await fetch(API);
+    const list = (await r.json()) as Entry[];
+    setEntries(list);
+    return list;
+  };
+
+  useEffect(() => {
+    refresh().then((list) => {
+      // Après un enregistrement, la page a pu être rechargée : on rouvre le même client avec le message.
+      const pending = sessionStorage.getItem(PENDING) ?? recentSave();
+      sessionStorage.removeItem(PENDING);
+      sessionStorage.removeItem(SAVED);
+      const wanted = pending ?? decodeURIComponent(location.hash.slice(1));
+      const e = list.find((q) => q.id === wanted && q.json) ?? list.find((q) => q.json);
+      if (!e) return startNew();
+      open(e);
+      if (pending && e.id === pending) setMessage(savedMessage(pending));
+    });
+  }, []);
+
+  const confirmLeave = () => !dirty || confirm('Les modifications non enregistrées seront perdues. Continuer ?');
+
+  function open(e: Entry): void {
+    if (!e.json) return;
+    history.replaceState(null, '', `#${e.id}`);
+    setCurrent(e.id);
+    setBase(e.json);
+    setForm(formFromJson(e.id, e.json));
+    setIdTouched(true);
+    setMessage(null);
+    setDirty(false);
+    setExisting(null);
+    const look = e.json['apparence'] as CharSpec | undefined;
+    setImage(look && typeof look === 'object' ? { kind: 'composer', spec: look } : { kind: 'actuelle' });
+    if (e.sprite) loadImage(e.sprite).then((img) => setExisting(toCanvas(rgbaFromSource(img))), () => setExisting(null));
+  }
+
+  function startNew(): void {
+    history.replaceState(null, '', location.pathname);
+    setCurrent(null);
+    setBase(null);
+    setForm(EMPTY_FORM);
+    setIdTouched(false);
+    setImage({ kind: 'composer', spec: randomSpec() });
+    setExisting(null);
+    setMessage(null);
+    setDirty(false);
+  }
+
+  function duplicate(): void {
+    const id = slugify(`${form.id}-copie`);
+    let n = 2;
+    let free = id;
+    while (entries.some((e) => e.id === free)) free = `${id}-${n++}`;
+    setCurrent(null);
+    setForm({ ...form, id: free, nom: `${form.nom} (copie)` });
+    setIdTouched(true);
+    if (image.kind === 'actuelle' && existing) {
+      // l'image actuelle devient une image importée (identique)
+      const src = rgbaFromSource(existing);
+      setImage({
+        kind: 'importer',
+        src,
+        name: `image de ${form.nom}`,
+        options: { fond: false, contour: false, miroir: false, planche: looksLikeSheet(src) },
+      });
+    }
+    setMessage({ ok: true, lignes: ['Copie prête : change le nom, puis Enregistre.'] });
+    setDirty(true);
+  }
+
+  const set = (patch: Partial<Form>) => {
+    setForm((f) => {
+      const next = { ...f, ...patch };
+      if (patch.nom !== undefined && current === null && !idTouched) next.id = slugify(patch.nom);
+      return next;
+    });
+    setDirty(true);
+  };
+
+  // Image finale (celle qui sera enregistrée), recalculée à chaque changement.
+  const prepared = useMemo((): { canvas: HTMLCanvasElement | null; notes: string[]; erreur?: string } => {
+    if (image.kind === 'composer') return { canvas: toCanvas(toRgba(drawCharacter(image.spec))), notes: [] };
+    if (image.kind === 'importer') {
+      if (!image.src) return { canvas: null, notes: [] };
+      const r = prepareImport(image.src, image.options);
+      return { canvas: toCanvas(r.image), notes: r.notes };
+    }
+    if (!existing) return { canvas: null, notes: [], erreur: "Ce client n'a pas encore d'image : compose-en une ou importe un PNG." };
+    const ok = (existing.width === 32 && existing.height === 32) || (existing.width === 128 && existing.height === 96);
+    return ok
+      ? { canvas: existing, notes: [] }
+      : { canvas: existing, notes: [], erreur: `Cette image fait ${existing.width}×${existing.height} : le jeu affichera un personnage de secours. Utilise « Importer » pour l'ajuster.` };
+  }, [image, existing]);
+
+  const spriteRef = useRef<HTMLCanvasElement | null>(null);
+  spriteRef.current = prepared.canvas;
+
+  async function save(): Promise<void> {
+    const isNew = current === null;
+    const id = isNew ? slugify(form.id) : current;
+    const apparence = image.kind === 'composer' ? image.spec : image.kind === 'importer' ? null : undefined;
+    const json = jsonFromForm({ ...form, id }, base, apparence);
+    const errs = validateNpc({ folder: id, json }).errors.map((e) => e.replace(/^Client « [^»]+ » \([^)]+\) : /, ''));
+    if (!id) errs.unshift("Donne un nom au client (l'identifiant se remplit tout seul).");
+    else if (isNew && entries.some((e) => e.id === id)) errs.unshift(`Un client « ${id} » existe déjà : choisis un autre nom ou identifiant.`);
+    if (image.kind === 'importer' && !image.src) errs.push("Choisis d'abord une image à importer (ou passe sur « Composer »).");
+    if (errs.length) {
+      setMessage({ ok: false, lignes: errs });
+      return;
+    }
+    let png: string | undefined;
+    if (image.kind !== 'actuelle' && prepared.canvas) png = prepared.canvas.toDataURL('image/png').split(',')[1];
+    setBusy(true);
+    sessionStorage.setItem(PENDING, id);
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nouveau: isNew, json, png }) });
+      const res = (await r.json()) as { ok: boolean; erreurs?: string[]; dossier?: string };
+      if (!res.ok) {
+        sessionStorage.removeItem(PENDING);
+        setMessage({ ok: false, lignes: res.erreurs ?? ['Enregistrement impossible.'] });
+        return;
+      }
+      const list = await refresh();
+      sessionStorage.removeItem(PENDING);
+      sessionStorage.setItem(SAVED, JSON.stringify({ id, t: Date.now() }));
+      const saved = list.find((e) => e.id === id);
+      if (saved) open(saved);
+      setMessage(savedMessage(id));
+    } catch {
+      sessionStorage.removeItem(PENDING);
+      setMessage({ ok: false, lignes: ["Le serveur de l'atelier ne répond pas. Relance « npm run npc »."] });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const problems = (e: Entry): string[] => {
+    if (!e.json) return [e.erreur ?? 'illisible'];
+    const p = validateNpc({ folder: e.id, json: e.json }).errors;
+    if (!e.sprite) p.push('pas de sprite.png');
+    return p;
+  };
+
+  return (
+    <div class="atelier">
+      <header class="top">
+        <h1>Atelier PNJ</h1>
+        <span class="sub">Crée et modifie les clients du casino, sans toucher au code.</span>
+        <a class="btn" href="/" target="jeu">
+          Ouvrir le jeu
+        </a>
+      </header>
+      <aside class="list">
+        <button class="btn primary wide" onClick={() => confirmLeave() && startNew()} data-testid="nouveau">
+          + Nouveau client
+        </button>
+        {entries.map((e) => {
+          const p = problems(e);
+          return (
+            <button
+              key={e.id}
+              class={`entry ${current === e.id ? 'active' : ''} ${p.length ? 'warn' : ''}`}
+              onClick={() => current !== e.id && confirmLeave() && open(e)}
+              title={p.join('\n')}
+              data-testid={`entree-${e.id}`}
+            >
+              <span class="mini">{e.sprite ? <img src={e.sprite} alt="" /> : '?'}</span>
+              <span class="label">
+                {(e.json?.['nom'] as string | undefined) ?? e.id}
+                <small>{p.length ? `⚠ ${p[0]}` : RARETE_NOM[(e.json?.['rarete'] as Rarete) ?? 'commun'] ?? ''}</small>
+              </span>
+            </button>
+          );
+        })}
+      </aside>
+
+      <main class="form">
+        <div class="title-row">
+          <h2>{current ? form.nom || current : 'Nouveau client'}</h2>
+          {current && (
+            <button class="btn" onClick={duplicate} data-testid="dupliquer">
+              Dupliquer
+            </button>
+          )}
+        </div>
+        <Field label="Nom" help="Le nom affiché dans le jeu.">
+          <input value={form.nom} onInput={(e) => set({ nom: e.currentTarget.value })} placeholder="Ex. : Tonton Flambeur" data-testid="champ-nom" />
+        </Field>
+        <Field
+          label="Identifiant"
+          help={current ? "Ne change plus après la création (les sauvegardes s'en servent)." : 'Nom du dossier. Rempli tout seul à partir du nom.'}
+        >
+          <input
+            value={form.id}
+            disabled={current !== null}
+            onInput={(e) => {
+              setIdTouched(true);
+              // (les tirets en trop sont nettoyés à l'enregistrement)
+              set({ id: e.currentTarget.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-') });
+            }}
+            data-testid="champ-id"
+          />
+        </Field>
+        <Field label="Description" help="Une phrase drôle, affichée dans la collection.">
+          <textarea rows={2} value={form.description} onInput={(e) => set({ description: e.currentTarget.value })} data-testid="champ-description" />
+        </Field>
+        <div class="grid">
+          <Field label="Rareté">
+            <select value={form.rarete} onChange={(e) => set({ rarete: e.currentTarget.value as Rarete })}>
+              {RARETES.map((r) => (
+                <option value={r}>{RARETE_NOM[r]}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Fréquence" help="Plus grand = vient plus souvent (Mamie : 10).">
+            <input type="number" min="0" step="1" value={form.poids} onInput={(e) => set({ poids: e.currentTarget.value })} />
+          </Field>
+          <Field label="Premier lieu" help="Où il commence à venir.">
+            <select value={form.lieuMin} onChange={(e) => set({ lieuMin: e.currentTarget.value })}>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option value={String(n)}>
+                  {n} · {venues.find((v) => v.numero === n)?.nom ?? (n === 6 ? 'Las Vegas' : `lieu n° ${n}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Étoiles minimum" help="Qualité de clientèle exigée.">
+            <select value={form.qualiteMin} onChange={(e) => set({ qualiteMin: e.currentTarget.value })}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option value={String(n)}>{'★'.repeat(n)}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Budget ($)" help="Ce qu'il vient dépenser (×lieu).">
+            <input type="number" min="1" value={form.budget} onInput={(e) => set({ budget: e.currentTarget.value })} />
+          </Field>
+          <Field label="Générosité" help="×1 = normal, ×2 = paie double.">
+            <input type="number" min="0.1" step="0.1" value={form.generosite} onInput={(e) => set({ generosite: e.currentTarget.value })} />
+          </Field>
+          <Field label="Patience (s)" help="Temps qu'il accepte de rester.">
+            <input type="number" min="5" step="5" value={form.patience} onInput={(e) => set({ patience: e.currentTarget.value })} />
+          </Field>
+          <Field label="Vitesse de marche" help="1 = normal, 0,5 = lent.">
+            <input type="number" min="0.1" max="10" step="0.1" value={form.vitesse} onInput={(e) => set({ vitesse: e.currentTarget.value })} />
+          </Field>
+        </div>
+        <Field label="Jeux préférés" help="Il cherche d'abord une place à ces jeux.">
+          <div class="checks">
+            {jeux.map((g) => (
+              <label class="check">
+                <input
+                  type="checkbox"
+                  checked={form.jeuxPreferes.includes(g.id)}
+                  onChange={(e) =>
+                    set({ jeuxPreferes: e.currentTarget.checked ? [...form.jeuxPreferes, g.id] : form.jeuxPreferes.filter((x) => x !== g.id) })
+                  }
+                />
+                {g.nom}
+              </label>
+            ))}
+          </div>
+        </Field>
+        <Field label="Comportement" help={comportements.find((c) => c.id === form.comportement)?.description ?? ''}>
+          <select value={form.comportement} onChange={(e) => set({ comportement: e.currentTarget.value })}>
+            {comportements.map((c) => (
+              <option value={c.id}>
+                {c.nom}
+                {c.actif ? '' : ' (effet prévu en phase 3)'}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <h3>Répliques (une phrase par ligne)</h3>
+        <div class="grid three">
+          <Field label="En arrivant">
+            <textarea rows={3} value={form.arrivee} onInput={(e) => set({ arrivee: e.currentTarget.value })} />
+          </Field>
+          <Field label="En attendant">
+            <textarea rows={3} value={form.attente} onInput={(e) => set({ attente: e.currentTarget.value })} />
+          </Field>
+          <Field label="En partant">
+            <textarea rows={3} value={form.depart} onInput={(e) => set({ depart: e.currentTarget.value })} />
+          </Field>
+        </div>
+      </main>
+
+      <section class="look">
+        <div class="tabs">
+          {current && (
+            <button class={`tab ${image.kind === 'actuelle' ? 'on' : ''}`} onClick={() => setImage({ kind: 'actuelle' })}>
+              Image actuelle
+            </button>
+          )}
+          <button
+            class={`tab ${image.kind === 'composer' ? 'on' : ''}`}
+            onClick={() => {
+              if (image.kind === 'composer') return;
+              setImage({ kind: 'composer', spec: (base?.['apparence'] as CharSpec | undefined) ?? DEFAULT_SPEC });
+              setDirty(true);
+            }}
+            data-testid="onglet-composer"
+          >
+            Composer
+          </button>
+          <button
+            class={`tab ${image.kind === 'importer' ? 'on' : ''}`}
+            onClick={() => {
+              if (image.kind !== 'importer')
+                setImage({ kind: 'importer', src: null, name: '', options: { fond: true, contour: true, miroir: false, planche: false } });
+              setDirty(true);
+            }}
+            data-testid="onglet-importer"
+          >
+            Importer une image
+          </button>
+        </div>
+        {image.kind === 'composer' && (
+          <Composer
+            spec={image.spec}
+            onChange={(spec) => {
+              setImage({ kind: 'composer', spec });
+              setDirty(true);
+            }}
+          />
+        )}
+        {image.kind === 'importer' && (
+          <Importer
+            mode={image}
+            onChange={(m) => {
+              setImage(m);
+              setDirty(true);
+            }}
+          />
+        )}
+        {image.kind === 'actuelle' && (
+          <p class="help">C'est l'image enregistrée dans le dossier du client. Pour la changer : « Composer » ou « Importer une image ».</p>
+        )}
+        {prepared.erreur && <p class="msg bad">{prepared.erreur}</p>}
+        {prepared.notes.length > 0 && <p class="help">{prepared.notes.join(' ')}</p>}
+        <h3>Aperçu animé</h3>
+        <Preview get={() => spriteRef.current} />
+        <p class="help">
+          {prepared.canvas && prepared.canvas.width === 128
+            ? 'Planche complète : immobile, marche, assis.'
+            : 'Image simple : le jeu la fait rebondir et se balancer tout seul.'}
+        </p>
+        <div class="actions">
+          <button class="btn primary big" disabled={busy} onClick={save} data-testid="enregistrer">
+            {busy ? 'Enregistrement…' : current ? 'Enregistrer les modifications' : 'Créer ce client'}
+          </button>
+          {current && !dirty && (
+            <a class="btn big" href={`/?client=${current}`} target="jeu-test" data-testid="tester">
+              Tester dans le jeu
+            </a>
+          )}
+        </div>
+        {message && (
+          <div class={`msg ${message.ok ? 'ok' : 'bad'}`} data-testid="message">
+            {message.lignes.map((l) => (
+              <p>{l}</p>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function savedMessage(id: string): { ok: boolean; lignes: string[] } {
+  return {
+    ok: true,
+    lignes: [
+      `Enregistré dans src/content/npcs/${id}/`,
+      'Si le jeu est ouvert dans un autre onglet, il se recharge tout seul. Clique sur « Tester dans le jeu » pour le voir arriver.',
+    ],
+  };
+}
+
+function toRgba(p: { w: number; h: number; data: Uint8Array }): Rgba {
+  return { w: p.w, h: p.h, data: new Uint8ClampedArray(p.data) };
+}
+
+function Field({ label, help, children }: { label: string; help?: string; children: preact.ComponentChildren }) {
+  return (
+    <div class="field">
+      <span class="field-label">{label}</span>
+      {children}
+      {help && <span class="help">{help}</span>}
+    </div>
+  );
+}
+
+function Preview({ get }: { get: () => HTMLCanvasElement | null }) {
+  const scene = useRef<HTMLCanvasElement>(null);
+  const rows = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const a = startScene(scene.current!, get);
+    const b = startRows(rows.current!, get);
+    return () => {
+      a();
+      b();
+    };
+  }, []);
+  return (
+    <div class="preview">
+      <canvas ref={scene} width={640} height={256} data-testid="apercu" />
+      <canvas ref={rows} width={480} height={192} />
+    </div>
+  );
+}
+
+function Composer({ spec, onChange }: { spec: CharSpec; onChange: (s: CharSpec) => void }) {
+  const up = (patch: Partial<CharSpec>) => onChange({ ...spec, ...patch });
+  const choice = <K extends keyof typeof CHOIX>(key: K, label: string, fallback: string) => (
+    <Field label={label}>
+      <select value={(spec[key as keyof CharSpec] as string | undefined) ?? fallback} onChange={(e) => up({ [key]: e.currentTarget.value } as Partial<CharSpec>)}>
+        {Object.entries(CHOIX[key]).map(([v, l]) => (
+          <option value={v}>{l as string}</option>
+        ))}
+      </select>
+    </Field>
+  );
+  const color = (key: keyof CharSpec, label: string) => (
+    <Field label={label}>
+      <input type="color" value={(spec[key] as string | undefined) ?? '#888888'} onInput={(e) => up({ [key]: e.currentTarget.value } as Partial<CharSpec>)} />
+    </Field>
+  );
+  const optional = (key: keyof CharSpec, label: string, def: string) => (
+    <Field label={label}>
+      <span class="opt">
+        <input type="checkbox" checked={!!spec[key]} onChange={(e) => up({ [key]: e.currentTarget.checked ? def : undefined } as Partial<CharSpec>)} />
+        {spec[key] && (
+          <input type="color" value={spec[key] as string} onInput={(e) => up({ [key]: e.currentTarget.value } as Partial<CharSpec>)} />
+        )}
+      </span>
+    </Field>
+  );
+  return (
+    <div class="composer">
+      <div class="row-btns">
+        <button class="btn" onClick={() => onChange(randomSpec())} data-testid="hasard">
+          🎲 Au hasard
+        </button>
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={spec.format === 'simple'}
+            onChange={(e) => up({ format: e.currentTarget.checked ? 'simple' : 'planche' })}
+          />
+          Image simple (sinon planche animée)
+        </label>
+      </div>
+      <div class="grid four">
+        {choice('tete', 'Corps / tête', 'humain')}
+        {color('peau', spec.tete === 'casque' ? 'Peau (cachée)' : 'Peau / pelage')}
+        {choice('coiffure', 'Cheveux', 'court')}
+        {color('cheveux', spec.tete === 'casque' ? 'Plumet' : 'Couleur cheveux')}
+        {choice('habit', 'Habit', 'normal')}
+        {color('haut', 'Haut')}
+        {color('bas', 'Bas')}
+        {choice('motif', 'Motif', 'aucun')}
+        {choice('chapeau', 'Chapeau', 'aucun')}
+        {color('chapeauCouleur', 'Couleur chapeau')}
+        {choice('lunettes', 'Lunettes', 'aucune')}
+        {choice('accessoire', 'Accessoire', 'aucun')}
+        {optional('cravate', 'Cravate', '#c4373b')}
+        {optional('collier', 'Collier', '#f8d870')}
+        {optional('barbe', 'Barbe', '#4a2a18')}
+        {optional('moustache', 'Moustache', '#4a2a18')}
+        {optional('cape', 'Cape', '#141018')}
+        <Field label="Crocs">
+          <input type="checkbox" checked={!!spec.crocs} onChange={(e) => up({ crocs: e.currentTarget.checked || undefined })} />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+function Importer({ mode, onChange }: { mode: Extract<ImageMode, { kind: 'importer' }>; onChange: (m: ImageMode) => void }) {
+  const [error, setError] = useState('');
+  const take = async (file: File | undefined) => {
+    if (!file) return;
+    setError('');
+    try {
+      const src = await readFile(file);
+      const isSheet = looksLikeSheet(src);
+      const exact = (src.w === 32 && src.h === 32) || isSheet;
+      onChange({
+        kind: 'importer',
+        src,
+        name: file.name,
+        options: { fond: !hasTransparency(src), contour: !exact, miroir: false, planche: isSheet },
+      });
+    } catch {
+      setError("Impossible de lire cette image. Essaie un fichier PNG ou JPG.");
+    }
+  };
+  const opt = (k: keyof ImportOptions, label: string) => (
+    <label class="check">
+      <input type="checkbox" checked={mode.options[k]} onChange={(e) => onChange({ ...mode, options: { ...mode.options, [k]: e.currentTarget.checked } })} />
+      {label}
+    </label>
+  );
+  return (
+    <div class="importer">
+      <label
+        class="drop"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void take(e.dataTransfer?.files[0]);
+        }}
+      >
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => void take(e.currentTarget.files?.[0])} data-testid="fichier" />
+        <b>{mode.src ? `📄 ${mode.name} (${mode.src.w}×${mode.src.h})` : 'Choisis une image ou glisse-la ici'}</b>
+        <span class="help">
+          Idéal : PNG de 32×32 (ou planche de 128×96) à fond transparent, personnage tourné vers la droite. Sinon l'atelier l'ajuste tout seul.
+        </span>
+      </label>
+      {error && <p class="msg bad">{error}</p>}
+      {mode.src && (
+        <div class="checks">
+          {opt('fond', 'Enlever le fond')}
+          {opt('contour', 'Contour sombre')}
+          {opt('miroir', 'Retourner (regarder à droite)')}
+          {opt('planche', "C'est une planche de 12 images")}
+        </div>
+      )}
+    </div>
+  );
+}
+
+render(<Atelier />, document.getElementById('atelier')!);

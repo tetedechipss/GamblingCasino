@@ -16,5 +16,6 @@
     "arrivee": ["Rou-rou !", "J'ai trouvé des miettes de billets."],
     "attente": ["Rou ?", "Ça picore pas vite ici."],
     "depart": ["Rou-rouuu…", "Plus une miette."]
-  }
+  },
+  "apparence": { "tete": "pigeon", "peau": "#8a90a8", "coiffure": "chauve", "haut": "#c8a060", "bas": "#4a4a5a" }
 }

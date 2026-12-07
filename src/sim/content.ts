@@ -1,6 +1,6 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
-import type { Content, EquipmentDef, NpcDef, ObjectiveDef, Rarete, StaffDef, Texts, VenueDef } from './types.ts';
+import type { ComportementDef, Content, EquipmentDef, NpcDef, ObjectiveDef, Rarete, StaffDef, Texts, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -15,10 +15,11 @@ export interface RawContent {
   staff: unknown;
   objectives: unknown;
   texts: unknown;
+  comportements: unknown;
   npcs: RawNpc[];
 }
 
-const RARETES: Rarete[] = ['commun', 'rare', 'legendaire'];
+export const RARETES: Rarete[] = ['commun', 'rare', 'legendaire'];
 
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -121,7 +122,16 @@ export function buildContent(raw: RawContent): Content {
     if (!npc.sprite) warnings.push(`Client « ${npc.id} » : sprite.png manquant, un personnage de secours sera affiché.`);
     npcs[npc.id] = npc;
   }
+  const comportements = byId<ComportementDef>(raw.comportements, 'comportements.json');
+  for (const npc of Object.values(npcs))
+    if (!comportements[npc.comportement]) {
+      warnings.push(
+        `Client « ${npc.id} » : comportement « ${npc.comportement} » inconnu (possibles : ${Object.keys(comportements).join(', ')}). Il jouera normalement.`,
+      );
+      npc.comportement = 'normal';
+    }
   const content: Content = {
+    comportements,
     equipment: Object.fromEntries(Object.entries(byId<EquipmentDef>(raw.equipment, 'equipment.json')).map(([id, d]) => [id, prepareEquipment(d)])),
     venues: byId<VenueDef>(raw.venues, 'venues.json'),
     staff: byId<StaffDef>(raw.staff, 'staff.json'),

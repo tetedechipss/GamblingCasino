@@ -1,11 +1,12 @@
 // Génère les images provisoires du jeu.
 // Usage : npm run art            → crée seulement les images manquantes
 //         npm run art -- --force → recrée tout (écrase vos images !)
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Pix } from './art/pixels.ts';
-import { drawSheet, drawSingle, type CharSpec } from './art/characters.ts';
+import { drawCharacter, drawSheet, drawSingle, type CharSpec } from './art/characters.ts';
+import { toPNG } from './art/png.ts';
 import * as P from './art/props.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,7 +21,7 @@ function out(rel: string, make: () => Pix): void {
     return;
   }
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, make().toPNG());
+  writeFileSync(file, toPNG(make()));
   written++;
 }
 
@@ -82,29 +83,20 @@ out(`${A}/characters/caissier.png`, () => drawSheet(caissier));
 out(`${A}/characters/croupier.png`, () => drawSheet(croupier));
 out(`${A}/characters/fallback.png`, () => drawSingle(fallback));
 
-// Clients (un dossier par client). Deux en planche complète, deux en image simple.
+// Clients : chaque npc.json qui a une « apparence » (composée dans l'atelier PNJ) donne son sprite.png.
+// Un client avec une image importée n'a pas d'apparence : son image n'est jamais touchée.
 const N = 'src/content/npcs';
-out(`${N}/mamie-jackpot/sprite.png`, () =>
-  drawSheet({
-    peau: '#f2cfb0', cheveux: '#d8d8e0', coiffure: 'chignon', haut: '#8a4aa8', bas: '#5a3a6a',
-    lunettes: 'rondes', collier: '#ffffff', accessoire: 'sac',
-  }),
-);
-out(`${N}/gege-le-pigeon/sprite.png`, () =>
-  drawSheet({ peau: '#8a90a8', coiffure: 'chauve', haut: '#c8a060', bas: '#4a4a5a', tete: 'pigeon' }),
-);
-out(`${N}/stagiaire-comptable/sprite.png`, () =>
-  drawSingle({
-    peau: '#f0c8a0', cheveux: '#6a4428', coiffure: 'court', haut: '#f4f4f8', bas: '#3a4458',
-    lunettes: 'rondes', cravate: '#2f62c4', accessoire: 'calculatrice',
-  }),
-);
-out(`${N}/moine-decomplexe/sprite.png`, () =>
-  drawSingle({
-    peau: '#e0b088', cheveux: '#5a3a22', coiffure: 'tonsure', haut: '#7a5232', bas: '#5a3a22',
-    robe: true, accessoire: 'chapelet',
-  }),
-);
+for (const folder of readdirSync(join(root, N), { withFileTypes: true })) {
+  if (!folder.isDirectory()) continue;
+  let json: { apparence?: CharSpec };
+  try {
+    json = JSON.parse(readFileSync(join(root, N, folder.name, 'npc.json'), 'utf8'));
+  } catch {
+    continue;
+  }
+  const look = json.apparence;
+  if (look) out(`${N}/${folder.name}/sprite.png`, () => drawCharacter(look));
+}
 
 // Icônes de l'application
 out('public/icons/icon-192.png', () => P.appIcon(192));

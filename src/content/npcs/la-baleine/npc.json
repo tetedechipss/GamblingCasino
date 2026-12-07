@@ -1,0 +1,30 @@
+{
+  "id": "la-baleine",
+  "nom": "La Baleine",
+  "description": "Une vraie baleine, en costume trois-pièces. Très, très riche.",
+  "rarete": "legendaire",
+  "lieuMin": 2,
+  "qualiteMin": 2,
+  "poids": 1,
+  "budget": 2000,
+  "generosite": 6,
+  "patience": 300,
+  "vitesse": 0.5,
+  "jeuxPreferes": ["roulette", "blackjack"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Bonsoir. J'ai garé l'océan devant.", "Qu'on m'apporte une chaise. Très solide."],
+    "attente": ["Pffffsshh !", "Je m'ennuie comme un poisson dans l'eau."],
+    "depart": ["Gardez la monnaie. Toute la monnaie.", "Je retourne au large."]
+  },
+  "apparence": {
+    "tete": "baleine",
+    "peau": "#5a7aa8",
+    "coiffure": "chauve",
+    "haut": "#1e1e2a",
+    "bas": "#1e1e2a",
+    "cravate": "#c4373b",
+    "chapeau": "haut-de-forme",
+    "chapeauCouleur": "#141018"
+  }
+}

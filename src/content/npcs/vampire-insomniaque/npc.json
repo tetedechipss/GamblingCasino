@@ -1,0 +1,31 @@
+{
+  "id": "vampire-insomniaque",
+  "nom": "Vampire Insomniaque",
+  "description": "N'a pas fermé l'œil depuis 1642. Ne vient que quand c'est bien sombre.",
+  "rarete": "rare",
+  "lieuMin": 1,
+  "qualiteMin": 1,
+  "poids": 3,
+  "budget": 70,
+  "generosite": 1.3,
+  "patience": 240,
+  "vitesse": 1.1,
+  "jeuxPreferes": ["roulette", "blackjack"],
+  "comportement": "nocturne",
+  "repliques": {
+    "arrivee": ["Bonsoir. Toujours bonsoir.", "Éteignez-moi ce néon, je vous prie."],
+    "attente": ["Je ne dors jamais, mais là je m'ennuie.", "Vous avez du O négatif au bar ?"],
+    "depart": ["Le soleil se lève, je file !", "Je reviendrai… à la nuit tombée."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#dcdce8",
+    "cheveux": "#141018",
+    "coiffure": "gomina",
+    "haut": "#2a2232",
+    "bas": "#1a1420",
+    "cape": "#141018",
+    "collier": "#c4373b",
+    "crocs": true
+  }
+}

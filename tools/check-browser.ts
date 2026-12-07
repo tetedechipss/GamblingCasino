@@ -1,8 +1,11 @@
-// Vérification dans un vrai navigateur (Chromium via Playwright), en taille PC puis téléphone horizontal.
+// Vérification dans un vrai navigateur (Chromium via Playwright), en taille PC puis téléphone horizontal,
+// puis l'atelier PNJ (création d'un client avec une image, test dans le jeu, puis suppression).
 // Usage : lancer `npm run dev` dans un terminal, puis `npm run check` dans un autre.
 // Les captures d'écran vont dans test-results/.
-import { chromium, devices, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { chromium, devices, type Browser, type Page } from '@playwright/test';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { Pix, hex } from './art/pixels.ts';
+import { toPNG } from './art/png.ts';
 
 const URL = process.env.URL ?? 'http://localhost:5173/';
 const OUT = 'test-results';
@@ -18,6 +21,7 @@ interface Win {
       clients: unknown[];
       player: { x: number; y: number };
       stats: { totalEarned: number; manualCollected: number; patronDealTime: number };
+      seen: Record<string, number>;
     };
     speed: number;
     saveNow(): void;
@@ -163,6 +167,16 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.screenshot({ path: `${OUT}/${name}-9-rechargement.png` });
   console.log(`${name} : avant ${JSON.stringify(before)} / après rechargement ${JSON.stringify(after)}`);
 
+  // Collection de clients
+  await tap('[data-testid=btn-clients]');
+  await page.waitForTimeout(300);
+  const count = (await page.textContent('[data-testid=collection-count]')) ?? '';
+  const seen = await page.evaluate(() => Object.keys((window as unknown as Win).__session.state.seen).length);
+  if (!count.includes(`${seen} / 12`)) errors.push(`[test] collection : « ${count} » alors que ${seen} clients ont été vus`);
+  await page.screenshot({ path: `${OUT}/${name}-10-collection.png` });
+  console.log(`${name} : ${count.trim()}`);
+  await page.keyboard.press('Escape');
+
   // Fluidité (images par seconde)
   const fps = await page.evaluate(async () => {
     let frames = 0;
@@ -181,6 +195,77 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   return errors;
 }
 
+/** Atelier PNJ : un client créé avec une image quelconque (fond blanc, 240×300), puis testé dans le jeu. */
+async function atelier(browser: Browser): Promise<string[]> {
+  const errors: string[] = [];
+  const id = 'verif-atelier-bonhomme';
+  const dir = `src/content/npcs/${id}`;
+  const img = `${OUT}/image-de-test.png`;
+  const p = new Pix(240, 300);
+  p.rect(0, 0, 240, 300, hex('#ffffff'));
+  p.ellipse(120, 90, 60, 55, hex('#f0a040'));
+  p.ellipse(140, 80, 8, 10, hex('#202020'));
+  p.rect(80, 140, 80, 100, hex('#3060c0'));
+  p.rect(85, 240, 25, 50, hex('#303030'));
+  p.rect(130, 240, 25, 50, hex('#303030'));
+  writeFileSync(img, toPNG(p));
+  rmSync(dir, { recursive: true, force: true });
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('console', (m) => {
+    if (m.text().includes('GL Driver Message')) return;
+    if (m.type() === 'error' || m.type() === 'warning') errors.push(`[${m.type()}] ${m.text()}`);
+  });
+  page.on('pageerror', (e) => errors.push(`[exception] ${e.message}`));
+  try {
+    const t0 = Date.now();
+    await page.goto(URL + 'atelier');
+    await page.click('[data-testid=nouveau]');
+    await page.fill('[data-testid=champ-nom]', 'Vérif Atelier Bonhomme');
+    await page.fill('[data-testid=champ-description]', 'Créé par la vérification automatique.');
+    await page.click('[data-testid=onglet-importer]');
+    await page.setInputFiles('[data-testid=fichier]', img);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${OUT}/atelier-1-import.png` });
+    await page.click('[data-testid=enregistrer]');
+    await page.waitForSelector('[data-testid=message]');
+    await page.waitForTimeout(1500); // le serveur recharge les pages : l'atelier doit rouvrir le même client
+    await page.waitForSelector('[data-testid=message]');
+    const msg = (await page.textContent('[data-testid=message]')) ?? '';
+    const shown = await page.inputValue('[data-testid=champ-id]');
+    if (shown !== id) errors.push(`[test] atelier : après l'enregistrement, l'atelier affiche « ${shown} » au lieu du nouveau client`);
+    if (!(await page.$('[data-testid=tester]'))) errors.push('[test] atelier : bouton « Tester dans le jeu » absent après l’enregistrement');
+    if (!msg.includes('Enregistré')) errors.push(`[test] atelier : ${msg}`);
+    if (!existsSync(`${dir}/npc.json`) || !existsSync(`${dir}/sprite.png`)) errors.push('[test] atelier : fichiers non créés');
+    else if (JSON.parse(readFileSync(`${dir}/npc.json`, 'utf8')).id !== id) errors.push('[test] atelier : identifiant inattendu');
+    console.log(`atelier : client créé en ${((Date.now() - t0) / 1000).toFixed(1)} s (hors temps de frappe)`);
+    await page.screenshot({ path: `${OUT}/atelier-2-enregistre.png` });
+    // Composer : un personnage au hasard s'affiche sans erreur
+    await page.click('[data-testid=onglet-composer]');
+    await page.click('[data-testid=hasard]');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}/atelier-3-composer.png` });
+
+    // Tester dans le jeu : seul ce client vient.
+    const game = await ctx.newPage();
+    game.on('pageerror', (e) => errors.push(`[jeu exception] ${e.message}`));
+    await game.goto(`${URL}?client=${id}`);
+    await game.waitForSelector('[data-testid=money]');
+    let came = false;
+    for (let i = 0; i < 40 && !came; i++) {
+      await game.waitForTimeout(250);
+      came = await game.evaluate((npc) => (window as unknown as { __session: { state: { clients: { npcId: string }[] } } }).__session.state.clients.some((q) => q.npcId === npc), id);
+    }
+    if (!came) errors.push('[test] atelier : le client créé n’est pas venu dans le jeu');
+    await game.waitForTimeout(3000);
+    await game.screenshot({ path: `${OUT}/atelier-4-dans-le-jeu.png` });
+  } finally {
+    await ctx.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return errors;
+}
+
 const browser = await chromium.launch({ args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] });
 let failed = false;
 for (const [name, opts, phone] of [
@@ -196,5 +281,10 @@ for (const [name, opts, phone] of [
   } else console.log(`${name} : aucune erreur en console.`);
   await ctx.close();
 }
+const atelierErrors = await atelier(browser);
+if (atelierErrors.length) {
+  failed = true;
+  console.log(`atelier : problèmes détectés :\n  ${atelierErrors.join('\n  ')}`);
+} else console.log('atelier : aucune erreur en console.');
 await browser.close();
 process.exit(failed ? 1 : 0);

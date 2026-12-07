@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "npc": "vite --open /atelier/",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

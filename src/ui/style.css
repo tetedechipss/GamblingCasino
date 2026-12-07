@@ -402,6 +402,74 @@ textarea {
   touch-action: auto;
 }
 
+/* ---------- Collection de clients ---------- */
+
+.with-badge {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--red);
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 20px;
+  padding: 0 5px;
+  box-shadow: 0 2px 0 #0c0810;
+}
+
+.silhouette img {
+  filter: brightness(0);
+  opacity: 0.55;
+}
+
+.card.npc.unknown h3 {
+  color: var(--dim);
+}
+
+.rarete {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: bold;
+  border-radius: 6px;
+  padding: 1px 6px;
+  vertical-align: middle;
+  background: #3a2c46;
+  color: var(--dim);
+}
+
+.rarete.rare {
+  background: #23406a;
+  color: #8fd3ff;
+}
+
+.rarete.legendaire {
+  background: #6a4a10;
+  color: var(--gold);
+}
+
+.card.npc.rarete-legendaire:not(.unknown) {
+  border-color: #8a6a20;
+}
+
+.new-tag {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--red);
+  font-weight: bold;
+}
+
+.stats.special {
+  color: var(--gold);
+  margin-top: 2px;
+}
+
 /* ---------- Aménagement ---------- */
 
 .buildbar {
