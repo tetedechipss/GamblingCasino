@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Session } from '../app/session.ts';
 import { formatMoney, formatNumber } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
+import { decoDescription } from '../sim/bonus.ts';
 import type { EquipmentDef, NpcDef, Rarete, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 
@@ -41,14 +42,15 @@ function Hud({ session }: { session: Session }) {
         <div class="hud-money" data-testid="money">{formatMoney(s.money)}</div>
         <div class="hud-rate">+{formatNumber(s.stats.incomeRate)} $/s</div>
       </div>
-      <button class="hud-stars" onClick={() => setShowStars(!showStars)} aria-label="Qualité de la clientèle">
-        {'★'.repeat(q.stars)}
-        <span class="dim">{'★'.repeat(Math.max(0, 5 - q.stars))}</span>
+      <button class="hud-stars" onClick={() => setShowStars(!showStars)} aria-label="Qualité de la clientèle" data-testid="etoiles">
+        <Stars n={q.stars} />
         {showStars && (
           <div class="stars-pop">
-            <b>Qualité de la clientèle : {q.stars}/5</b>
+            <b>Qualité de la clientèle : {String(q.stars).replace('.', ',')} / 5</b>
             <br />
-            {q.limite} Déménage pour viser plus haut.
+            {q.limite}
+            <br />
+            <span class="dim-text">Plus elle est haute, plus les clients sont riches et dépensent.</span>
           </div>
         )}
       </button>
@@ -58,6 +60,19 @@ function Hud({ session }: { session: Session }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Étoiles pleines, demi-étoile, puis étoiles éteintes (sur 5). */
+function Stars({ n }: { n: number }) {
+  const full = Math.floor(n);
+  const half = n - full >= 0.5;
+  return (
+    <>
+      {'★'.repeat(full)}
+      {half && <span class="half-star">★</span>}
+      <span class="dim">{'★'.repeat(Math.max(0, 5 - full - (half ? 1 : 0)))}</span>
+    </>
   );
 }
 
@@ -160,9 +175,9 @@ function Shop({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
   const zones = G.venueOf(s, c).zones.filter((z) => z.prix > 0);
-  return (
-    <Panel title="Boutique" onClose={() => session.panel.set('none')}>
-      {session.shopItems().map((d) => {
+  const items = session.shopItems();
+  const mult = G.decoMult(s, c);
+  const card = (d: EquipmentDef) => {
         const price = session.priceOf(d.id);
         const owned = G.countOwned(s, d.id);
         const can = s.money >= price;
@@ -172,19 +187,37 @@ function Shop({ session }: { session: Session }) {
             <div class="card-main">
               <h3>{d.nom}</h3>
               <p class="desc">{d.description}</p>
-              <p class="stats">
-                {d.places.length} place{d.places.length > 1 ? 's' : ''} · {formatNumber(d.revenuParPlace)} $/s par place
-                {d.croupier ? ' · il faut un croupier' : ' · tourne toute seule'}
-                {owned > 0 && <> · possédé : {owned}</>}
-              </p>
+              {d.categorie === 'deco' ? (
+                <p class="stats">
+                  {decoDescription(d, mult)}
+                  {owned > 0 && <> · possédé : {owned}</>}
+                </p>
+              ) : (
+                <p class="stats">
+                  {d.places.length} place{d.places.length > 1 ? 's' : ''} · {formatNumber(d.revenuParPlace)} $/s par place
+                  {d.croupier ? ' · il faut un croupier' : ' · tourne toute seule'}
+                  {d.groupe && <> · {d.groupe.min} côte à côte : +{Math.round(d.groupe.revenu * 100)} %</>}
+                  {d.panneApres && ' · tombe parfois en panne'}
+                  {owned > 0 && <> · possédé : {owned}</>}
+                </p>
+              )}
             </div>
             <button class={`buy ${can ? '' : 'disabled'}`} onClick={() => session.startPlacing(d.id)} data-testid={`buy-${d.id}`}>
               {formatMoney(price)}
             </button>
           </article>
         );
-      })}
+  };
+  return (
+    <Panel title="Boutique" onClose={() => session.panel.set('none')}>
+      {items.filter((d) => d.categorie !== 'deco').map(card)}
       <p class="hint">Après l'achat, touche la salle pour choisir l'emplacement, puis « Poser ».</p>
+      <h3>Décoration</h3>
+      <p class="hint">
+        La décoration fait venir du monde, rend les clients plus patients et monte les étoiles. En mode Aménager, les effets s'affichent au-dessus
+        des jeux.
+      </p>
+      {items.filter((d) => d.categorie === 'deco').map(card)}
       {zones.length > 0 && <h3>Agrandir la cave</h3>}
       {zones.map((z) => {
         const owned = G.zoneOwned(s, z);
@@ -384,7 +417,13 @@ function BuildBar({ session }: { session: Session }) {
     <div class="buildbar">
       <div class="build-info">
         <b>{def ? def.nom : 'Aménagement'}</b>
-        <span>{def ? 'Que faire de cet objet ?' : `Touche un objet pour le modifier · salle remplie à ${fillPct} %`}</span>
+        <span>
+          {def
+            ? def.categorie === 'deco'
+              ? decoDescription(def, G.decoMult(s, c))
+              : G.layoutBonus(s, c, e!.uid).labels.map((l) => l.texte).join(' · ') || 'Que faire de cet objet ?'
+            : `Touche un objet pour le modifier · salle remplie à ${fillPct} %`}
+        </span>
       </div>
       {e && def && (
         <>

@@ -407,3 +407,194 @@ export function rockTile(): Pix {
   }
   return p;
 }
+
+// ---------- Décoration (objets debout : le bas de l'image = le sol) ----------
+
+function groundShadow(p: Pix, cx: number, cy: number, rx: number): void {
+  p.ellipse(cx, cy, rx, 3, [0, 0, 0, 80]);
+}
+
+export function plant(): Pix {
+  const p = new Pix(32, 48);
+  groundShadow(p, 16, 44, 10);
+  // pot
+  p.rect(9, 33, 14, 10, hex('#b0603a'));
+  p.rect(8, 31, 16, 3, hex('#c8784a'));
+  p.rect(9, 33, 3, 10, hex('#8a4a2a'));
+  // feuilles (en plastique : un peu trop vertes)
+  const leaf = [hex('#3ac85a'), hex('#2aa04a'), hex('#5ae07a')];
+  for (const [x, y, rx, ry, k] of [
+    [16, 20, 5, 9, 0],
+    [10, 24, 4, 7, 1],
+    [22, 24, 4, 7, 1],
+    [12, 14, 3, 6, 2],
+    [20, 13, 3, 6, 0],
+    [16, 10, 3, 6, 2],
+  ] as const)
+    p.ellipse(x, y, rx, ry, leaf[k]!);
+  p.line(16, 30, 16, 14, hex('#1e7a3a'));
+  // étiquette de prix oubliée
+  p.rect(23, 34, 4, 3, hex('#f4f0e6'));
+  p.outline(OUT);
+  return p;
+}
+
+export function neon(): Pix {
+  const p = new Pix(32, 48);
+  groundShadow(p, 16, 44, 9);
+  // pied
+  p.rect(15, 24, 2, 19, hex('#6a6e76'));
+  p.rect(10, 41, 12, 3, hex('#4a4e56'));
+  // panneau
+  p.rect(2, 6, 28, 18, hex('#1a1424'));
+  p.rect(3, 7, 26, 16, hex('#2a1e34'));
+  // lettres « OUVER » en néon rose (en pixels)
+  const pink = hex('#ff5ad8');
+  const glyphs: Record<string, string[]> = {
+    O: ['###', '#.#', '#.#', '#.#', '###'],
+    U: ['#.#', '#.#', '#.#', '#.#', '###'],
+    V: ['#.#', '#.#', '#.#', '#.#', '.#.'],
+    E: ['###', '#..', '##.', '#..', '###'],
+    R: ['##.', '#.#', '##.', '#.#', '#.#'],
+  };
+  [...'OUVER'].forEach((ch, i) =>
+    glyphs[ch]!.forEach((row, y) => [...row].forEach((v, x) => v === '#' && p.set(5 + i * 5 + x, 12 + y, pink))),
+  );
+  p.rect(3, 7, 26, 1, hex('#ff9af0', 120));
+  p.outline(OUT);
+  return p;
+}
+
+export function painting(): Pix {
+  const p = new Pix(32, 48);
+  groundShadow(p, 16, 44, 9);
+  // chevalet
+  const wood = hex('#8a5a2a');
+  p.line(9, 43, 14, 8, wood);
+  p.line(23, 43, 18, 8, wood);
+  p.line(16, 30, 20, 43, shade(wood, -0.3));
+  // cadre doré
+  p.rect(4, 8, 24, 22, hex('#c9a04a'));
+  p.rect(6, 10, 20, 18, hex('#2a3a5a'));
+  // « chef-d'œuvre » : un chien qui joue aux cartes, vaguement
+  p.ellipse(16, 22, 6, 4, hex('#a8784a'));
+  p.ellipse(19, 17, 3.5, 3, hex('#a8784a'));
+  p.set(20, 16, hex('#1a1020'));
+  p.rect(9, 24, 4, 3, hex('#f4f0e6'));
+  p.rect(10, 25, 1, 1, hex('#c4373b'));
+  p.rect(6, 10, 20, 1, hex('#4a5a7a'));
+  p.outline(OUT);
+  return p;
+}
+
+export function toilets(): Pix {
+  const p = new Pix(32, 56);
+  groundShadow(p, 16, 52, 13);
+  const body = hex('#4a7ab0');
+  p.rect(3, 6, 26, 46, body);
+  p.rect(3, 6, 26, 3, shade(body, 0.25));
+  p.rect(3, 6, 3, 46, shade(body, -0.2));
+  // porte
+  p.rect(8, 14, 16, 38, shade(body, -0.12));
+  p.rect(20, 32, 2, 3, hex('#e8e4dc'));
+  // panneau « WC »
+  p.rect(10, 18, 12, 7, hex('#f4f0e6'));
+  const ink = hex('#1a1020');
+  // W
+  p.rect(11, 19, 1, 5, ink);
+  p.rect(13, 21, 1, 3, ink);
+  p.rect(15, 19, 1, 5, ink);
+  p.rect(12, 23, 1, 1, ink);
+  p.rect(14, 23, 1, 1, ink);
+  // C
+  p.rect(17, 19, 4, 1, ink);
+  p.rect(17, 19, 1, 5, ink);
+  p.rect(17, 23, 4, 1, ink);
+  // occupé !
+  p.rect(10, 28, 4, 2, hex('#e83a3a'));
+  p.outline(OUT);
+  return p;
+}
+
+function sofaColors(): { fabric: ReturnType<typeof hex>; dark: ReturnType<typeof hex> } {
+  return { fabric: hex('#8a3a5a'), dark: hex('#5a2238') };
+}
+
+export function sofaFront(): Pix {
+  const p = new Pix(64, 44);
+  groundShadow(p, 32, 40, 30);
+  const { fabric, dark } = sofaColors();
+  // dossier
+  p.rect(4, 6, 56, 16, dark);
+  p.rect(4, 6, 56, 3, shade(dark, 0.2));
+  // assise
+  p.rect(4, 20, 56, 16, fabric);
+  p.rect(6, 22, 25, 8, shade(fabric, 0.12));
+  p.rect(33, 22, 25, 8, shade(fabric, 0.12));
+  // accoudoirs
+  p.rect(0, 14, 8, 24, shade(fabric, -0.1));
+  p.rect(56, 14, 8, 24, shade(fabric, -0.1));
+  // pieds et une tache suspecte
+  p.rect(4, 36, 3, 4, hex('#2a1a12'));
+  p.rect(57, 36, 3, 4, hex('#2a1a12'));
+  p.ellipse(42, 26, 3, 1.5, shade(fabric, -0.3));
+  p.outline(OUT);
+  return p;
+}
+
+export function sofaSide(): Pix {
+  const p = new Pix(32, 76);
+  groundShadow(p, 16, 72, 14);
+  const { fabric, dark } = sofaColors();
+  p.rect(14, 4, 12, 66, dark);
+  p.rect(4, 8, 14, 62, fabric);
+  p.rect(6, 10, 10, 27, shade(fabric, 0.12));
+  p.rect(6, 39, 10, 27, shade(fabric, 0.12));
+  p.rect(2, 2, 24, 8, shade(fabric, -0.1));
+  p.rect(2, 66, 24, 8, shade(fabric, -0.1));
+  p.outline(OUT);
+  return p;
+}
+
+function bottle(p: Pix, x: number, y: number, color: string): void {
+  p.rect(x, y + 3, 3, 6, hex(color));
+  p.rect(x + 1, y, 1, 3, hex(color));
+  p.set(x, y + 4, hex('#ffffff', 120));
+}
+
+export function barFront(): Pix {
+  const p = new Pix(96, 56);
+  groundShadow(p, 48, 52, 46);
+  const wood = hex('#6b3f22');
+  // étagère du fond avec bouteilles
+  p.rect(6, 2, 84, 16, hex('#3a2416'));
+  p.rect(6, 11, 84, 2, hex('#5a3a22'));
+  const colors = ['#3aa84a', '#c4373b', '#e8b84a', '#7a5ab0', '#2f62c4', '#d8d0b0'];
+  for (let i = 0; i < 12; i++) bottle(p, 10 + i * 6.5, 2, colors[i % colors.length]!);
+  // comptoir
+  p.rect(2, 20, 92, 30, wood);
+  p.rect(2, 18, 92, 5, shade(wood, 0.25));
+  p.rect(2, 18, 92, 1, shade(wood, 0.45));
+  for (let x = 10; x < 92; x += 14) p.rect(x, 26, 1, 22, shade(wood, -0.25));
+  p.rect(2, 46, 92, 4, shade(wood, -0.35));
+  // deux verres et un torchon
+  p.rect(30, 14, 3, 5, hex('#cfe8f0'));
+  p.rect(36, 15, 3, 4, hex('#cfe8f0'));
+  p.rect(60, 16, 8, 3, hex('#f4f0e6'));
+  p.outline(OUT);
+  return p;
+}
+
+export function barSide(): Pix {
+  const p = new Pix(32, 108);
+  groundShadow(p, 16, 104, 14);
+  const wood = hex('#6b3f22');
+  p.rect(18, 4, 10, 96, hex('#3a2416'));
+  for (let i = 0; i < 8; i++) bottle(p, 21, 8 + i * 11, ['#3aa84a', '#c4373b', '#e8b84a', '#7a5ab0'][i % 4]!);
+  p.rect(4, 8, 14, 94, wood);
+  p.rect(4, 8, 4, 94, shade(wood, 0.25));
+  for (let y = 18; y < 100; y += 14) p.rect(8, y, 10, 1, shade(wood, -0.25));
+  p.rect(5, 40, 3, 5, hex('#cfe8f0'));
+  p.outline(OUT);
+  return p;
+}

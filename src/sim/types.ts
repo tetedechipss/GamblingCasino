@@ -15,6 +15,8 @@ export type Pt = [number, number];
 export interface EquipmentDef {
   id: string;
   nom: string;
+  /** Nom court pour les étiquettes d'effets (« Bar »). */
+  nomCourt?: string;
   description: string;
   categorie: 'table' | 'machine' | 'deco';
   prix: number;
@@ -33,6 +35,18 @@ export interface EquipmentDef {
   imagesParRotation?: string[];
   /** Machines : secondes de jeu avant une panne (absent = ne tombe jamais en panne). */
   panneApres?: number;
+  /** Jeux : prestige (1 = ordinaire). La moyenne compte dans les étoiles. */
+  prestige?: number;
+  /** Jeux : bonus de revenu quand au moins « min » objets du même type se touchent (ex. 3 machines côte à côte). */
+  groupe?: { min: number; revenu: number };
+  /** Décoration : points de qualité (étoiles). */
+  qualite?: number;
+  /** Décoration : arrivées de clients en plus (0,1 = +10 %). */
+  attractivite?: number;
+  /** Décoration : lumière (une salle trop éclairée fait fuir certains clients). */
+  lumiere?: number;
+  /** Décoration : effet sur les jeux proches (rayon en cases du décor, 0 = collé). */
+  aura?: { rayon: number; patience?: number; revenu?: number };
 }
 
 /** Partie de la salle : la cave de départ ou une cave voisine à acheter. */
@@ -173,6 +187,10 @@ export interface Regles {
   panne: {
     /** Temps de réparation par le patron (secondes). */
     dureeReparation: number;
+  };
+  qualite: {
+    /** Générosité des clients en plus par étoile au-delà de la première (0,2 = +20 %). */
+    richesseParEtoile: number;
   };
   tricheur: {
     /** Le tricheur reste autant de fois plus longtemps qu'un client normal. */

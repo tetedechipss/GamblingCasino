@@ -56,6 +56,16 @@ out(`${A}/equipment/machine-a-sous_3.png`, () => {
   return flipped;
 });
 
+// Décoration
+out(`${A}/equipment/plante_0.png`, P.plant);
+out(`${A}/equipment/neon_0.png`, P.neon);
+out(`${A}/equipment/tableau_0.png`, P.painting);
+out(`${A}/equipment/toilettes_0.png`, P.toilets);
+out(`${A}/equipment/canape_0.png`, P.sofaFront);
+out(`${A}/equipment/canape_1.png`, P.sofaSide);
+out(`${A}/equipment/bar_0.png`, P.barFront);
+out(`${A}/equipment/bar_1.png`, P.barSide);
+
 // Argent
 out(`${A}/fx/coin.png`, P.coin);
 out(`${A}/fx/pile_1.png`, () => P.pile(1));

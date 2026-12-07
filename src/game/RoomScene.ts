@@ -3,7 +3,8 @@
 import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
-import { dealtBy, isCheating, isThirsty, patronDeals, pileCap, tables } from '../sim/game.ts';
+import { layoutBonuses, rectOf, type LayoutBonus } from '../sim/bonus.ts';
+import { decoMult, dealtBy, isCheating, isThirsty, layoutBonusMap, patronDeals, pileCap, tables } from '../sim/game.ts';
 import { bodyRect, dealerPoint, ownedMask, rotatedSize, seatPoints, shapeCells, SUB } from '../sim/grid.ts';
 import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent } from '../sim/types.ts';
 import type { Controls } from './controls.ts';
@@ -83,6 +84,10 @@ export class RoomScene extends Phaser.Scene {
   private overlay!: Phaser.GameObjects.Graphics;
   /** Barres de progression (réparation, expulsion), redessinées à chaque image. */
   private bars!: Phaser.GameObjects.Graphics;
+  /** Étiquettes d'effets d'agencement (mode aménagement). */
+  private fxLabels = new Map<number, Phaser.GameObjects.Text>();
+  private ghostBonus: { key: string; map: Map<number, LayoutBonus> } | null = null;
+  private labelZoom = 0;
   private ghost!: Phaser.GameObjects.Image;
   private player!: CharView;
   private decor: Phaser.GameObjects.GameObject[] = [];
@@ -844,6 +849,7 @@ export class RoomScene extends Phaser.Scene {
     const b = s.build.get();
     if (b.mode === 'off') {
       this.ghost.setVisible(false);
+      for (const t of this.fxLabels.values()) t.setVisible(false);
       return;
     }
     const v = this.venue();
@@ -872,12 +878,23 @@ export class RoomScene extends Phaser.Scene {
         for (const { cell } of shapeCells(def, e.x, e.y, e.rot)) g.strokeRect(this.ox + cell[0] * S, this.oy + cell[1] * S, S, S);
       }
     }
+    this.drawEffectLabels(b);
     if (b.mode !== 'place') {
       this.ghost.setVisible(false);
       return;
     }
     const def = s.content.equipment[b.defId];
     if (!def) return;
+    // Zone d'effet d'une décoration (bar, toilettes…).
+    if (def.aura) {
+      const r = rectOf(def, b);
+      const k = def.aura.rayon * SUB;
+      const good = (def.aura.patience ?? 0) + (def.aura.revenu ?? 0) >= 0;
+      g.fillStyle(good ? 0x6ad8ff : 0xff8a5a, 0.1);
+      g.fillRect(this.ox + (r.x0 - k) * S, this.oy + (r.y0 - k) * S, (r.x1 - r.x0 + 1 + 2 * k) * S, (r.y1 - r.y0 + 1 + 2 * k) * S);
+      g.lineStyle(1, good ? 0x6ad8ff : 0xff8a5a, 0.6);
+      g.strokeRect(this.ox + (r.x0 - k) * S, this.oy + (r.y0 - k) * S, (r.x1 - r.x0 + 1 + 2 * k) * S, (r.y1 - r.y0 + 1 + 2 * k) * S);
+    }
     const color = b.check.ok ? 0x3ad870 : 0xff4a4a;
     for (const { cell, kind } of shapeCells(def, b.x, b.y, b.rot)) {
       g.fillStyle(color, kind === 'T' ? 0.35 : 0.2);
@@ -896,6 +913,58 @@ export class RoomScene extends Phaser.Scene {
     this.ghost.setVisible(true).setDepth(9001).setAlpha(0.8);
     if (b.check.ok) this.ghost.clearTint();
     else this.ghost.setTint(0xff8080);
+  }
+
+  /** Effets d'agencement au-dessus de chaque jeu ; en plaçant un objet, on voit ce qu'il changerait. */
+  private drawEffectLabels(b: ReturnType<Session['build']['get']>): void {
+    const s = this.session;
+    let map = layoutBonusMap(s.state, s.content);
+    if (b.mode === 'place') {
+      const key = `${b.defId},${b.x},${b.y},${b.rot},${b.movingUid},${s.state.equipment.length}`;
+      if (this.ghostBonus?.key !== key) {
+        const others = s.state.equipment.filter((e) => e.uid !== b.movingUid);
+        const ghost = { ...others[0]!, uid: -1, defId: b.defId, x: b.x, y: b.y, rot: b.rot };
+        this.ghostBonus = { key, map: layoutBonuses(s.content, [...others, ghost], decoMult(s.state, s.content)) };
+      }
+      map = this.ghostBonus.map;
+    }
+    // Le texte est dessiné à la taille du zoom : on le refait quand le zoom change.
+    if (this.labelZoom !== this.zoomLevel) {
+      for (const t of this.fxLabels.values()) t.destroy();
+      this.fxLabels.clear();
+      this.labelZoom = this.zoomLevel;
+    }
+    const shown = new Set<number>();
+    const place = (uid: number, x: number, y: number) => {
+      const bonus = map.get(uid);
+      if (!bonus?.labels.length) return;
+      shown.add(uid);
+      let t = this.fxLabels.get(uid);
+      if (!t) {
+        t = this.makeText('', 11, '#a8f0a0').setOrigin(0.5, 1).setDepth(9550);
+        this.fxLabels.set(uid, t);
+      }
+      const bad = bonus.labels.some((l) => !l.bon);
+      const good = bonus.labels.some((l) => l.bon);
+      t.setText(bonus.labels.map((l) => l.texte))
+        .setColor(bad && !good ? '#ff9a8a' : bad ? '#ffd84a' : '#a8f0a0')
+        .setPosition(Math.round(x), Math.round(y))
+        .setVisible(true);
+    };
+    for (const e of s.state.equipment) {
+      if (b.mode === 'place' && b.movingUid === e.uid) continue;
+      const v = this.eqs.get(e.uid);
+      if (v) place(e.uid, v.sprite.x, v.sprite.y - v.sprite.displayHeight * v.sprite.originY - 2);
+    }
+    if (b.mode === 'place' && this.ghost.visible) place(-1, this.ghost.x, this.ghost.y - this.ghost.displayHeight * this.ghost.originY - 2);
+    for (const [uid, t] of this.fxLabels)
+      if (!shown.has(uid)) {
+        if (s.state.equipment.some((e) => e.uid === uid) || uid === -1) t.setVisible(false);
+        else {
+          t.destroy();
+          this.fxLabels.delete(uid);
+        }
+      }
   }
 
   private updateLights(): void {

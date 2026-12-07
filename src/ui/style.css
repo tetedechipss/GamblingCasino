@@ -146,6 +146,19 @@ button.disabled {
   color: #4a3a58;
 }
 
+/* demi-étoile : moitié dorée, moitié éteinte */
+.half-star {
+  background: linear-gradient(90deg, var(--gold) 50%, #4a3a58 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dim-text {
+  color: #a898b8;
+  font-size: 12px;
+}
+
 .stars-pop {
   position: absolute;
   top: 100%;

@@ -24,6 +24,7 @@ export interface RawContent {
 export const REGLES_PAR_DEFAUT: Regles = {
   soif: { premiere: 30, ensuite: 45, vidage: 2, bonusPatience: 15 },
   panne: { dureeReparation: 3 },
+  qualite: { richesseParEtoile: 0.2 },
   tricheur: { patienceMult: 2.5, dureeExpulsion: 1 },
 };
 

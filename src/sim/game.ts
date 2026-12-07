@@ -23,6 +23,7 @@ import {
   type Layout,
   type Room,
 } from './grid.ts';
+import { computeQuality, decoTotals, layoutBonuses, type LayoutBonus, type Quality } from './bonus.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
 import type { Cell, Client, Content, GameState, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, VenueDef, ZoneDef } from './types.ts';
 
@@ -103,10 +104,67 @@ export function tables(s: GameState, c: Content): PlacedEquipment[] {
   return s.equipment.filter((e) => c.equipment[e.defId]?.croupier);
 }
 
-/** Qualité de la clientèle (étoiles) et ce qui la limite. Pour l'instant seul le lieu compte. */
-export function quality(s: GameState, c: Content): { stars: number; max: number; limite: string } {
-  const v = venueOf(s, c);
-  return { stars: Math.min(1, v.qualiteMax), max: v.qualiteMax, limite: `Ce lieu est limité à ${v.qualiteMax} étoile${v.qualiteMax > 1 ? 's' : ''}.` };
+/** Multiplicateur des effets de la décoration (cartes, traits). */
+export function decoMult(s: GameState, c: Content): number {
+  void s;
+  void c;
+  return 1;
+}
+
+/** Qualité de la clientèle (étoiles) et ce qui la limite : lieu, prestige des jeux, décoration. */
+export function quality(s: GameState, c: Content): Quality {
+  return cached(s, c).quality;
+}
+
+/** Plus la clientèle est huppée, plus elle dépense (générosité en plus). */
+export function richesse(s: GameState, c: Content): number {
+  return 1 + c.regles.qualite.richesseParEtoile * (quality(s, c).stars - 1);
+}
+
+interface Cached {
+  sig: string;
+  map: Map<number, LayoutBonus>;
+  quality: Quality;
+  attract: number;
+}
+const bonusCache = new WeakMap<Layout, Cached>();
+const NO_BONUS: LayoutBonus = { revenu: 1, patience: 1, labels: [] };
+
+/** Signature de ce qui change les bonus sans changer la salle (cartes, traits…). */
+function bonusSig(s: GameState, c: Content): string {
+  return String(decoMult(s, c));
+}
+
+/** Effets d'agencement, qualité et attractivité, recalculés seulement quand la salle ou les bonus changent. */
+function cached(s: GameState, c: Content): Cached {
+  const l = layoutOf(s, c);
+  const sig = bonusSig(s, c);
+  let b = bonusCache.get(l);
+  if (!b || b.sig !== sig) {
+    const mult = decoMult(s, c);
+    b = {
+      sig,
+      map: layoutBonuses(c, s.equipment, mult),
+      quality: computeQuality(c, venueOf(s, c), s.equipment, { decoMult: mult }),
+      attract: 1 + decoTotals(c, s.equipment, mult).attractivite,
+    };
+    bonusCache.set(l, b);
+  }
+  return b;
+}
+
+/** Effets d'agencement de chaque objet. */
+export function layoutBonusMap(s: GameState, c: Content): Map<number, LayoutBonus> {
+  return cached(s, c).map;
+}
+
+export function layoutBonus(s: GameState, c: Content, uid: number): LayoutBonus {
+  return layoutBonusMap(s, c).get(uid) ?? NO_BONUS;
+}
+
+/** Arrivées de clients en plus grâce à la décoration (1 = aucune). */
+export function attractivite(s: GameState, c: Content): number {
+  return cached(s, c).attract;
 }
 
 export function fill(s: GameState, c: Content): number {
@@ -208,7 +266,7 @@ export function seatRate(s: GameState, c: Content, e: PlacedEquipment, npcId: st
     const sd = c.staff[by.id];
     if (sd) bonus += sd.bonusRevenuParNiveau * (staffLevel(s, by.id) - 1);
   }
-  return def.revenuParPlace * e.level * npc.generosite * venueOf(s, c).multiplicateur * bonus;
+  return def.revenuParPlace * e.level * npc.generosite * venueOf(s, c).multiplicateur * bonus * layoutBonus(s, c, e.uid).revenu * richesse(s, c);
 }
 
 // ---------- Zones (caves voisines) ----------
@@ -653,8 +711,10 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     }
     return;
   }
-  cl.patience -= dt * (cl.assoiffe ? c.regles.soif.vidage : 1);
   const e = cl.seat && s.equipment.find((q) => q.uid === cl.seat!.uid);
+  // Assis, la patience dépend aussi de ce qu'il y a autour (bar, toilettes…).
+  const calm = e && cl.phase !== 'vers-place' ? layoutBonus(s, c, e.uid).patience : 1;
+  cl.patience -= (dt * (cl.assoiffe ? c.regles.soif.vidage : 1)) / calm;
   if (cl.phase === 'vers-place') {
     if (walk(cl, speed, dt)) {
       cl.phase = 'installe';
@@ -1104,7 +1164,7 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
   s.spawnTimer -= dt;
   if (s.spawnTimer <= 0) {
     const seats = totalSeats(s, c);
-    const rate = v.arrivees.base + v.arrivees.parPlace * seats;
+    const rate = (v.arrivees.base + v.arrivees.parPlace * seats) * attractivite(s, c);
     s.spawnTimer = (1 / rate) * randRange(s, 0.6, 1.4);
     if (s.clients.length < seats + v.arrivees.maxEnSalleEnPlus) spawnClient(s, c, ev);
   }
