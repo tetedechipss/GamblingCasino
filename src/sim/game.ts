@@ -725,8 +725,13 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string):
   const stars = quality(s, c).stars;
   // Un client qui ne joue qu'à certains jeux ne vient pas si le casino n'en a aucun.
   const games = new Set(s.equipment.map((e) => e.defId));
+  const dark = darkEnough(s, c);
   const eligible = Object.values(c.npcs).filter(
-    (n) => n.lieux.includes(v.numero) && n.qualiteMin <= stars && (!n.jeuxExclusifs || n.jeuxPreferes.some((g) => games.has(g))),
+    (n) =>
+      n.lieux.includes(v.numero) &&
+      n.qualiteMin <= stars &&
+      (!n.jeuxExclusifs || n.jeuxPreferes.some((g) => games.has(g))) &&
+      (n.comportement !== 'nocturne' || dark),
   );
   const npc = (forced ? c.npcs[forced] : undefined) ?? pickWeighted(s, eligible, (n) => n.poids * (n.rarete === 'commun' ? 1 : m.rares));
   if (!npc) return;
@@ -788,6 +793,26 @@ export function comportementActif(c: Content, id: string): boolean {
   return c.comportements[id]?.actif === true;
 }
 
+/** Salle assez sombre pour les clients nocturnes (peu de lumière dans la décoration) ? */
+export function darkEnough(s: GameState, c: Content): boolean {
+  const def = c.comportements['nocturne'];
+  if (!def?.actif) return true;
+  return decoTotals(c, s.equipment).lumiere <= (def.lumiereMax ?? 1);
+}
+
+/** Plombier : répare en passant une machine en panne toute proche, une fois par visite. */
+function plumberPass(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void {
+  if (cl.aRepare) return;
+  const def = c.comportements['plombier'];
+  if (!def?.actif) return;
+  const broken = s.equipment.find((e) => e.panne && distanceTo(c, e, cl.x, cl.y) <= (def.rayon ?? 2));
+  if (!broken) return;
+  cl.aRepare = true;
+  repair(s, broken, 'client', ev);
+  const line = pick(s, def.textes ?? []);
+  if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
+}
+
 /** Délai (secondes) avant l'arrivée d'un client amené par un autre. */
 export const FRIEND_DELAY = 1.2;
 
@@ -839,6 +864,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   const npc = c.npcs[cl.npcId];
   const speed = WALK * (npc?.vitesse ?? 1) * modsOf(s, c).vitesseClients;
   const standing = !!cl.seat && cl.seat.index >= STANDING;
+  if (npc?.comportement === 'plombier') plumberPass(s, c, cl, ev);
   if (cl.phase === 'depart' || cl.phase === 'rale') {
     if (walk(cl, speed * 1.1, dt)) {
       removed.add(cl.id);

@@ -742,7 +742,7 @@ export class RoomScene extends Phaser.Scene {
       }
       case 'repare': {
         const v = this.eqs.get(e.uid);
-        if (v) this.floatText('Réparé !', v.sprite.x, v.sprite.y - v.sprite.displayHeight * v.sprite.originY - 4, '#a8f0a0');
+        if (v) this.floatText(e.by === 'client' ? 'Réparé gratis !' : 'Réparé !', v.sprite.x, v.sprite.y - v.sprite.displayHeight * v.sprite.originY - 4, '#a8f0a0');
         if (e.by === 'patron') sfx.place();
         break;
       }

@@ -234,6 +234,10 @@ export interface ComportementDef {
   chance?: number;
   /** Textes propres au comportement (répliques, monnaie affichée…). */
   textes?: string[];
+  /** Nocturne : vient seulement si la lumière de la décoration ne dépasse pas cette valeur. */
+  lumiereMax?: number;
+  /** Plombier : répare une machine en panne à moins de cette distance (cases du décor). */
+  rayon?: number;
 }
 
 export type ObjectiveDef =
@@ -370,6 +374,8 @@ export interface Client {
   triche: boolean;
   /** Avancement de l'expulsion par le patron (0 à 1). */
   expulsion: number;
+  /** Plombier : a déjà réparé une machine pendant cette visite. */
+  aRepare?: boolean;
 }
 
 export interface StaffMember {

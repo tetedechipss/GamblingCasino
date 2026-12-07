@@ -25,14 +25,19 @@
   {
     "id": "nocturne",
     "nom": "Nocturne",
-    "description": "Ne vient que si la salle est sombre. Phase 3 (lumières et décoration) : pour l'instant il vient comme les autres, la cave étant déjà bien sombre.",
-    "actif": false
+    "description": "Ne vient que si la salle est sombre : pas plus de « lumiereMax » points de lumière dans la décoration (un néon = 1).",
+    "joueur": "Ne vient que si la salle est sombre. Trop de néons, et il reste chez lui.",
+    "actif": true,
+    "lumiereMax": 1
   },
   {
     "id": "plombier",
     "nom": "Plombier",
-    "description": "Répare gratuitement une machine en panne en passant. Phase 3 (pannes) : pour l'instant il joue normalement.",
-    "actif": false
+    "description": "Répare gratuitement une machine en panne en passant (à moins de « rayon » cases), une fois par visite.",
+    "joueur": "Répare gratuitement une machine en panne en passant.",
+    "actif": true,
+    "rayon": 2.5,
+    "textes": ["Ah, une fuite !", "Je vois le problème : c'est cassé.", "Un coup de clé à molette et hop.", "C'est pas un évier, mais bon."]
   },
   {
     "id": "tricheur",

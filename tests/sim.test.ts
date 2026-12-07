@@ -5,6 +5,7 @@ import {
   bringFriend,
   buy,
   buyZone,
+  darkEnough,
   collect,
   dealerSpot,
   dealtBy,
@@ -21,7 +22,7 @@ import {
   upgradeStaff,
   zoneAvailable,
 } from '../src/sim/game.ts';
-import type { Content, GameState } from '../src/sim/types.ts';
+import type { Content, GameState, SimEvent } from '../src/sim/types.ts';
 import { formatMoney, formatNumber } from '../src/sim/format.ts';
 import { autoPlay, content, newGame } from './helpers.ts';
 
@@ -450,5 +451,40 @@ describe('pas de faillite', () => {
       step(s, c);
       expect(s.money).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('clients spéciaux (phase 3)', () => {
+  const only = (id: string): Content => ({ ...content, npcs: { [id]: content.npcs[id]! } });
+  it('le Vampire ne vient que si la salle est sombre', () => {
+    const c = only('vampire-insomniaque');
+    const dark = newGame();
+    advance(dark, c, 120);
+    expect(dark.seen['vampire-insomniaque'] ?? 0).toBeGreaterThan(0);
+    expect(darkEnough(dark, c)).toBe(true);
+    const lit = newGame();
+    lit.money = 1e5;
+    for (const x of [10, 14]) expect(buy(lit, c, { defId: 'neon', x, y: 12, rot: 0 }).ok).toBe(true);
+    expect(darkEnough(lit, c)).toBe(false);
+    advance(lit, c, 120);
+    expect(lit.seen['vampire-insomniaque'] ?? 0).toBe(0);
+  });
+  it('le Plombier répare une machine en panne en passant, une fois par visite', () => {
+    const c = only('plombier-egare');
+    const s = newGame();
+    s.money = 1e5;
+    // une machine en panne juste à côté de l'entrée
+    const v = content.venues['cave']!;
+    let placed = false;
+    for (let x = v.entree * 2 - 6; x <= v.entree * 2 + 6 && !placed; x += 2)
+      for (let y = 16; y <= 22 && !placed; y += 2) placed = buy(s, c, { defId: 'machine-a-sous', x, y, rot: 0 }).ok;
+    expect(placed).toBe(true);
+    const m = s.equipment.find((e) => e.defId === 'machine-a-sous')!;
+    m.panne = true;
+    const ev: SimEvent[] = [];
+    for (let i = 0; i < 4000 && m.panne; i++) ev.push(...step(s, c));
+    expect(m.panne).toBe(false);
+    expect(ev.some((e) => e.type === 'repare' && e.by === 'client')).toBe(true);
+    expect(s.clients.some((q) => q.aRepare)).toBe(true);
   });
 });

@@ -73,7 +73,7 @@ Les parties existantes ne cassent pas : il disparaît simplement du jeu.
 | Répliques | `repliques` | phrases des bulles : `arrivee`, `attente`, `depart`, `jackpot` (gros gain), `grossePerte` (très grosse perte). Les deux dernières serviront aux événements de la phase 3 | voir les clients existants |
 | (Composer) | `apparence` | la composition faite dans l'atelier, pour pouvoir la retoucher. Le jeu l'ignore. | |
 
-Attention : dans la cave, la clientèle a **1 étoile** au maximum. Un client à 2 étoiles minimum, ou qui n'a pas la salle 1 cochée, ne viendra qu'après le déménagement (phase 3).
+Attention : dans la cave, la clientèle a **1 étoile** au maximum. Un client à 2 étoiles minimum, ou qui n'a pas la salle 1 cochée, ne viendra qu'après le déménagement vers l'arrière-salle (salle 2).
 
 ### Rareté : calculée toute seule
 
@@ -96,9 +96,9 @@ La liste est dans `src/content/comportements.json`.
 | `normal` | Rien de spécial. | oui |
 | `amene-ami` | En arrivant, fait parfois venir un autre client juste derrière lui (chance réglée dans `comportements.json`). | oui |
 | `monnaie-bizarre` | Des pièces étranges (« +3 zorgs ») flottent au-dessus de lui pendant qu'il joue. Effet visuel seulement. | oui |
-| `nocturne` | Ne vient que si la salle est sombre. | **phase 3** (en attendant : vient normalement) |
-| `plombier` | Répare gratuitement une machine en panne en passant. | **phase 3** (en attendant : joue normalement) |
-| `tricheur` | Bloque une place sans payer jusqu'à ce qu'un videur l'expulse. | **phase 3** (en attendant : joue honnêtement) |
+| `nocturne` | Ne vient que si la salle est sombre : pas plus de `lumiereMax` points de lumière dans la décoration (un néon = 1). | oui |
+| `plombier` | Répare gratuitement une machine en panne en passant (à moins de `rayon` cases), une fois par visite. | oui |
+| `tricheur` | Bloque une place sans payer jusqu'à ce qu'un videur (ou le patron, en restant à côté) l'expulse. | oui |
 
 Un comportement inconnu (faute de frappe) donne un message, et le client joue normalement.
 

@@ -9,7 +9,7 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 | 3 | Les 24 cartes bonus (1 parmi 3) | fait |
 | 4 | Déménagement vers l'arrière-salle, poker et craps, Réputation et son arbre, traits de patron | fait |
 | 5 | Gains hors ligne | fait |
-| 6 | Effets des clients laissés de côté en phase 2 (hors lieux 3 à 6) | à faire |
+| 6 | Effets des clients laissés de côté en phase 2 (hors lieux 3 à 6) | fait |
 | 7 | Simulateur `npm run balance` et réglages jusqu'au premier déménagement | à faire |
 
 ## Étape 1 — Employés, pannes, boissons, tricheurs
@@ -56,3 +56,10 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 - Le gain compte comme de l'argent gagné dans le lieu (paliers de cartes, Réputation).
 - Carte « Sieste rentable » (+50 %) activée ; « Rentier » dans l'arbre (+25 % et 2 h de plus par niveau).
 - Une ancienne sauvegarde qui a un caissier reçoit une moyenne estimée depuis le revenu actuel.
+
+## Étape 6 — Effets des clients
+
+- **Nocturne** (Vampire Insomniaque) : ne vient que si la décoration n'apporte pas plus de 1 point de lumière (`lumiereMax` dans `comportements.json` ; un néon = 1). Deux néons, et il reste chez lui. Une visite forcée (carte) passe outre.
+- **Plombier** (Plombier Égaré) : répare gratuitement une machine en panne à moins de 2,5 cases (`rayon`), une fois par visite, avec une réplique (« Ah, une fuite ! »). L'affichage indique « Réparé gratis ! ».
+- Le **tricheur** était déjà branché à l'étape 1. Les répliques `jackpot` et `grossePerte` attendent les événements (phase 4) : rien ne les utilise encore.
+- `docs/AJOUTER_UN_PNJ.md` mis à jour : tous les comportements sont disponibles.
