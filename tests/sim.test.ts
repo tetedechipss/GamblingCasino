@@ -250,7 +250,7 @@ describe('clients spéciaux et collection', () => {
   it('l’Influenceuse amène parfois quelqu’un', () => {
     const only = { ...c, npcs: { 'influenceuse-sans-abonnes': c.npcs['influenceuse-sans-abonnes']! } };
     const s = newGame(5);
-    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0 });
+    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0, pleinDepuis: 0 });
     let said = 0;
     const lines = c.comportements['amene-ami']!.textes!;
     for (let i = 0; i < 4000; i++) for (const e of step(s, only)) if (e.type === 'say' && lines.includes(e.text)) said++;
@@ -274,7 +274,7 @@ describe('salles et jeux des clients', () => {
     expect(s.clients).toHaveLength(0);
     let seated = 0;
     // avec une machine à sous, il joue
-    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0 });
+    s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0, pleinDepuis: 0 });
     for (let i = 0; i < 4000; i++) {
       step(s, only);
       for (const k of s.clients) if (k.seat) expect(s.equipment.find((e) => e.uid === k.seat!.uid)!.defId).toBe('machine-a-sous');

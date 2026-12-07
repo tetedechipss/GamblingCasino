@@ -54,6 +54,8 @@ const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
   }),
   // v3 -> v4 : pannes, soif, tricheurs, nouveaux employés. Les nouveaux champs sont remplis par sanitize().
   3: (s) => ({ ...s, version: 4 }),
+  // v4 -> v5 : cartes bonus (les paliers déjà franchis seront proposés au chargement), tables pleines.
+  4: (s) => ({ ...s, version: 5 }),
 };
 
 /** Après la migration v2 -> v3 : repose chaque objet près de son ancienne place, ou le rembourse. */
@@ -134,6 +136,14 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.money = Math.max(0, num(out.money, base.money));
   out.playerCollectTimer = num(s.playerCollectTimer, 0);
   out.patronAction = null;
+  // Cartes : on oublie celles qui n'existent plus.
+  out.cartes = (Array.isArray(s.cartes) ? s.cartes : []).filter((id) => c.cartes[id]);
+  const offre = Array.isArray(s.offreCartes) ? s.offreCartes.filter((id) => c.cartes[id] && !out.cartes.includes(id)) : [];
+  out.offreCartes = offre.length ? offre : null;
+  out.cartesEnAttente = Math.max(0, Math.floor(num(s.cartesEnAttente, 0)));
+  out.paliersAtteints = Math.max(0, Math.floor(num(s.paliersAtteints, 0)));
+  out.visites = typeof s.visites === 'object' && s.visites ? { ...s.visites } : {};
+  out.fileArrivees = (Array.isArray(s.fileArrivees) ? s.fileArrivees : []).filter((id) => typeof id === 'string');
   out.equipment = (Array.isArray(s.equipment) ? s.equipment : base.equipment)
     .filter((e) => c.equipment[e.defId])
     .map((e) => ({
@@ -143,6 +153,7 @@ export function sanitize(s: GameState, c: Content): GameState {
       usure: Math.max(0, num(e.usure, 0)),
       panne: e.panne === true,
       reparation: Math.min(1, Math.max(0, num(e.reparation, 0))),
+      pleinDepuis: Math.max(0, num(e.pleinDepuis, 0)),
     }));
   const uids = new Set(out.equipment.map((e) => e.uid));
   out.clients = (Array.isArray(s.clients) ? s.clients : [])

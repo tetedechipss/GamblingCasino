@@ -3,6 +3,7 @@ import * as G from '../sim/game.ts';
 import { canPlace, cellAt, findPlacement, footprintCells, rotatedSize, type Candidate, type PlacementCheck } from '../sim/grid.ts';
 import { formatMoney } from '../sim/format.ts';
 import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
+import { chooseCard } from '../sim/cards.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
 import { Store } from './store.ts';
 
@@ -35,7 +36,7 @@ export interface Toast {
   kind: 'info' | 'erreur' | 'succes';
 }
 
-export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'options';
+export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'options';
 
 export class Session {
   readonly content: Content;
@@ -104,6 +105,8 @@ export class Session {
         const npc = this.content.npcs[e.npcId];
         if (npc) this.toast(`Nouveau client : ${npc.nom} ! Il rejoint ta collection (menu Clients).`, 'succes');
         this.discovered.update((l) => (l.includes(e.npcId) ? l : [...l, e.npcId]));
+      } else if (e.type === 'carte-offre') {
+        this.toast('Carte bonus ! Choisis-en une (menu Cartes).', 'succes');
       }
     }
     for (const l of this.listeners) l(ev);
@@ -289,6 +292,22 @@ export class Session {
       const z = G.venueOf(this.state, this.content).zones.find((q) => q.id === zoneId);
       this.toast(`${z?.nom ?? 'Cave'} est à toi ! Les murs sont tombés.`, 'succes');
       this.saveNow();
+    }
+    this.notify();
+  }
+
+  // ---------- Cartes bonus ----------
+
+  chooseCard(id: string): void {
+    const ev: SimEvent[] = [];
+    const r = chooseCard(this.state, this.content, id, ev);
+    if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
+    else {
+      this.emit(ev);
+      this.toast(`Carte « ${this.content.cartes[id]?.nom ?? id} » : c'est parti !`, 'succes');
+      this.saveNow();
+      // on referme le menu, sauf s'il reste un choix à faire
+      if (!this.state.offreCartes) this.panel.set('none');
     }
     this.notify();
   }

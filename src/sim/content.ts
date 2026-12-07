@@ -1,6 +1,7 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
-import type { ComportementDef, Content, EquipmentDef, NpcDef, ObjectiveDef, Rarete, Regles, StaffDef, Texts, VenueDef } from './types.ts';
+import { CODES_EFFETS } from './mods.ts';
+import type { CarteDef, ComportementDef, Content, EquipmentDef, NpcDef, ObjectiveDef, Rarete, Regles, StaffDef, Texts, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -18,6 +19,7 @@ export interface RawContent {
   comportements: unknown;
   /** Facultatif : les valeurs par défaut ci-dessous servent pour ce qui manque. */
   regles?: unknown;
+  cartes?: unknown;
   npcs: RawNpc[];
 }
 
@@ -25,6 +27,7 @@ export const REGLES_PAR_DEFAUT: Regles = {
   soif: { premiere: 30, ensuite: 45, vidage: 2, bonusPatience: 15 },
   panne: { dureeReparation: 3 },
   qualite: { richesseParEtoile: 0.2 },
+  cartes: { poids: { commun: 60, rare: 30, legendaire: 10 }, choix: 3 },
   tricheur: { patienceMult: 2.5, dureeExpulsion: 1 },
 };
 
@@ -204,14 +207,18 @@ export function buildContent(raw: RawContent): Content {
   const content: Content = {
     comportements,
     equipment: Object.fromEntries(Object.entries(byId<EquipmentDef>(raw.equipment, 'equipment.json')).map(([id, d]) => [id, prepareEquipment(d)])),
-    venues: byId<VenueDef>(raw.venues, 'venues.json'),
+    venues: Object.fromEntries(Object.entries(byId<VenueDef>(raw.venues, 'venues.json')).map(([id, v]) => [id, { ...v, paliersCartes: v.paliersCartes ?? [] }])),
     staff: byId<StaffDef>(raw.staff, 'staff.json'),
     npcs,
     objectives: raw.objectives as ObjectiveDef[],
     texts: { panne: [], soif: [], merciBoisson: [], expulse: [], ...(raw.texts as Partial<Texts>) } as Texts,
     regles: mergeRegles(raw.regles),
+    cartes: byId<CarteDef>(raw.cartes ?? [], 'cards.json'),
     warnings,
   };
+  for (const card of Object.values(content.cartes))
+    for (const e of card.effets ?? [])
+      if (!(CODES_EFFETS as readonly string[]).includes(e.code)) warnings.push(`Carte « ${card.id} » : effet « ${e.code} » inconnu (voir src/sim/mods.ts).`);
   for (const npc of Object.values(npcs))
     for (const jeu of npc.jeuxPreferes)
       if (!content.equipment[jeu])

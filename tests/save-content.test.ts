@@ -122,7 +122,7 @@ describe('sauvegarde', () => {
   });
   it('ignore un équipement disparu et garde l’argent positif', () => {
     const s = newGame();
-    s.equipment.push({ uid: 99, defId: 'objet-supprime', x: 0, y: 0, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0 });
+    s.equipment.push({ uid: 99, defId: 'objet-supprime', x: 0, y: 0, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0, pleinDepuis: 0 });
     s.money = -50;
     const r = deserialize(serialize(s, 0), c);
     expect(r.ok).toBe(true);

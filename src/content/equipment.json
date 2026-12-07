@@ -12,7 +12,8 @@
     "croupier": [3, 0.5],
     "lieux": ["cave"],
     "image": "blackjack.png",
-    "prestige": 1
+    "prestige": 1,
+    "placesEnPlus": [[0.35, 3.3], [5.65, 3.3]]
   },
   {
     "id": "machine-a-sous",
@@ -43,7 +44,8 @@
     "croupier": [2, 0.5],
     "lieux": ["cave"],
     "image": "roulette.png",
-    "prestige": 1.5
+    "prestige": 1.5,
+    "placesEnPlus": [[0.35, 3], [7.65, 3]]
   },
   {
     "id": "plante",

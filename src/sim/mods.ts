@@ -1,0 +1,226 @@
+// Effets réutilisables : cartes bonus, traits de patron et arbre de Réputation utilisent les mêmes codes.
+// Ce fichier additionne tous les effets actifs en un seul objet « Mods » que la simulation consulte.
+import type { Content, Effet, GameState } from './types.ts';
+
+export interface Mods {
+  /** Multiplicateur de revenu par catégorie de jeu. */
+  revenu: { machine: number; table: number };
+  /** +x % par objet de cette catégorie qui en touche un autre de la même catégorie. */
+  voisins: { cible: 'machine' | 'table'; parVoisin: number }[];
+  /** ×mult si on possède au moins « min » objets de cette catégorie. */
+  seuils: { cible: 'machine' | 'table'; min: number; mult: number }[];
+  /** ×mult si on possède moins de « max » objets de cette catégorie. */
+  peu: { cible: 'machine' | 'table'; max: number; mult: number }[];
+  /** ×mult pour une table dont toutes les places sont prises (1 = sans effet). */
+  tableComplete: number;
+  /** Places en plus à chaque table. */
+  placesEnPlus: number;
+  /** Bonus qui grandit tant qu'une table reste pleine. */
+  telepathe: { parMinute: number; max: number } | null;
+  sansPanne: boolean;
+  arrivees: number;
+  generosite: number;
+  /** Chance qu'un client content amène quelqu'un. */
+  boucheAOreille: number;
+  /** Jouer debout près des tables, à cette part du revenu (0 = impossible). */
+  debout: number;
+  /** Visites régulières (car de retraités, baleine…). */
+  visites: { id: string; periode: number; nombre: number; client: string }[];
+  /** Demi-étoiles en plus (et limite du lieu relevée d'autant). */
+  qualite: number;
+  /** Chances des clients rares et légendaires. */
+  rares: number;
+  patience: number;
+  /** Effets positifs de la décoration. */
+  deco: number;
+  vitesseEmployes: number;
+  ramassageMain: number;
+  /** Expulser un tricheur rapporte autant de secondes de revenu. */
+  expulsion: number;
+  horsLigne: number;
+  /** Heures d'absence comptées en plus pour les gains hors ligne. */
+  horsLigneHeures: number;
+  /** Argent en plus au départ d'un nouveau lieu (multiplié par le multiplicateur du lieu). */
+  argentDepart: number;
+  /** Employés offerts à l'arrivée dans un nouveau lieu. */
+  employesOfferts: string[];
+  /** Cartes proposées en plus à chaque choix. */
+  choixCartes: number;
+  /** Prix des équipements (0,9 = −10 %). */
+  prix: number;
+  /** Vitesse de marche des clients. */
+  vitesseClients: number;
+}
+
+export function emptyMods(): Mods {
+  return {
+    revenu: { machine: 1, table: 1 },
+    voisins: [],
+    seuils: [],
+    peu: [],
+    tableComplete: 1,
+    placesEnPlus: 0,
+    telepathe: null,
+    sansPanne: false,
+    arrivees: 1,
+    generosite: 1,
+    boucheAOreille: 0,
+    debout: 0,
+    visites: [],
+    qualite: 0,
+    rares: 1,
+    patience: 1,
+    deco: 1,
+    vitesseEmployes: 1,
+    ramassageMain: 1,
+    expulsion: 0,
+    horsLigne: 1,
+    horsLigneHeures: 0,
+    argentDepart: 0,
+    employesOfferts: [],
+    choixCartes: 0,
+    prix: 1,
+    vitesseClients: 1,
+  };
+}
+
+/** Additionne des effets. `n` = nombre de fois (niveaux de l'arbre de Réputation). */
+export function applyEffet(m: Mods, e: Effet, source: string, n = 1): void {
+  const cibles = (c: 'machine' | 'table' | 'tout'): ('machine' | 'table')[] => (c === 'tout' ? ['machine', 'table'] : [c]);
+  for (let k = 0; k < n; k++)
+    switch (e.code) {
+      case 'revenu':
+        for (const c of cibles(e.cible)) m.revenu[c] *= e.mult;
+        break;
+      case 'revenu-voisins':
+        for (const c of cibles(e.cible)) m.voisins.push({ cible: c, parVoisin: e.parVoisin });
+        break;
+      case 'revenu-seuil':
+        for (const c of cibles(e.cible)) m.seuils.push({ cible: c, min: e.min, mult: e.mult });
+        break;
+      case 'revenu-peu':
+        for (const c of cibles(e.cible)) m.peu.push({ cible: c, max: e.max, mult: e.mult });
+        break;
+      case 'table-complete':
+        m.tableComplete *= e.mult;
+        break;
+      case 'places-en-plus':
+        m.placesEnPlus += e.n;
+        break;
+      case 'telepathe':
+        m.telepathe = { parMinute: (m.telepathe?.parMinute ?? 0) + e.parMinute, max: (m.telepathe?.max ?? 0) + e.max };
+        break;
+      case 'sans-panne':
+        m.sansPanne = true;
+        break;
+      case 'arrivees':
+        m.arrivees *= e.mult;
+        break;
+      case 'generosite':
+        m.generosite *= e.mult;
+        break;
+      case 'bouche-a-oreille':
+        m.boucheAOreille = 1 - (1 - m.boucheAOreille) * (1 - e.chance);
+        break;
+      case 'debout':
+        m.debout = Math.max(m.debout, e.part);
+        break;
+      case 'visite':
+        m.visites.push({ id: `${source}#${k}`, periode: e.periode, nombre: e.nombre, client: e.client });
+        break;
+      case 'qualite':
+        m.qualite += e.plus;
+        break;
+      case 'rares':
+        m.rares *= e.mult;
+        break;
+      case 'patience':
+        m.patience *= e.mult;
+        break;
+      case 'deco':
+        m.deco *= e.mult;
+        break;
+      case 'vitesse-employes':
+        m.vitesseEmployes *= e.mult;
+        break;
+      case 'ramassage-main':
+        m.ramassageMain *= e.mult;
+        break;
+      case 'expulsion':
+        m.expulsion += e.secondes;
+        break;
+      case 'hors-ligne':
+        m.horsLigne *= e.mult;
+        break;
+      case 'hors-ligne-heures':
+        m.horsLigneHeures += e.plus;
+        break;
+      case 'argent-depart':
+        m.argentDepart += e.montant;
+        break;
+      case 'employe-offert':
+        m.employesOfferts.push(e.employe);
+        break;
+      case 'choix-cartes':
+        m.choixCartes += e.plus;
+        break;
+      case 'prix':
+        m.prix *= e.mult;
+        break;
+      case 'vitesse-clients':
+        m.vitesseClients *= e.mult;
+        break;
+    }
+}
+
+/** Tous les codes d'effets connus (pour vérifier les fichiers de données). */
+export const CODES_EFFETS = [
+  'revenu',
+  'revenu-voisins',
+  'revenu-seuil',
+  'revenu-peu',
+  'table-complete',
+  'places-en-plus',
+  'telepathe',
+  'sans-panne',
+  'arrivees',
+  'generosite',
+  'bouche-a-oreille',
+  'debout',
+  'visite',
+  'qualite',
+  'rares',
+  'patience',
+  'deco',
+  'vitesse-employes',
+  'ramassage-main',
+  'expulsion',
+  'hors-ligne',
+  'hors-ligne-heures',
+  'argent-depart',
+  'employe-offert',
+  'choix-cartes',
+  'prix',
+  'vitesse-clients',
+] as const;
+
+// ---------- Effets actifs d'une partie ----------
+
+
+const modsCache = new WeakMap<GameState, { sig: string; mods: Mods }>();
+
+/** Signature des sources d'effets (change quand on choisit une carte, etc.). */
+export function modsSig(s: GameState): string {
+  return s.cartes.join(',');
+}
+
+/** Tous les effets actifs de la partie : cartes du lieu (puis traits et Réputation). */
+export function modsOf(s: GameState, c: Content): Mods {
+  const sig = modsSig(s);
+  const hit = modsCache.get(s);
+  if (hit && hit.sig === sig) return hit.mods;
+  const m = emptyMods();
+  for (const id of s.cartes) for (const e of c.cartes[id]?.effets ?? []) applyEffet(m, e, `carte:${id}`);
+  modsCache.set(s, { sig, mods: m });
+  return m;
+}

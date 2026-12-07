@@ -656,3 +656,108 @@ textarea {
     max-width: 34vw;
   }
 }
+
+/* ---------- Cartes bonus ---------- */
+
+.hud-card-offer {
+  background: linear-gradient(180deg, #6a3aa0, #4a2478);
+  color: #fff6c8;
+  font-weight: bold;
+  border: 2px solid var(--gold);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.pulse {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.card-offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin: 8px 0 14px;
+}
+
+.bonus-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 190px;
+  min-height: 210px;
+  padding: 12px 10px;
+  text-align: center;
+  background: linear-gradient(180deg, #2e2240, #1e1628);
+  border: 3px solid #6a5a7a;
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+}
+
+button.bonus-card {
+  cursor: pointer;
+}
+
+button.bonus-card:hover,
+button.bonus-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--gold);
+}
+
+.bonus-card.small {
+  width: 150px;
+  min-height: 0;
+  padding: 8px;
+  gap: 4px;
+}
+
+.bonus-card.rarete-rare {
+  border-color: #4a9ad8;
+}
+
+.bonus-card.rarete-legendaire {
+  border-color: #e8b84a;
+  box-shadow: 0 0 12px rgba(232, 184, 74, 0.45);
+}
+
+.card-family {
+  font-size: 12px;
+  color: #a898b8;
+}
+
+.card-name {
+  font-size: 16px;
+  color: #fff6c8;
+}
+
+.bonus-card.small .card-name {
+  font-size: 14px;
+}
+
+.card-effect {
+  font-size: 14px;
+  color: var(--green);
+  font-weight: bold;
+}
+
+.card-flavor {
+  font-size: 12px;
+  color: #b8a8c8;
+  font-style: italic;
+  flex: 1;
+}
+
+.bonus-card.small .card-flavor {
+  display: none;
+}

@@ -30,6 +30,8 @@ export interface EquipmentDef {
   places: Pt[];
   /** Où s'assoit le croupier (tables uniquement). Sans croupier, la table ne rapporte rien. */
   croupier?: Pt;
+  /** Places ajoutées par la carte « Chaises en plus » (dans l'ordre). */
+  placesEnPlus?: Pt[];
   lieux: string[];
   image?: string;
   imagesParRotation?: string[];
@@ -81,6 +83,8 @@ export interface VenueDef {
   /** Position en petites cases. */
   equipementsDepart: { id: string; x: number; y: number; rot: Rot }[];
   arrivees: { base: number; parPlace: number; maxEnSalleEnPlus: number };
+  /** Argent gagné dans ce lieu à chaque palier de carte bonus. */
+  paliersCartes: number[];
   palette: { fond: string; lumiere: string };
 }
 
@@ -134,6 +138,54 @@ export interface NpcDef {
   repliques: { arrivee: string[]; attente: string[]; depart: string[]; jackpot: string[]; grossePerte: string[] };
   /** URL de sprite.png, si présent (rempli par le chargeur, pas par le JSON). */
   sprite?: string;
+}
+
+export type Cible = 'machine' | 'table' | 'tout';
+
+/** Effet réutilisable (cartes bonus, traits de patron, arbre de Réputation). Voir src/sim/mods.ts. */
+export type Effet =
+  | { code: 'revenu'; cible: Cible; mult: number }
+  | { code: 'revenu-voisins'; cible: Cible; parVoisin: number }
+  | { code: 'revenu-seuil'; cible: Cible; min: number; mult: number }
+  | { code: 'revenu-peu'; cible: Cible; max: number; mult: number }
+  | { code: 'table-complete'; mult: number }
+  | { code: 'places-en-plus'; n: number }
+  | { code: 'telepathe'; parMinute: number; max: number }
+  | { code: 'sans-panne' }
+  | { code: 'arrivees'; mult: number }
+  | { code: 'generosite'; mult: number }
+  | { code: 'bouche-a-oreille'; chance: number }
+  | { code: 'debout'; part: number }
+  | { code: 'visite'; periode: number; nombre: number; client: string }
+  | { code: 'qualite'; plus: number }
+  | { code: 'rares'; mult: number }
+  | { code: 'patience'; mult: number }
+  | { code: 'deco'; mult: number }
+  | { code: 'vitesse-employes'; mult: number }
+  | { code: 'ramassage-main'; mult: number }
+  | { code: 'expulsion'; secondes: number }
+  | { code: 'hors-ligne'; mult: number }
+  | { code: 'hors-ligne-heures'; plus: number }
+  | { code: 'argent-depart'; montant: number }
+  | { code: 'employe-offert'; employe: string }
+  | { code: 'choix-cartes'; plus: number }
+  | { code: 'prix'; mult: number }
+  | { code: 'vitesse-clients'; mult: number };
+
+export type FamilleCarte = 'machines' | 'tables' | 'foule' | 'luxe' | 'patron';
+
+export interface CarteDef {
+  id: string;
+  nom: string;
+  famille: FamilleCarte;
+  rarete: Rarete;
+  /** L'effet en clair (« Machines à sous +40 % »). */
+  effet: string;
+  /** Petite phrase drôle. */
+  description: string;
+  effets: Effet[];
+  /** false = pas encore proposée (effet prévu pour plus tard). */
+  actif?: boolean;
 }
 
 /** Comportement spécial d'un client (comportements.json). */
@@ -192,6 +244,12 @@ export interface Regles {
     /** Générosité des clients en plus par étoile au-delà de la première (0,2 = +20 %). */
     richesseParEtoile: number;
   };
+  cartes: {
+    /** Chances relatives de tirer une carte de chaque rareté. */
+    poids: Record<Rarete, number>;
+    /** Nombre de cartes proposées à chaque choix. */
+    choix: number;
+  };
   tricheur: {
     /** Le tricheur reste autant de fois plus longtemps qu'un client normal. */
     patienceMult: number;
@@ -209,6 +267,7 @@ export interface Content {
   objectives: ObjectiveDef[];
   texts: Texts;
   regles: Regles;
+  cartes: Record<string, CarteDef>;
   /** Problèmes détectés au chargement (affichés au créateur, jamais bloquants). */
   warnings: string[];
 }
@@ -230,6 +289,8 @@ export interface PlacedEquipment {
   panne: boolean;
   /** Avancement de la réparation en cours par le patron (0 à 1). */
   reparation: number;
+  /** Secondes depuis lesquelles toutes les places sont prises (tables). */
+  pleinDepuis: number;
 }
 
 /** vers-place : marche vers la table ; installe / leve : petite animation pour s'asseoir / se lever. */
@@ -298,6 +359,18 @@ export interface GameState {
   objectiveIndex: number;
   /** Clients déjà vus (début de la collection). */
   seen: Record<string, number>;
+  /** Cartes bonus choisies dans ce lieu. */
+  cartes: string[];
+  /** Cartes proposées en ce moment (choisir 1), ou null. */
+  offreCartes: string[] | null;
+  /** Choix de cartes gagnés mais pas encore proposés (si plusieurs paliers d'un coup). */
+  cartesEnAttente: number;
+  /** Nombre de paliers de cartes déjà atteints dans ce lieu. */
+  paliersAtteints: number;
+  /** Secondes avant chaque visite régulière (cartes « Car de retraités », « Baleine apprivoisée »). */
+  visites: Record<string, number>;
+  /** Clients qui vont arriver à la suite (visites). */
+  fileArrivees: string[];
   stats: {
     totalEarned: number;
     manualCollected: number;
@@ -325,6 +398,10 @@ export type SimEvent =
   | { type: 'pile-full'; uid: number }
   | { type: 'objective'; index: number }
   | { type: 'zone'; zoneId: string }
+  | { type: 'carte-offre' }
+  | { type: 'carte'; carteId: string }
+  /** Argent gagné d'un coup (bonus), affiché au-dessus du patron. */
+  | { type: 'bonus'; amount: number; texte: string }
   | { type: 'panne'; uid: number }
   /** by : 'patron', l'uid de l'employé, ou 'client' (un client bricoleur). */
   | { type: 'repare'; uid: number; by: 'patron' | 'client' | number }

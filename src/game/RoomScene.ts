@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
 import { layoutBonuses, rectOf, type LayoutBonus } from '../sim/bonus.ts';
-import { decoMult, dealtBy, isCheating, isThirsty, layoutBonusMap, patronDeals, pileCap, tables } from '../sim/game.ts';
+import { decoMult, dealtBy, isCheating, isThirsty, layoutBonusMap, patronDeals, pileCap, seatPointsOf, tables } from '../sim/game.ts';
 import { bodyRect, dealerPoint, ownedMask, rotatedSize, seatPoints, shapeCells, SUB } from '../sim/grid.ts';
 import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent } from '../sim/types.ts';
 import type { Controls } from './controls.ts';
@@ -418,12 +418,15 @@ export class RoomScene extends Phaser.Scene {
         };
         this.eqs.set(e.uid, v);
       }
-      const sig = `${e.x},${e.y},${e.rot}`;
+      const seats = seatPointsOf(s.state, s.content, e);
+      const sig = `${e.x},${e.y},${e.rot},${seats.length}`;
       if (sig !== v.sig) {
         v.sig = sig;
         this.placeEquipmentSprite(v.sprite, def, e.x, e.y, e.rot);
-        // un tabouret sous chaque place, au bord du meuble
-        seatPoints(def, e.x, e.y, e.rot).forEach((p, i) => {
+        // un tabouret sous chaque place, au bord du meuble (chaises en plus comprises)
+        while (v.stools.length < seats.length) v.stools.push(this.add.image(0, 0, 'stool').setOrigin(0.5, 1));
+        while (v.stools.length > seats.length) v.stools.pop()!.destroy();
+        seats.forEach((p, i) => {
           const w = this.subToWorld(p);
           v.stools[i]?.setPosition(w.x, w.y + STOOL_BASE).setDepth(this.seatDepth(def, e, p, v.sprite.depth, i) - 0.005);
         });
@@ -602,7 +605,7 @@ export class RoomScene extends Phaser.Scene {
     };
     for (const cl of s.state.clients) {
       const seat = cl.seat;
-      const depth = seat && cl.sit > 0 ? this.sitterDepth(seat.uid, (def, e) => seatPoints(def, e.x, e.y, e.rot)[seat.index] ?? null, seat.index) : undefined;
+      const depth = seat && cl.sit > 0 ? this.sitterDepth(seat.uid, (_def, e) => seatPointsOf(s.state, s.content, e)[seat.index] ?? null, seat.index) : undefined;
       update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, { moving: cl.path.length > 0 && cl.sit === 0, sit: cl.sit, ...(depth !== undefined ? { depth } : {}) });
       const view = this.chars.get(`c${cl.id}`)!;
       if (cl.earning) this.clientFx(cl.npcId, view);
@@ -718,6 +721,13 @@ export class RoomScene extends Phaser.Scene {
       case 'zone':
         sfx.buy();
         this.cameras.main.shake(250, 0.004);
+        break;
+      case 'bonus':
+        this.floatText(`${e.texte} : +${formatMoney(e.amount)}`, this.player.sprite.x, this.player.sprite.y - 34, '#ffe066');
+        sfx.coin();
+        break;
+      case 'carte':
+        sfx.buy();
         break;
       case 'panne': {
         const v = this.eqs.get(e.uid);

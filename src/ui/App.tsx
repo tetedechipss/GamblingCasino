@@ -4,7 +4,8 @@ import type { Session } from '../app/session.ts';
 import { formatMoney, formatNumber } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
 import { decoDescription } from '../sim/bonus.ts';
-import type { EquipmentDef, NpcDef, Rarete, ZoneDef } from '../sim/types.ts';
+import { nextMilestone } from '../sim/cards.ts';
+import type { CarteDef, EquipmentDef, FamilleCarte, NpcDef, Rarete, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 
 export function App({ session }: { session: Session }) {
@@ -19,6 +20,7 @@ export function App({ session }: { session: Session }) {
       {panel === 'boutique' && <Shop session={session} />}
       {panel === 'employes' && <Staff session={session} />}
       {panel === 'clients' && <Collection session={session} />}
+      {panel === 'cartes' && <Cards session={session} />}
       {panel === 'options' && <Options session={session} />}
       <Toasts session={session} />
       <div class="rotate-hint">
@@ -54,10 +56,16 @@ function Hud({ session }: { session: Session }) {
           </div>
         )}
       </button>
-      {obj && (
-        <div class="hud-objective" data-testid="objective">
-          <span class="obj-label">Objectif</span> {obj.texte}
-        </div>
+      {s.offreCartes ? (
+        <button class="hud-card-offer" onClick={() => session.panel.set('cartes')} data-testid="carte-a-choisir">
+          🃏 Carte bonus à choisir !
+        </button>
+      ) : (
+        obj && (
+          <div class="hud-objective" data-testid="objective">
+            <span class="obj-label">Objectif</span> {obj.texte}
+          </div>
+        )
       )}
     </div>
   );
@@ -78,7 +86,8 @@ function Stars({ n }: { n: number }) {
 
 function MenuBar({ session }: { session: Session }) {
   const discovered = useStore(session.discovered);
-  const open = (p: 'boutique' | 'employes' | 'clients' | 'options') => session.panel.set(session.panel.get() === p ? 'none' : p);
+  const open = (p: 'boutique' | 'employes' | 'clients' | 'cartes' | 'options') => session.panel.set(session.panel.get() === p ? 'none' : p);
+  const offer = !!session.state.offreCartes;
   return (
     <nav class="menubar">
       <button onClick={() => open('boutique')} data-testid="btn-boutique">
@@ -90,6 +99,10 @@ function MenuBar({ session }: { session: Session }) {
       <button onClick={() => open('clients')} data-testid="btn-clients" class="with-badge">
         <span class="ico">📖</span>Clients
         {discovered.length > 0 && <span class="badge">{discovered.length}</span>}
+      </button>
+      <button onClick={() => open('cartes')} data-testid="btn-cartes" class={`with-badge ${offer ? 'pulse' : ''}`}>
+        <span class="ico">🃏</span>Cartes
+        {offer && <span class="badge">!</span>}
       </button>
       <button onClick={() => session.openBuild()} data-testid="btn-amenager">
         <span class="ico">🔨</span>Aménager
@@ -380,6 +393,68 @@ function Collection({ session }: { session: Session }) {
           </article>
         );
       })}
+    </Panel>
+  );
+}
+
+const FAMILLE: Record<FamilleCarte, string> = { machines: '🎰 Machines', tables: '🃏 Tables', foule: '👥 Foule', luxe: '💎 Luxe', patron: '😎 Patron' };
+
+function CardTile({ card, onPick }: { card: CarteDef; onPick?: () => void }) {
+  const body = (
+    <>
+      <span class="card-family">{FAMILLE[card.famille]}</span>
+      <b class="card-name">{card.nom}</b>
+      <span class="card-effect">{card.effet}</span>
+      <span class="card-flavor">{card.description}</span>
+      <span class={`rarete ${card.rarete}`}>{RARETE[card.rarete]}</span>
+    </>
+  );
+  return onPick ? (
+    <button class={`bonus-card rarete-${card.rarete}`} onClick={onPick} data-testid={`carte-${card.id}`}>
+      {body}
+    </button>
+  ) : (
+    <div class={`bonus-card small rarete-${card.rarete}`}>{body}</div>
+  );
+}
+
+function Cards({ session }: { session: Session }) {
+  const s = session.state;
+  const c = session.content;
+  const next = nextMilestone(s, c);
+  const owned = s.cartes.map((id) => c.cartes[id]).filter((k): k is CarteDef => !!k);
+  return (
+    <Panel title="Cartes bonus" onClose={() => session.panel.set('none')}>
+      {s.offreCartes ? (
+        <>
+          <p class="hint">
+            <b>Choisis une carte</b>, gratuite. Elle dure jusqu'au déménagement.
+            {s.cartesEnAttente > 0 && <> Encore {s.cartesEnAttente} choix après celui-ci !</>}
+          </p>
+          <div class="card-offer">
+            {s.offreCartes.map((id) => {
+              const k = c.cartes[id];
+              return k ? <CardTile key={id} card={k} onPick={() => session.chooseCard(id)} /> : null;
+            })}
+          </div>
+        </>
+      ) : (
+        <p class="hint">
+          {next !== null
+            ? `Prochaine carte quand tu auras gagné ${formatMoney(next)} dans ce lieu (pour l'instant : ${formatMoney(s.stats.totalEarned)}).`
+            : 'Plus de carte à gagner dans ce lieu. Il faudra déménager !'}
+        </p>
+      )}
+      <h3>Tes cartes ({owned.length})</h3>
+      {owned.length ? (
+        <div class="card-offer">
+          {owned.map((k) => (
+            <CardTile key={k.id} card={k} />
+          ))}
+        </div>
+      ) : (
+        <p class="hint">Aucune pour l'instant. Les cartes se combinent : machines, tables, foule, luxe ou patron, à toi de choisir ta stratégie.</p>
+      )}
     </Panel>
   );
 }
