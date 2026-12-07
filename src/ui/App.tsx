@@ -5,7 +5,8 @@ import { formatMoney, formatNumber } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
 import { decoDescription } from '../sim/bonus.ts';
 import { nextMilestone } from '../sim/cards.ts';
-import type { CarteDef, EquipmentDef, FamilleCarte, NpcDef, Rarete, ZoneDef } from '../sim/types.ts';
+import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
+import type { CarteDef, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 
 export function App({ session }: { session: Session }) {
@@ -21,6 +22,7 @@ export function App({ session }: { session: Session }) {
       {panel === 'employes' && <Staff session={session} />}
       {panel === 'clients' && <Collection session={session} />}
       {panel === 'cartes' && <Cards session={session} />}
+      {panel === 'demenager' && <Move session={session} />}
       {panel === 'options' && <Options session={session} />}
       <Toasts session={session} />
       <div class="rotate-hint">
@@ -88,6 +90,7 @@ function MenuBar({ session }: { session: Session }) {
   const discovered = useStore(session.discovered);
   const open = (p: 'boutique' | 'employes' | 'clients' | 'cartes' | 'options') => session.panel.set(session.panel.get() === p ? 'none' : p);
   const offer = !!session.state.offreCartes;
+  const canMove = moveStatus(session.state, session.content).ok;
   return (
     <nav class="menubar">
       <button onClick={() => open('boutique')} data-testid="btn-boutique">
@@ -103,6 +106,10 @@ function MenuBar({ session }: { session: Session }) {
       <button onClick={() => open('cartes')} data-testid="btn-cartes" class={`with-badge ${offer ? 'pulse' : ''}`}>
         <span class="ico">🃏</span>Cartes
         {offer && <span class="badge">!</span>}
+      </button>
+      <button onClick={() => session.openMove()} data-testid="btn-demenager" class={`with-badge ${canMove ? 'pulse' : ''}`}>
+        <span class="ico">🚚</span>Déménager
+        {canMove && <span class="badge">!</span>}
       </button>
       <button onClick={() => session.openBuild()} data-testid="btn-amenager">
         <span class="ico">🔨</span>Aménager
@@ -456,6 +463,181 @@ function Cards({ session }: { session: Session }) {
         <p class="hint">Aucune pour l'instant. Les cartes se combinent : machines, tables, foule, luxe ou patron, à toi de choisir ta stratégie.</p>
       )}
     </Panel>
+  );
+}
+
+function duree(sec: number): string {
+  const m = Math.round(sec / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+}
+
+function TraitTile({ trait, selected, onPick }: { trait: TraitDef; selected?: boolean; onPick?: () => void }) {
+  const body = (
+    <>
+      <span class="card-family">😎 Trait de patron</span>
+      <b class="card-name">{trait.nom}</b>
+      <span class="card-effect">{trait.effet}</span>
+      <span class="card-flavor">{trait.description}</span>
+    </>
+  );
+  return onPick ? (
+    <button class={`bonus-card trait ${selected ? 'selected' : ''}`} onClick={onPick} aria-pressed={selected} data-testid={`trait-${trait.id}`}>
+      {body}
+    </button>
+  ) : (
+    <div class="bonus-card small trait">{body}</div>
+  );
+}
+
+function Move({ session }: { session: Session }) {
+  const s = session.state;
+  const c = session.content;
+  const [tab, setTab] = useState<'demenager' | 'reputation'>('demenager');
+  const [trait, setTrait] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const st = moveStatus(s, c);
+  const v = G.venueOf(s, c);
+  const offer = s.meta.offreTraits ?? [];
+  const needTrait = offer.length > 0;
+  const traits = s.meta.traits.map((id) => c.traits[id]).filter((t): t is TraitDef => !!t);
+  const hired = s.staff.length;
+  return (
+    <Panel title="Déménager" onClose={() => session.panel.set('none')}>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'demenager'} class={tab === 'demenager' ? 'on' : ''} onClick={() => setTab('demenager')}>
+          🚚 Prochain lieu
+        </button>
+        <button role="tab" aria-selected={tab === 'reputation'} class={tab === 'reputation' ? 'on' : ''} onClick={() => setTab('reputation')} data-testid="onglet-reputation">
+          ⭐ Réputation ({s.meta.reputation})
+        </button>
+      </div>
+      {tab === 'demenager' ? (
+        !st.next ? (
+          <p class="hint">Tu es dans le plus beau lieu disponible pour l'instant. La suite arrive bientôt !</p>
+        ) : (
+          <>
+            <p class="hint">
+              <b>{st.next.nom}</b> : clientèle jusqu'à {st.next.qualiteMax} étoile{st.next.qualiteMax > 1 ? 's' : ''}, revenus ×{st.next.multiplicateur}, de
+              nouveaux jeux et de nouveaux clients.
+            </p>
+            <ul class="conditions">
+              <li class={st.fillOk ? 'ok' : 'ko'}>
+                {st.fillOk ? '✔' : '✘'} Salle remplie à {Math.floor(st.fill * 100)} % (il faut {Math.round(st.fillNeeded * 100)} %
+                {!st.fillOk && ' : pose des jeux et de la décoration'})
+              </li>
+              <li class={st.moneyOk ? 'ok' : 'ko'}>
+                {st.moneyOk ? '✔' : '✘'} Bail du nouveau lieu : {formatMoney(st.bail)} (tu as {formatMoney(s.money)})
+              </li>
+            </ul>
+            <div class="move-summary">
+              <div>
+                <h3>Tu perds</h3>
+                <p>
+                  Ton argent, tes {s.equipment.length} équipements, tes {hired} employé{hired > 1 ? 's' : ''} et tes {s.cartes.length} carte
+                  {s.cartes.length > 1 ? 's' : ''} bonus.
+                </p>
+              </div>
+              <div>
+                <h3>Tu gardes</h3>
+                <p>
+                  Ta collection de clients, ta Réputation et son arbre, tes traits de patron.
+                  <br />
+                  <b>+{st.reputation} points de Réputation</b> en partant (plus tu gagnes ici, plus tu en as).
+                </p>
+              </div>
+            </div>
+            {needTrait && (
+              <>
+                <h3>Choisis un trait de patron (gardé pour toujours)</h3>
+                <div class="card-offer">
+                  {offer.map((id) => {
+                    const t = c.traits[id];
+                    return t ? <TraitTile key={id} trait={t} selected={trait === id} onPick={() => setTrait(id)} /> : null;
+                  })}
+                </div>
+              </>
+            )}
+            {!confirm ? (
+              <button class="big-action" disabled={!st.ok || (needTrait && !trait)} onClick={() => setConfirm(true)} data-testid="btn-demenager-go">
+                {!st.ok ? 'Pas encore prêt' : needTrait && !trait ? 'Choisis un trait' : `Déménager vers « ${st.next.nom} »`}
+              </button>
+            ) : (
+              <div class="row">
+                <button class="danger big-action" onClick={() => session.demenager(trait)} data-testid="btn-demenager-ok">
+                  Oui, on déménage !
+                </button>
+                <button onClick={() => setConfirm(false)}>Pas encore</button>
+              </div>
+            )}
+          </>
+        )
+      ) : (
+        <Reputation session={session} />
+      )}
+      {traits.length > 0 && (
+        <>
+          <h3>Tes traits de patron</h3>
+          <div class="card-offer">
+            {traits.map((t) => (
+              <TraitTile key={t.id} trait={t} />
+            ))}
+          </div>
+        </>
+      )}
+      {s.meta.historique.length > 0 && (
+        <p class="hint small">
+          Tu as quitté :{' '}
+          {s.meta.historique.map((h, i) => (
+            <span key={i}>
+              {i > 0 && ', '}
+              {c.venues[h.lieu]?.nom ?? h.lieu} après {duree(h.duree)} ({formatMoney(h.gagne)} gagnés)
+            </span>
+          ))}
+          . Ici depuis {duree(s.time - s.meta.arriveeLieu)}, dans « {v.nom} ».
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+function Reputation({ session }: { session: Session }) {
+  const s = session.state;
+  const c = session.content;
+  const branches = new Map<string, NoeudDef[]>();
+  for (const n of Object.values(c.arbre)) branches.set(n.branche, [...(branches.get(n.branche) ?? []), n]);
+  return (
+    <>
+      <p class="hint">
+        Tu as <b>{s.meta.reputation} point{s.meta.reputation > 1 ? 's' : ''} de Réputation</b>. On en gagne à chaque déménagement. Ce que tu achètes ici reste
+        pour toujours, dans tous les lieux.
+      </p>
+      <div class="tree">
+        {[...branches].map(([b, nodes]) => (
+          <div class="tree-branch" key={b}>
+            <h3>{b}</h3>
+            {nodes.map((n) => {
+              const lvl = nodeLevel(s, n.id);
+              const state = nodeState(s, n);
+              return (
+                <div class={`tree-node ${state}`} key={n.id}>
+                  <b>{n.nom}</b>
+                  <span>{n.effet}</span>
+                  <span class="dim-text">
+                    Niveau {lvl}/{n.niveaux}
+                    {n.requis && state === 'bloque' && ` · après « ${c.arbre[n.requis]?.nom ?? n.requis} »`}
+                  </span>
+                  {state !== 'max' && (
+                    <button disabled={state !== 'achetable'} onClick={() => session.buyNode(n.id)} data-testid={`noeud-${n.id}`}>
+                      {state === 'bloque' ? '🔒' : `${n.cout} ⭐`}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 

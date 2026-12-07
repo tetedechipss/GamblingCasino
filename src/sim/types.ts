@@ -85,7 +85,13 @@ export interface VenueDef {
   arrivees: { base: number; parPlace: number; maxEnSalleEnPlus: number };
   /** Argent gagné dans ce lieu à chaque palier de carte bonus. */
   paliersCartes: number[];
+  /** Prix du bail pour s'installer ici (déménagement depuis le lieu précédent). */
+  bail: number;
+  /** Part de la salle à remplir avant de pouvoir quitter ce lieu (0,65 = 65 %). */
+  remplissageDemenagement: number;
   palette: { fond: string; lumiere: string };
+  /** Images du décor (dossier public/assets/tiles). Absent : celles de la cave. */
+  decor?: { sols: string[]; mur: string; tuyaux: boolean };
 }
 
 export interface StaffDef {
@@ -174,6 +180,32 @@ export type Effet =
 
 export type FamilleCarte = 'machines' | 'tables' | 'foule' | 'luxe' | 'patron';
 
+/** Trait de patron : un parmi trois à chaque déménagement, gardé pour toujours. */
+export interface TraitDef {
+  id: string;
+  nom: string;
+  effet: string;
+  description: string;
+  effets: Effet[];
+}
+
+/** Case de l'arbre de Réputation (achetée avec les points de Réputation, gardée pour toujours). */
+export interface NoeudDef {
+  id: string;
+  nom: string;
+  branche: string;
+  /** Effet d'un niveau, en clair. */
+  effet: string;
+  description: string;
+  /** Points de Réputation par niveau. */
+  cout: number;
+  niveaux: number;
+  /** Case à débloquer d'abord (au moins un niveau). */
+  requis?: string;
+  /** Effets d'UN niveau (appliqués autant de fois que de niveaux). */
+  effets: Effet[];
+}
+
 export interface CarteDef {
   id: string;
   nom: string;
@@ -212,6 +244,8 @@ export type ObjectiveDef =
   | { id: string; texte: string; type: 'zones'; cible: number }
   | { id: string; texte: string; type: 'revenu'; cible: number }
   | { id: string; texte: string; type: 'remplissage'; cible: number }
+  | { id: string; texte: string; type: 'lieu'; cible: number }
+  | { id: string; texte: string; type: 'etoiles'; cible: number }
   | { id: string; texte: string; type: 'jamais' };
 
 export interface Texts {
@@ -250,6 +284,11 @@ export interface Regles {
     /** Nombre de cartes proposées à chaque choix. */
     choix: number;
   };
+  reputation: {
+    /** Réputation gagnée en déménageant : base + racine(argent gagné dans le lieu ÷ (unite × multiplicateur du lieu)). */
+    base: number;
+    unite: number;
+  };
   tricheur: {
     /** Le tricheur reste autant de fois plus longtemps qu'un client normal. */
     patienceMult: number;
@@ -268,6 +307,8 @@ export interface Content {
   texts: Texts;
   regles: Regles;
   cartes: Record<string, CarteDef>;
+  traits: Record<string, TraitDef>;
+  arbre: Record<string, NoeudDef>;
   /** Problèmes détectés au chargement (affichés au créateur, jamais bloquants). */
   warnings: string[];
 }
@@ -335,6 +376,23 @@ export interface StaffMember {
   sit: number;
 }
 
+/** Progression permanente (gardée en déménageant). */
+export interface Meta {
+  /** Points de Réputation à dépenser. */
+  reputation: number;
+  reputationTotale: number;
+  /** Niveau de chaque case de l'arbre de Réputation. */
+  arbre: Record<string, number>;
+  traits: string[];
+  /** Traits proposés pour le prochain déménagement (choisir 1), ou null. */
+  offreTraits: string[] | null;
+  demenagements: number;
+  /** Moment (s.time) de l'arrivée dans le lieu actuel. */
+  arriveeLieu: number;
+  /** Lieux quittés : durée passée et argent gagné. */
+  historique: { lieu: string; duree: number; gagne: number }[];
+}
+
 /** Positions des personnages (x, y) : en cases du décor (32 px), avec virgules. */
 export interface GameState {
   version: number;
@@ -371,6 +429,8 @@ export interface GameState {
   visites: Record<string, number>;
   /** Clients qui vont arriver à la suite (visites). */
   fileArrivees: string[];
+  /** Ce qui se garde d'un lieu à l'autre. */
+  meta: Meta;
   stats: {
     totalEarned: number;
     manualCollected: number;

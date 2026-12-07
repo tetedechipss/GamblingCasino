@@ -761,3 +761,125 @@ button.bonus-card:focus-visible {
 .bonus-card.small .card-flavor {
   display: none;
 }
+
+/* ---------- Déménagement et Réputation ---------- */
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.tabs button {
+  flex: 1;
+  opacity: 0.7;
+}
+
+.tabs button.on {
+  opacity: 1;
+  border-color: var(--gold);
+}
+
+.conditions {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+}
+
+.conditions li {
+  padding: 4px 0;
+}
+
+.conditions .ok {
+  color: #8fe08f;
+}
+
+.conditions .ko {
+  color: #ffb0a0;
+}
+
+.move-summary {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.move-summary > div {
+  flex: 1 1 220px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.move-summary h3 {
+  margin: 2px 0;
+}
+
+.move-summary p {
+  margin: 4px 0;
+}
+
+.big-action {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 10px 0;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.row .big-action {
+  width: auto;
+  flex: 1;
+  margin: 0;
+}
+
+.bonus-card.trait {
+  border-color: #6a8ad0;
+}
+
+.bonus-card.trait.selected {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(255, 210, 90, 0.45);
+  transform: translateY(-3px);
+}
+
+.tree {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tree-branch {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tree-branch h3 {
+  margin: 4px 0;
+}
+
+.tree-node {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.tree-node.max {
+  border-color: var(--gold);
+}
+
+.tree-node.bloque {
+  opacity: 0.55;
+}
+
+.tree-node button {
+  align-self: flex-end;
+  min-width: 64px;
+}

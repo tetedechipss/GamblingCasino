@@ -598,3 +598,115 @@ export function barSide(): Pix {
   p.outline(OUT);
   return p;
 }
+
+// ---------- Arrière-salle de bar ----------
+
+export function barFloorTile(variant: number): Pix {
+  // parquet chaud en longues lames (raccords décalés, joints discrets)
+  seed = 501 + variant * 17;
+  const p = new Pix(32, 32);
+  const woods = [hex('#6a4630'), hex('#704a32'), hex('#64422c')];
+  for (let row = 0; row < 4; row++) {
+    const c = woods[(row + variant) % woods.length]!;
+    p.rect(0, row * 8, 32, 8, c);
+    p.rect(0, row * 8, 32, 1, shade(c, 0.1));
+    p.rect(0, row * 8 + 7, 32, 1, shade(c, -0.28));
+    const joint = (row * 13 + 5) % 32;
+    p.rect(joint, row * 8 + 1, 1, 6, shade(c, -0.18));
+    // veines du bois
+    for (let i = 0; i < 3; i++) {
+      const x = Math.floor(rnd() * 26);
+      p.rect(x, row * 8 + 2 + Math.floor(rnd() * 4), 4 + Math.floor(rnd() * 4), 1, shade(c, -0.07));
+    }
+  }
+  if (variant === 1) p.ellipse(10, 20, 3, 1.5, hex('#4a2e20')); // tache de bière
+  if (variant === 2) {
+    p.rect(20, 12, 3, 1, hex('#c9a04a')); // capsule oubliée
+    p.set(21, 11, hex('#e8c86a'));
+  }
+  return p;
+}
+
+export function barWall(): Pix {
+  // papier peint bordeaux à motifs, soubassement en bois
+  const p = new Pix(32, 32);
+  const paper = hex('#5a1e2a');
+  p.rect(0, 0, 32, 32, paper);
+  for (let y = 2; y < 20; y += 6)
+    for (let x = (y / 6) % 2 ? 4 : 0; x < 32; x += 8) {
+      p.set(x + 2, y, shade(paper, 0.25));
+      p.set(x + 1, y + 1, shade(paper, 0.2));
+      p.set(x + 3, y + 1, shade(paper, 0.2));
+      p.set(x + 2, y + 2, shade(paper, 0.25));
+    }
+  const wood = hex('#3e2618');
+  p.rect(0, 20, 32, 12, wood);
+  p.rect(0, 20, 32, 2, shade(wood, 0.3));
+  p.rect(0, 30, 32, 2, shade(wood, -0.3));
+  for (const x of [7, 23]) p.rect(x, 23, 1, 6, shade(wood, -0.25));
+  return p;
+}
+
+export function poker(): Pix {
+  // 4×2,5 cases : table ovale, croupier au nord, joueurs autour.
+  const p = new Pix(128, 80);
+  const rail = hex('#3a2218');
+  const felt = hex('#24607a');
+  p.ellipse(64, 46, 62, 32, [0, 0, 0, 70]);
+  p.ellipse(64, 42, 61, 34, shade(rail, -0.3));
+  p.ellipse(64, 39, 61, 34, rail);
+  p.ellipse(64, 37, 60, 32, shade(rail, 0.15));
+  p.ellipse(64, 39, 54, 27, felt);
+  p.ellipse(64, 40, 44, 20, shade(felt, 0.06));
+  // ligne de mise
+  for (let a = 0; a < Math.PI * 2; a += 0.02) p.set(64 + Math.cos(a) * 40, 40 + Math.sin(a) * 17, shade(felt, 0.3));
+  // cartes communes posées (dos visibles, rien n'est tiré)
+  for (let i = 0; i < 5; i++) {
+    const x = 47 + i * 7;
+    p.rect(x, 34, 6, 8, hex('#8a2a2a'));
+    p.rect(x + 1, 35, 4, 6, hex('#b03a3a'));
+  }
+  // piles de jetons
+  const chips = ['#c4373b', '#2f62c4', '#e8e0d0', '#1a1a1a', '#3aa84a'];
+  for (const [cx, cy, n] of [[28, 44, 3], [100, 44, 4], [64, 56, 2]] as const)
+    for (let k = 0; k < n; k++) p.rect(cx - 3, cy - k * 2, 7, 2, hex(chips[(cx + k) % chips.length]!));
+  // rack du croupier
+  p.rect(52, 13, 24, 6, hex('#1e120c'));
+  chips.forEach((c, i) => p.rect(54 + i * 4, 14, 3, 4, hex(c)));
+  p.outline(OUT);
+  return p;
+}
+
+export function craps(): Pix {
+  // 5×2,5 cases : grande table en baignoire, rebord haut.
+  const p = new Pix(160, 80);
+  const rail = hex('#4a2c1c');
+  const felt = hex('#1f6a3c');
+  p.ellipse(80, 66, 76, 10, [0, 0, 0, 70]);
+  p.rect(2, 8, 156, 62, shade(rail, -0.3));
+  p.rect(2, 4, 156, 62, rail);
+  p.rect(2, 4, 156, 3, shade(rail, 0.2));
+  p.rect(8, 10, 144, 50, shade(felt, -0.25)); // creux de la baignoire
+  p.rect(10, 12, 140, 46, felt);
+  // lignes du tapis (décoratives)
+  const line = hex('#e8e0c0');
+  p.rect(16, 46, 128, 1, line);
+  p.rect(16, 52, 128, 1, line);
+  p.line(16, 46, 16, 20, line);
+  p.line(144, 46, 144, 20, line);
+  for (const x of [40, 60, 80, 100, 120]) {
+    p.rect(x - 7, 18, 14, 10, shade(felt, 0.1));
+    p.rect(x - 7, 18, 14, 1, line);
+    p.rect(x - 7, 27, 14, 1, line);
+  }
+  p.rect(66, 32, 28, 8, hex('#a02828'));
+  p.rect(66, 32, 28, 1, line);
+  // bâton du croupier (crochet en bois)
+  p.line(30, 36, 52, 30, hex('#c9a46a'));
+  p.rect(28, 35, 4, 3, hex('#c9a46a'));
+  // jetons sur le rebord
+  const chips = ['#c4373b', '#2f62c4', '#e8e0d0', '#1a1a1a', '#3aa84a'];
+  chips.forEach((c, i) => p.rect(64 + i * 6, 5, 5, 3, hex(c)));
+  p.outline(OUT);
+  return p;
+}

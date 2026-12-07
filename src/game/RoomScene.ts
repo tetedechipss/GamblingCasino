@@ -114,8 +114,9 @@ export class RoomScene extends Phaser.Scene {
   preload(): void {
     const c = this.session.content;
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => this.failed.add(file.key));
-    for (const f of ['floor_0', 'floor_1', 'floor_2', 'wall_brick', 'wall_top', 'doorway', 'pipe_h', 'bulb', 'dealer_mat'])
-      this.load.image(f, `${BASE}assets/tiles/${f}.png`);
+    const tiles = new Set(['floor_0', 'floor_1', 'floor_2', 'wall_brick', 'wall_top', 'doorway', 'pipe_h', 'bulb', 'dealer_mat']);
+    for (const v of Object.values(c.venues)) for (const f of [...(v.decor?.sols ?? []), ...(v.decor?.mur ? [v.decor.mur] : [])]) tiles.add(f);
+    for (const f of tiles) this.load.image(f, `${BASE}assets/tiles/${f}.png`);
     for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'soif', 'panne']) this.load.image(f, `${BASE}assets/fx/${f}.png`);
     this.load.image('stool', `${BASE}assets/equipment/stool.png`);
     this.load.image('char:patron', `${BASE}assets/characters/patron.png`);
@@ -204,6 +205,10 @@ export class RoomScene extends Phaser.Scene {
     const W = v.largeur;
     const H = v.hauteur;
     const owned = ownedMask({ venue: v, zones: s.state.zones });
+    const tex = (k: string, fallback: string) => (this.textures.exists(k) ? k : fallback);
+    const sols = (v.decor?.sols.length ? v.decor.sols : ['floor_0', 'floor_1', 'floor_2']).map((k, i) => tex(k, `floor_${Math.min(i, 2)}`));
+    const mur = tex(v.decor?.mur ?? 'wall_brick', 'wall_brick');
+    const tuyaux = v.decor?.tuyaux ?? true;
     // case du décor possédée = ses petites cases le sont
     const isOwned = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && owned[y * SUB * W * SUB + x * SUB] === 1;
     const add = <O extends Phaser.GameObjects.GameObject>(o: O): O => {
@@ -235,13 +240,14 @@ export class RoomScene extends Phaser.Scene {
         const py = this.oy + y * T;
         if (isOwned(x, y)) {
           const hsh = Math.abs((x * 73856093) ^ (y * 19349663)) % 10;
-          add(this.add.image(px, py, hsh < 7 ? 'floor_0' : hsh < 9 ? 'floor_1' : 'floor_2').setOrigin(0).setDepth(0));
+          const k = hsh < 7 ? 0 : hsh < 9 ? 1 : 2;
+          add(this.add.image(px, py, sols[Math.min(k, sols.length - 1)]!).setOrigin(0).setDepth(0));
         } else if (x === v.entree && y === H) {
           add(this.add.image(px, py, 'doorway').setOrigin(0).setDepth(0));
         } else if (isOwned(x, y + 1)) {
-          // mur de briques face à la salle, avec tuyau et parfois une ampoule
-          add(this.add.image(px, py, 'wall_brick').setOrigin(0).setDepth(1));
-          add(this.add.image(px, py + 8, 'pipe_h').setOrigin(0).setDepth(2));
+          // mur face à la salle (avec tuyau dans la cave) et parfois une ampoule
+          add(this.add.image(px, py, mur).setOrigin(0).setDepth(1));
+          if (tuyaux) add(this.add.image(px, py + 8, 'pipe_h').setOrigin(0).setDepth(2));
           if (Math.abs(x * 7 + y * 13) % 4 === 1) {
             add(this.add.image(px + 16, py + 4, 'bulb').setOrigin(0.5, 0).setDepth(3));
             const glow = add(

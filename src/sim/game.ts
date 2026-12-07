@@ -27,9 +27,9 @@ import { computeQuality, decoTotals, layoutBonuses, rectOf, touching, type Layou
 import { checkMilestones } from './cards.ts';
 import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
-import type { Cell, Client, Content, GameState, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, VenueDef, ZoneDef } from './types.ts';
+import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -432,6 +432,7 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     paliersAtteints: 0,
     visites: {},
     fileArrivees: [],
+    meta: newMeta(),
     stats: {
       totalEarned: 0,
       manualCollected: 0,
@@ -449,6 +450,10 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
   return s;
 }
 
+export function newMeta(): Meta {
+  return { reputation: 0, reputationTotale: 0, arbre: {}, traits: [], offreTraits: null, demenagements: 0, arriveeLieu: 0, historique: [] };
+}
+
 export function newEquipment(uid: number, defId: string, x: number, y: number, rot: Candidate['rot'], prixPaye: number): PlacedEquipment {
   return { uid, defId, x, y, rot, level: 1, pile: 0, prixPaye, usure: 0, panne: false, reparation: 0, pleinDepuis: 0 };
 }
@@ -456,6 +461,8 @@ export function newEquipment(uid: number, defId: string, x: number, y: number, r
 // ---------- Commandes du joueur ----------
 
 export function buy(s: GameState, c: Content, cand: Candidate, ev: SimEvent[] = []): Result {
+  const def = c.equipment[cand.defId];
+  if (def && !def.lieux.includes(s.venueId)) return { ok: false, reason: 'Pas disponible dans ce lieu' };
   const price = priceOf(s, c, cand.defId);
   if (s.money < price) return { ok: false, reason: 'Pas assez d’argent' };
   const check = canPlace(c, roomOf(s, c), s.equipment, cand);
@@ -532,6 +539,16 @@ export function hire(s: GameState, c: Content, staffId: string, ev: SimEvent[] =
   s.staff.push({ uid: s.nextUid++, id: staffId, x: door.x, y: door.y, path: [entranceCell(v)], targetUid: null, timer: 0, facing: 1, sit: 0 });
   checkObjectives(s, c, ev);
   return { ok: true };
+}
+
+/** Employé offert (arbre de Réputation) : arrive par la porte, sans payer. */
+export function hireFree(s: GameState, c: Content, staffId: string): boolean {
+  const def = c.staff[staffId];
+  if (!def || staffCount(s, staffId) >= staffMax(s, c, def)) return false;
+  const v = venueOf(s, c);
+  const door = center(doorCell(v));
+  s.staff.push({ uid: s.nextUid++, id: staffId, x: door.x, y: door.y, path: [entranceCell(v)], targetUid: null, timer: 0, facing: 1, sit: 0 });
+  return true;
 }
 
 export function upgradeStaff(s: GameState, c: Content, staffId: string): Result {
@@ -1275,12 +1292,16 @@ export function objectiveDone(s: GameState, c: Content, index: number): boolean 
       return s.stats.incomeRate >= o.cible;
     case 'remplissage':
       return fill(s, c) >= o.cible;
+    case 'lieu':
+      return venueOf(s, c).numero >= o.cible;
+    case 'etoiles':
+      return quality(s, c).stars >= o.cible;
     case 'jamais':
       return false;
   }
 }
 
-function checkObjectives(s: GameState, c: Content, ev: SimEvent[]): void {
+export function checkObjectives(s: GameState, c: Content, ev: SimEvent[]): void {
   while (s.objectiveIndex < c.objectives.length && objectiveDone(s, c, s.objectiveIndex)) {
     s.objectiveIndex++;
     ev.push({ type: 'objective', index: s.objectiveIndex });

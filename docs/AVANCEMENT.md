@@ -7,7 +7,7 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 | 1 | Bricoleur, serveur, videur : pannes, boissons, tricheurs | fait |
 | 2 | Décoration, effets d'agencement, étoiles de qualité | fait |
 | 3 | Les 24 cartes bonus (1 parmi 3) | fait (« Sieste rentable » branchée à l'étape 5) |
-| 4 | Déménagement vers l'arrière-salle, poker et craps, Réputation et son arbre, traits de patron | à faire |
+| 4 | Déménagement vers l'arrière-salle, poker et craps, Réputation et son arbre, traits de patron | fait |
 | 5 | Gains hors ligne | à faire |
 | 6 | Effets des clients laissés de côté en phase 2 (hors lieux 3 à 6) | à faire |
 | 7 | Simulateur `npm run balance` et réglages jusqu'au premier déménagement | à faire |
@@ -35,3 +35,14 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 - Une carte prise n'est plus proposée ; les cartes sont perdues au déménagement (étape 4).
 - Détails : « Chaises en plus » utilise `placesEnPlus` dans `equipment.json` (place sur le côté de la table, si on peut y accéder). « Tout le monde debout » : deux places debout par table, le long du meuble, quand tout est pris. « Car de retraités » et « Baleine apprivoisée » font venir le client nommé (même s'il ne fréquente pas ce lieu). « Faux marbre » relève aussi la limite d'étoiles du lieu. « Sieste rentable » (`actif: false`) attend les gains hors ligne.
 - Sauvegarde : version 5 (une partie en cours reçoit au chargement les cartes des paliers déjà franchis).
+
+## Étape 4 — Déménagement, Réputation, traits
+
+- **Bouton « Déménager »** (🚚) dans la barre de menus. Il clignote quand on peut partir. Deux conditions : salle remplie à 65 % (`remplissageDemenagement` dans `venues.json`) et argent du **bail** du lieu suivant (`bail` : 8 000 $ pour l'arrière-salle). L'écran résume ce qu'on perd (argent, équipements, employés, cartes) et ce qu'on garde (collection, Réputation, arbre, traits), fait choisir **1 trait de patron parmi 3**, puis demande confirmation.
+- **Arrière-salle de bar** (`venues.json`, lieu n° 2) : 24 × 14 cases, ×3, jusqu'à 2 étoiles, 5 salles à acheter, parquet et papier peint. **Poker** (1 500 $) et **craps** (6 000 $) n'existent que là (`lieux` dans `equipment.json`) ; la boutique comme la simulation refusent un jeu d'un autre lieu.
+- **Réputation** gagnée en partant : `base + racine(argent gagné dans le lieu / (unite × multiplicateur du lieu))` (`regles.json` → `reputation`). Exemple : 40 000 $ gagnés dans la cave → 12 points.
+- **Arbre de Réputation** (`src/content/reputation.json`, onglet « Réputation » du menu Déménager) : 11 cases en 3 branches (Argent, Équipe, Clientèle), avec niveaux et cases à débloquer d'abord. Un employé offert arrive aussi tout de suite dans le lieu actuel.
+- **Traits de patron** (`src/content/traits.json`) : 12 traits, gardés pour toujours. Les 3 proposés sont tirés une seule fois (rouvrir le menu ne les change pas).
+- Effets des traits et de l'arbre : mêmes codes que les cartes.
+- Sauvegarde : version 6 (`meta` : Réputation, arbre, traits, lieux quittés). Une partie en cours la reçoit vide.
+- Pas encore de lieu après l'arrière-salle : le menu dit « la suite arrive bientôt » (phase 4).

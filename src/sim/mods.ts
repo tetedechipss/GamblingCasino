@@ -211,16 +211,20 @@ const modsCache = new WeakMap<GameState, { sig: string; mods: Mods }>();
 
 /** Signature des sources d'effets (change quand on choisit une carte, etc.). */
 export function modsSig(s: GameState): string {
-  return s.cartes.join(',');
+  return `${s.cartes.join(',')}|${s.meta.traits.join(',')}|${Object.entries(s.meta.arbre)
+    .map(([k, n]) => `${k}${n}`)
+    .join(',')}`;
 }
 
-/** Tous les effets actifs de la partie : cartes du lieu (puis traits et Réputation). */
+/** Tous les effets actifs de la partie : cartes du lieu, traits de patron, arbre de Réputation. */
 export function modsOf(s: GameState, c: Content): Mods {
   const sig = modsSig(s);
   const hit = modsCache.get(s);
   if (hit && hit.sig === sig) return hit.mods;
   const m = emptyMods();
   for (const id of s.cartes) for (const e of c.cartes[id]?.effets ?? []) applyEffet(m, e, `carte:${id}`);
+  for (const id of s.meta.traits) for (const e of c.traits[id]?.effets ?? []) applyEffet(m, e, `trait:${id}`);
+  for (const [id, n] of Object.entries(s.meta.arbre)) for (const e of c.arbre[id]?.effets ?? []) applyEffet(m, e, `arbre:${id}`, n);
   modsCache.set(s, { sig, mods: m });
   return m;
 }

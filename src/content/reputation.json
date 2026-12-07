@@ -1,0 +1,143 @@
+[
+  {
+    "id": "bas-de-laine",
+    "nom": "Bas de laine",
+    "branche": "Argent",
+    "effet": "+150 $ au départ de chaque lieu (× multiplicateur du lieu)",
+    "description": "Les économies cachées dans la chaussette.",
+    "cout": 1,
+    "niveaux": 5,
+    "effets": [
+      {"code": "argent-depart", "montant": 150}
+    ]
+  },
+  {
+    "id": "investisseur",
+    "nom": "Carnet de fournisseurs",
+    "branche": "Argent",
+    "effet": "Équipements −5 %",
+    "description": "Il connaît un gars qui connaît un gars.",
+    "cout": 2,
+    "niveaux": 3,
+    "effets": [
+      {"code": "prix", "mult": 0.95}
+    ],
+    "requis": "bas-de-laine"
+  },
+  {
+    "id": "rentier",
+    "nom": "Rentier",
+    "branche": "Argent",
+    "effet": "Gains hors ligne +25 % et 2 h d'absence en plus",
+    "description": "L'argent travaille pendant que tu dors.",
+    "cout": 2,
+    "niveaux": 3,
+    "effets": [
+      {"code": "hors-ligne", "mult": 1.25},
+      {"code": "hors-ligne-heures", "plus": 2}
+    ],
+    "requis": "investisseur"
+  },
+  {
+    "id": "caissier-offert",
+    "nom": "Caissier fidèle",
+    "branche": "Équipe",
+    "effet": "Le caissier te suit : offert en arrivant dans un lieu",
+    "description": "Il a fait ses cartons avant toi.",
+    "cout": 2,
+    "niveaux": 1,
+    "effets": [
+      {"code": "employe-offert", "employe": "caissier"}
+    ]
+  },
+  {
+    "id": "croupier-offert",
+    "nom": "Croupier fidèle",
+    "branche": "Équipe",
+    "effet": "Un croupier offert en arrivant dans un lieu",
+    "description": "Il n'a jamais su dire non.",
+    "cout": 2,
+    "niveaux": 1,
+    "effets": [
+      {"code": "employe-offert", "employe": "croupier"}
+    ],
+    "requis": "caissier-offert"
+  },
+  {
+    "id": "bricoleur-offert",
+    "nom": "Bricoleur fidèle",
+    "branche": "Équipe",
+    "effet": "Un bricoleur offert en arrivant dans un lieu",
+    "description": "Il apporte sa caisse à outils et son chat.",
+    "cout": 3,
+    "niveaux": 1,
+    "effets": [
+      {"code": "employe-offert", "employe": "bricoleur"}
+    ],
+    "requis": "caissier-offert"
+  },
+  {
+    "id": "formation",
+    "nom": "Formation maison",
+    "branche": "Équipe",
+    "effet": "Employés +10 % de vitesse",
+    "description": "Une vidéo de 3 minutes, regardée en accéléré.",
+    "cout": 2,
+    "niveaux": 3,
+    "effets": [
+      {"code": "vitesse-employes", "mult": 1.1}
+    ],
+    "requis": "croupier-offert"
+  },
+  {
+    "id": "bouche-du-quartier",
+    "nom": "Bouche du quartier",
+    "branche": "Clientèle",
+    "effet": "Arrivées de clients +10 %",
+    "description": "On parle de toi au PMU.",
+    "cout": 1,
+    "niveaux": 5,
+    "effets": [
+      {"code": "arrivees", "mult": 1.1}
+    ]
+  },
+  {
+    "id": "clients-presses",
+    "nom": "Clients pressés",
+    "branche": "Clientèle",
+    "effet": "Les clients marchent 15 % plus vite",
+    "description": "Ils courent vers les tables. Littéralement.",
+    "cout": 1,
+    "niveaux": 3,
+    "effets": [
+      {"code": "vitesse-clients", "mult": 1.15}
+    ],
+    "requis": "bouche-du-quartier"
+  },
+  {
+    "id": "habitues",
+    "nom": "Habitués",
+    "branche": "Clientèle",
+    "effet": "Patience des clients +10 %",
+    "description": "Ils ont leur tabouret attitré.",
+    "cout": 1,
+    "niveaux": 3,
+    "effets": [
+      {"code": "patience", "mult": 1.1}
+    ],
+    "requis": "bouche-du-quartier"
+  },
+  {
+    "id": "carnet-d-adresses",
+    "nom": "Carnet d'adresses",
+    "branche": "Clientèle",
+    "effet": "Une carte bonus de plus à chaque choix",
+    "description": "Tout le monde te doit un service.",
+    "cout": 4,
+    "niveaux": 1,
+    "effets": [
+      {"code": "choix-cartes", "plus": 1}
+    ],
+    "requis": "habitues"
+  }
+]

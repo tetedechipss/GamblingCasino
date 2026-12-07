@@ -78,6 +78,101 @@
     ],
     "arrivees": {"base": 0.03, "parPlace": 0.012, "maxEnSalleEnPlus": 6},
     "palette": {"fond": "#120c14", "lumiere": "#ffd890"},
-    "paliersCartes": [100, 500, 1500, 3500, 7000]
+    "paliersCartes": [100, 500, 1500, 3500, 7000],
+    "bail": 0,
+    "remplissageDemenagement": 0.65,
+    "decor": {
+      "sols": ["floor_0", "floor_1", "floor_2"],
+      "mur": "wall_brick",
+      "tuyaux": true
+    }
+  },
+  {
+    "id": "arriere-salle",
+    "numero": 2,
+    "nom": "Arrière-salle de bar",
+    "description": "Derrière le comptoir du Bar des Amis. Le patron du bar ne pose pas de questions tant qu'on lui laisse les cacahuètes.",
+    "qualiteMax": 2,
+    "multiplicateur": 3,
+    "largeur": 24,
+    "hauteur": 14,
+    "entree": 11,
+    "allees": [[11, 13], [11, 12]],
+    "zones": [
+      {
+        "id": "salle",
+        "nom": "L'arrière-salle",
+        "description": "Moquette collante, plafond bas, ambiance feutrée.",
+        "x": 6,
+        "y": 6,
+        "largeur": 12,
+        "hauteur": 8,
+        "prix": 0
+      },
+      {
+        "id": "reserve",
+        "nom": "La réserve à fûts",
+        "description": "Ça sent la bière, mais les clients aiment bien.",
+        "x": 0,
+        "y": 6,
+        "largeur": 6,
+        "hauteur": 8,
+        "prix": 1500
+      },
+      {
+        "id": "cuisine",
+        "nom": "L'ancienne cuisine",
+        "description": "La friteuse est débranchée. Promis.",
+        "x": 18,
+        "y": 6,
+        "largeur": 6,
+        "hauteur": 8,
+        "prix": 3000
+      },
+      {
+        "id": "billard",
+        "nom": "La salle de billard",
+        "description": "Le billard a été vendu. Les queues servent de portemanteaux.",
+        "x": 6,
+        "y": 0,
+        "largeur": 12,
+        "hauteur": 6,
+        "prix": 6000
+      },
+      {
+        "id": "cour",
+        "nom": "La cour intérieure",
+        "description": "Il pleut dedans, mais c'est couvert. Enfin, presque.",
+        "x": 0,
+        "y": 0,
+        "largeur": 6,
+        "hauteur": 6,
+        "prix": 10000
+      },
+      {
+        "id": "bureau",
+        "nom": "Le bureau du patron du bar",
+        "description": "Il a déménagé. Il a laissé un coffre-fort vide et une plante morte.",
+        "x": 18,
+        "y": 0,
+        "largeur": 6,
+        "hauteur": 6,
+        "prix": 15000
+      }
+    ],
+    "argentDepart": 150,
+    "equipementsDepart": [
+      {"id": "blackjack", "x": 20, "y": 13, "rot": 0}
+    ],
+    "arrivees": {"base": 0.03, "parPlace": 0.012, "maxEnSalleEnPlus": 8},
+    "paliersCartes": [600, 3000, 9000, 25000, 60000],
+    "bail": 8000,
+    "remplissageDemenagement": 0.65,
+    "palette": {"fond": "#160e0a", "lumiere": "#ffc070"},
+    "decor": {
+      "sols": ["bar_floor_0", "bar_floor_1", "bar_floor_2"],
+      "mur": "bar_wall",
+      "tuyaux": false
+    }
   }
 ]

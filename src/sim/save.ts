@@ -1,6 +1,6 @@
 // Sauvegarde versionnée : une mise à jour du jeu ne doit jamais casser une partie.
 // Pur (pas de localStorage ici) : la couche app/ s'occupe du stockage.
-import { center, createGame, doorCell, STATE_VERSION } from './game.ts';
+import { center, createGame, doorCell, newMeta, STATE_VERSION } from './game.ts';
 import { buildLayout, cellAt, entranceCell, findPlacement, isPatronFree, SUB } from './grid.ts';
 import type { Content, GameState, PlacedEquipment } from './types.ts';
 
@@ -56,6 +56,8 @@ const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
   3: (s) => ({ ...s, version: 4 }),
   // v4 -> v5 : cartes bonus (les paliers déjà franchis seront proposés au chargement), tables pleines.
   4: (s) => ({ ...s, version: 5 }),
+  // v5 -> v6 : Réputation, arbre, traits de patron, déménagements (« meta », rempli par sanitize()).
+  5: (s) => ({ ...s, version: 6 }),
 };
 
 /** Après la migration v2 -> v3 : repose chaque objet près de son ancienne place, ou le rembourse. */
@@ -142,6 +144,7 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.offreCartes = offre.length ? offre : null;
   out.cartesEnAttente = Math.max(0, Math.floor(num(s.cartesEnAttente, 0)));
   out.paliersAtteints = Math.max(0, Math.floor(num(s.paliersAtteints, 0)));
+  out.meta = sanitizeMeta(s.meta, c);
   out.visites = typeof s.visites === 'object' && s.visites ? { ...s.visites } : {};
   out.fileArrivees = (Array.isArray(s.fileArrivees) ? s.fileArrivees : []).filter((id) => typeof id === 'string');
   out.equipment = (Array.isArray(s.equipment) ? s.equipment : base.equipment)
@@ -195,6 +198,31 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.objectiveIndex = Math.min(Math.max(0, num(out.objectiveIndex, 0)), c.objectives.length);
   out.version = STATE_VERSION;
   return out;
+}
+
+function sanitizeMeta(m: GameState['meta'] | undefined, c: Content): GameState['meta'] {
+  const base = newMeta();
+  if (typeof m !== 'object' || m === null) return base;
+  const arbre: Record<string, number> = {};
+  for (const [id, n] of Object.entries(m.arbre ?? {})) {
+    const def = c.arbre[id];
+    const lvl = Math.floor(num(n, 0));
+    if (def && lvl > 0) arbre[id] = Math.min(def.niveaux, lvl);
+  }
+  const traits = (Array.isArray(m.traits) ? m.traits : []).filter((id) => c.traits[id]);
+  const offre = Array.isArray(m.offreTraits) ? m.offreTraits.filter((id) => c.traits[id] && !traits.includes(id)) : [];
+  return {
+    reputation: Math.max(0, Math.floor(num(m.reputation, 0))),
+    reputationTotale: Math.max(0, Math.floor(num(m.reputationTotale, 0))),
+    arbre,
+    traits: [...new Set(traits)],
+    offreTraits: offre.length ? offre : null,
+    demenagements: Math.max(0, Math.floor(num(m.demenagements, 0))),
+    arriveeLieu: num(m.arriveeLieu, 0),
+    historique: (Array.isArray(m.historique) ? m.historique : [])
+      .filter((h) => h && typeof h.lieu === 'string')
+      .map((h) => ({ lieu: h.lieu, duree: Math.max(0, num(h.duree, 0)), gagne: Math.max(0, num(h.gagne, 0)) })),
+  };
 }
 
 // ---------- Code texte d'export / import ----------

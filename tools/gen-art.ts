@@ -41,11 +41,15 @@ out(`${A}/tiles/bulb.png`, P.bulb);
 out(`${A}/fx/shadow.png`, P.shadow);
 out(`${A}/tiles/rock.png`, P.rockTile);
 out(`${A}/tiles/dealer_mat.png`, P.dealerMat);
+for (const v of [0, 1, 2]) out(`${A}/tiles/bar_floor_${v}.png`, () => P.barFloorTile(v));
+out(`${A}/tiles/bar_wall.png`, P.barWall);
 out(`${A}/equipment/stool.png`, P.stool);
 
 // Équipements
 out(`${A}/equipment/blackjack.png`, P.blackjack);
 out(`${A}/equipment/roulette.png`, P.roulette);
+out(`${A}/equipment/poker.png`, P.poker);
+out(`${A}/equipment/craps.png`, P.craps);
 out(`${A}/equipment/machine-a-sous_0.png`, P.slotFront);
 out(`${A}/equipment/machine-a-sous_1.png`, P.slotSide);
 out(`${A}/equipment/machine-a-sous_2.png`, P.slotBack);

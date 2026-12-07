@@ -4,6 +4,7 @@ import { canPlace, cellAt, findPlacement, footprintCells, rotatedSize, type Cand
 import { formatMoney } from '../sim/format.ts';
 import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
 import { chooseCard } from '../sim/cards.ts';
+import { buyNode, demenager, nextVenue, traitOffer } from '../sim/progression.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
 import { Store } from './store.ts';
 
@@ -36,7 +37,7 @@ export interface Toast {
   kind: 'info' | 'erreur' | 'succes';
 }
 
-export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'options';
+export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'demenager' | 'options';
 
 export class Session {
   readonly content: Content;
@@ -308,6 +309,47 @@ export class Session {
       this.saveNow();
       // on referme le menu, sauf s'il reste un choix à faire
       if (!this.state.offreCartes) this.panel.set('none');
+    }
+    this.notify();
+  }
+
+  // ---------- Déménagement et Réputation ----------
+
+  openMove(): void {
+    if (this.panel.get() === 'demenager') {
+      this.panel.set('none');
+      return;
+    }
+    // les 3 traits proposés sont tirés une seule fois (rouvrir le menu ne change rien)
+    if (nextVenue(this.state, this.content)) traitOffer(this.state, this.content);
+    this.panel.set('demenager');
+  }
+
+  demenager(traitId: string | null): boolean {
+    const ev: SimEvent[] = [];
+    const from = G.venueOf(this.state, this.content).nom;
+    const r = demenager(this.state, this.content, traitId, ev);
+    if (!r.ok) {
+      this.toast(r.reason, 'erreur');
+      this.notify();
+      return false;
+    }
+    this.state = r.state;
+    this.build.set({ mode: 'off' });
+    this.panel.set('none');
+    this.saveNow();
+    this.emit([{ type: 'layout' }, ...ev]);
+    this.toast(`Adieu ${from} ! Bienvenue : ${G.venueOf(this.state, this.content).nom}.`, 'succes');
+    this.notify();
+    return true;
+  }
+
+  buyNode(id: string): void {
+    const r = buyNode(this.state, this.content, id);
+    if (!r.ok) this.toast(r.reason, 'erreur');
+    else {
+      this.toast(`« ${this.content.arbre[id]?.nom ?? id} » : c'est acquis pour toujours !`, 'succes');
+      this.saveNow();
     }
     this.notify();
   }

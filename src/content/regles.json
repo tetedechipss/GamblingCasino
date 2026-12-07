@@ -7,5 +7,6 @@
     "poids": {"commun": 60, "rare": 30, "legendaire": 10},
     "choix": 3
   },
-  "tricheur": {"patienceMult": 2.5, "dureeExpulsion": 1}
+  "tricheur": {"patienceMult": 2.5, "dureeExpulsion": 1},
+  "reputation": {"base": 2, "unite": 400}
 }
