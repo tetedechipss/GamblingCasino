@@ -1,0 +1,10 @@
+[
+  { "id": "premier-ramassage", "texte": "Ramasse l'argent sur la table", "type": "ramasser", "cible": 3 },
+  { "id": "premiere-machine", "texte": "Achète une machine à sous", "type": "posseder", "equipement": "machine-a-sous", "cible": 1 },
+  { "id": "trois-machines", "texte": "Possède 3 machines à sous", "type": "posseder", "equipement": "machine-a-sous", "cible": 3 },
+  { "id": "caissier", "texte": "Embauche un caissier", "type": "employe", "employe": "caissier" },
+  { "id": "roulette", "texte": "Achète une roulette rafistolée", "type": "posseder", "equipement": "roulette", "cible": 1 },
+  { "id": "revenu-5", "texte": "Atteins 5 $/s de revenu", "type": "revenu", "cible": 5 },
+  { "id": "cave-pleine", "texte": "Remplis la cave à 80 %", "type": "remplissage", "cible": 0.8 },
+  { "id": "fin-cave", "texte": "La cave tourne toute seule. Bravo, patron !", "type": "jamais" }
+]

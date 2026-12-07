@@ -1,0 +1,20 @@
+{
+  "id": "moine-decomplexe",
+  "nom": "Moine Décomplexé",
+  "description": "A fait vœu de pauvreté. Il y travaille activement.",
+  "rarete": "rare",
+  "lieuMin": 1,
+  "qualiteMin": 1,
+  "poids": 3,
+  "budget": 60,
+  "generosite": 2.0,
+  "patience": 120,
+  "vitesse": 0.9,
+  "jeuxPreferes": ["blackjack", "roulette"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Paix sur ce tripot.", "Le monastère croit que je fais une retraite."],
+    "attente": ["Patience est vertu.", "Om… om… ommmh, c'est long."],
+    "depart": ["Me voilà allégé.", "Mission pauvreté : accomplie."]
+  }
+}

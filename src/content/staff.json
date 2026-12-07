@@ -1,0 +1,15 @@
+[
+  {
+    "id": "caissier",
+    "nom": "Caissier",
+    "description": "Ramasse l'argent sur les tables à ta place. Compte sur ses doigts, mais compte juste.",
+    "tache": "ramasser",
+    "prix": 120,
+    "vitesse": 1.0,
+    "niveauMax": 5,
+    "prixAmelioration": 120,
+    "multPrixAmelioration": 2.2,
+    "bonusVitesseParNiveau": 0.35,
+    "image": "caissier.png"
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "cave",
+    "numero": 1,
+    "nom": "Cave d'une ville perdue",
+    "description": "Ça sent le moisi, mais le loyer est gratuit.",
+    "qualiteMax": 1,
+    "multiplicateur": 1,
+    "largeur": 12,
+    "hauteur": 8,
+    "entree": 6,
+    "allees": [[6, 7], [6, 6]],
+    "argentDepart": 20,
+    "equipementsDepart": [{ "id": "blackjack", "x": 4, "y": 1, "rot": 0 }],
+    "arrivees": { "base": 0.03, "parPlace": 0.012, "maxEnSalleEnPlus": 6 },
+    "palette": { "fond": "#120c14", "lumiere": "#ffd890" }
+  }
+]

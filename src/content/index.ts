@@ -1,0 +1,38 @@
+// Charge tout le contenu. Chaque dossier src/content/npcs/<id>/ est détecté automatiquement :
+// il suffit d'y mettre un npc.json (et un sprite.png) pour ajouter un client.
+import { buildContent, type RawNpc } from '../sim/content.ts';
+import type { Content } from '../sim/types.ts';
+import equipment from './equipment.json';
+import venues from './venues.json';
+import staff from './staff.json';
+import objectives from './objectives.json';
+import texts from './texts.json';
+
+// Chargés en texte brut : une faute de frappe dans un npc.json donne un message clair au lieu de tout casser.
+const npcJson = import.meta.glob('./npcs/*/npc.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+const npcSprites = import.meta.glob('./npcs/*/sprite.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
+function folderOf(path: string): string {
+  return path.split('/')[2] ?? path;
+}
+
+export function loadContent(): Content {
+  const sprites = new Map(Object.entries(npcSprites).map(([p, url]) => [folderOf(p), url]));
+  const parseErrors: string[] = [];
+  const npcs: RawNpc[] = [];
+  for (const [p, text] of Object.entries(npcJson)) {
+    const folder = folderOf(p);
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch (e) {
+      parseErrors.push(`Client « ${folder} » : npc.json contient une erreur de syntaxe (${(e as Error).message}). Client ignoré.`);
+      continue;
+    }
+    const spriteUrl = sprites.get(folder);
+    npcs.push(spriteUrl ? { folder, json, spriteUrl } : { folder, json });
+  }
+  const content = buildContent({ equipment, venues, staff, objectives, texts, npcs });
+  content.warnings.unshift(...parseErrors);
+  return content;
+}

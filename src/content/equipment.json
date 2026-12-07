@@ -1,0 +1,44 @@
+[
+  {
+    "id": "blackjack",
+    "nom": "Table de blackjack bancale",
+    "description": "Un pied plus court que les autres. On a mis une cale, ça tient.",
+    "categorie": "table",
+    "prix": 60,
+    "revenuParPlace": 0.4,
+    "plafond": 40,
+    "largeur": 3,
+    "hauteur": 2,
+    "places": [[0, 2], [1, 2], [2, 2]],
+    "lieux": ["cave"],
+    "image": "blackjack.png"
+  },
+  {
+    "id": "machine-a-sous",
+    "nom": "Machine à sous d'occasion",
+    "description": "Elle clignote, elle grince, elle sent un peu le chaud.",
+    "categorie": "machine",
+    "prix": 25,
+    "revenuParPlace": 0.5,
+    "plafond": 20,
+    "largeur": 1,
+    "hauteur": 1,
+    "places": [[0, 1]],
+    "lieux": ["cave"],
+    "imagesParRotation": ["machine-a-sous_0.png", "machine-a-sous_1.png", "machine-a-sous_2.png", "machine-a-sous_3.png"]
+  },
+  {
+    "id": "roulette",
+    "nom": "Roulette rafistolée",
+    "description": "Réparée au scotch. Elle tourne, c'est déjà ça.",
+    "categorie": "table",
+    "prix": 400,
+    "revenuParPlace": 1,
+    "plafond": 160,
+    "largeur": 4,
+    "hauteur": 2,
+    "places": [[0, 2], [1, 2], [2, 2], [3, 2]],
+    "lieux": ["cave"],
+    "image": "roulette.png"
+  }
+]

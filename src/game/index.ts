@@ -1,0 +1,45 @@
+// Démarre Phaser. Le canevas est dessiné en pixels physiques de l'écran (net sur téléphone)
+// et la caméra utilise un zoom entier : le pixel art reste net, sans flou.
+import Phaser from 'phaser';
+import type { Session } from '../app/session.ts';
+import { Controls } from './controls.ts';
+import { RoomScene } from './RoomScene.ts';
+import { initSfx } from './sfx.ts';
+
+export function dpr(): number {
+  return Math.min(3, Math.max(1, Math.round((window.devicePixelRatio || 1) * 4) / 4));
+}
+
+export function startGame(parent: HTMLElement, session: Session): Phaser.Game {
+  const controls = new Controls(session, parent);
+  initSfx(session);
+  const ratio = dpr();
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent,
+    backgroundColor: '#120c14',
+    pixelArt: true,
+    banner: false,
+    disableContextMenu: true,
+    input: { activePointers: 3 },
+    scale: {
+      mode: Phaser.Scale.NONE,
+      width: Math.round(parent.clientWidth * ratio),
+      height: Math.round(parent.clientHeight * ratio),
+      zoom: 1 / ratio,
+    },
+    scene: [],
+  });
+  game.registry.set('dpr', ratio);
+  game.scene.add('room', new RoomScene(session, controls), true);
+
+  const resize = () => {
+    const r = dpr();
+    game.registry.set('dpr', r);
+    game.scale.setZoom(1 / r);
+    game.scale.resize(Math.round(parent.clientWidth * r), Math.round(parent.clientHeight * r));
+  };
+  window.addEventListener('resize', resize);
+  window.visualViewport?.addEventListener('resize', resize);
+  return game;
+}

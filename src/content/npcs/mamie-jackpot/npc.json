@@ -1,0 +1,20 @@
+{
+  "id": "mamie-jackpot",
+  "nom": "Mamie Jackpot",
+  "description": "A vendu son dentier pour une dernière partie.",
+  "rarete": "commun",
+  "lieuMin": 1,
+  "qualiteMin": 1,
+  "poids": 10,
+  "budget": 40,
+  "generosite": 1.0,
+  "patience": 90,
+  "vitesse": 0.7,
+  "jeuxPreferes": ["machine-a-sous"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Poussez-vous, jeunesse !", "J'ai pris ma retraite pour ça."],
+    "attente": ["Je rajeunis pas.", "C'est long, une éternité."],
+    "depart": ["À demain !", "Je reviendrai avec ma voisine."]
+  }
+}

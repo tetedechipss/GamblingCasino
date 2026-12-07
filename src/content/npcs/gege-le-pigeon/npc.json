@@ -1,0 +1,20 @@
+{
+  "id": "gege-le-pigeon",
+  "nom": "Gégé le Pigeon",
+  "description": "Un homme à tête de pigeon. Ou un pigeon en costume. Personne n'ose demander.",
+  "rarete": "commun",
+  "lieuMin": 1,
+  "qualiteMin": 1,
+  "poids": 9,
+  "budget": 35,
+  "generosite": 1.6,
+  "patience": 60,
+  "vitesse": 1.2,
+  "jeuxPreferes": ["roulette", "machine-a-sous"],
+  "comportement": "normal",
+  "repliques": {
+    "arrivee": ["Rou-rou !", "J'ai trouvé des miettes de billets."],
+    "attente": ["Rou ?", "Ça picore pas vite ici."],
+    "depart": ["Rou-rouuu…", "Plus une miette."]
+  }
+}

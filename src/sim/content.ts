@@ -1,0 +1,121 @@
+// Assemble et vérifie le contenu du jeu à partir des fichiers de données.
+// Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
+import type { Content, EquipmentDef, NpcDef, ObjectiveDef, Rarete, StaffDef, Texts, VenueDef } from './types.ts';
+
+export interface RawNpc {
+  /** Nom du dossier dans src/content/npcs/ */
+  folder: string;
+  json: unknown;
+  spriteUrl?: string;
+}
+
+export interface RawContent {
+  equipment: unknown;
+  venues: unknown;
+  staff: unknown;
+  objectives: unknown;
+  texts: unknown;
+  npcs: RawNpc[];
+}
+
+const RARETES: Rarete[] = ['commun', 'rare', 'legendaire'];
+
+function isObj(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function strList(v: unknown): string[] | null {
+  return Array.isArray(v) && v.every((s) => typeof s === 'string') ? (v as string[]) : null;
+}
+
+/** Vérifie un client. Renvoie le client prêt à l'emploi, ou la liste des problèmes. */
+export function validateNpc(raw: RawNpc): { npc: NpcDef | null; errors: string[] } {
+  const where = `Client « ${raw.folder} » (src/content/npcs/${raw.folder}/npc.json)`;
+  const errors: string[] = [];
+  const j = raw.json;
+  if (!isObj(j)) return { npc: null, errors: [`${where} : le fichier n'est pas un objet JSON valide.`] };
+
+  const str = (k: string): string => {
+    const v = j[k];
+    if (typeof v !== 'string' || v.trim() === '') {
+      errors.push(`${where} : « ${k} » doit être un texte non vide.`);
+      return '';
+    }
+    return v;
+  };
+  const num = (k: string, min: number, max: number, def?: number): number => {
+    const v = j[k];
+    if (v === undefined && def !== undefined) return def;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) {
+      errors.push(`${where} : « ${k} » doit être un nombre entre ${min} et ${max} (reçu : ${JSON.stringify(v)}).`);
+      return min;
+    }
+    return v;
+  };
+
+  const id = str('id');
+  if (id && id !== raw.folder) errors.push(`${where} : « id » (${id}) doit être identique au nom du dossier (${raw.folder}).`);
+  const rarete = j['rarete'] as Rarete;
+  if (!RARETES.includes(rarete)) errors.push(`${where} : « rarete » doit être ${RARETES.join(', ')}.`);
+  const jeux = strList(j['jeuxPreferes'] ?? []);
+  if (!jeux) errors.push(`${where} : « jeuxPreferes » doit être une liste de textes, par exemple ["machine-a-sous"].`);
+
+  const rep = isObj(j['repliques']) ? j['repliques'] : {};
+  const lines = (k: string): string[] => {
+    const l = strList(rep[k] ?? []);
+    if (!l) errors.push(`${where} : « repliques.${k} » doit être une liste de textes.`);
+    return l ?? [];
+  };
+
+  const npc: NpcDef = {
+    id,
+    nom: str('nom'),
+    description: typeof j['description'] === 'string' ? j['description'] : '',
+    rarete,
+    lieuMin: num('lieuMin', 1, 6, 1),
+    qualiteMin: num('qualiteMin', 1, 5, 1),
+    poids: num('poids', 0, 1000),
+    budget: num('budget', 1, 1e12),
+    generosite: num('generosite', 0.01, 1000),
+    patience: num('patience', 5, 100000),
+    vitesse: num('vitesse', 0.1, 10),
+    jeuxPreferes: jeux ?? [],
+    comportement: typeof j['comportement'] === 'string' ? j['comportement'] : 'normal',
+    repliques: { arrivee: lines('arrivee'), attente: lines('attente'), depart: lines('depart') },
+  };
+  if (raw.spriteUrl) npc.sprite = raw.spriteUrl;
+  return errors.length ? { npc: null, errors } : { npc, errors };
+}
+
+function byId<T extends { id: string }>(list: unknown, what: string): Record<string, T> {
+  if (!Array.isArray(list)) throw new Error(`Le fichier ${what} doit contenir une liste.`);
+  const out: Record<string, T> = {};
+  for (const item of list as T[]) out[item.id] = item;
+  return out;
+}
+
+export function buildContent(raw: RawContent): Content {
+  const warnings: string[] = [];
+  const npcs: Record<string, NpcDef> = {};
+  for (const r of raw.npcs) {
+    const { npc, errors } = validateNpc(r);
+    warnings.push(...errors);
+    if (!npc) continue;
+    if (!npc.sprite) warnings.push(`Client « ${npc.id} » : sprite.png manquant, un personnage de secours sera affiché.`);
+    npcs[npc.id] = npc;
+  }
+  const content: Content = {
+    equipment: byId<EquipmentDef>(raw.equipment, 'equipment.json'),
+    venues: byId<VenueDef>(raw.venues, 'venues.json'),
+    staff: byId<StaffDef>(raw.staff, 'staff.json'),
+    npcs,
+    objectives: raw.objectives as ObjectiveDef[],
+    texts: raw.texts as Texts,
+    warnings,
+  };
+  for (const npc of Object.values(npcs))
+    for (const jeu of npc.jeuxPreferes)
+      if (!content.equipment[jeu])
+        warnings.push(`Client « ${npc.id} » : le jeu préféré « ${jeu} » n'existe pas (équipements : ${Object.keys(content.equipment).join(', ')}).`);
+  return content;
+}

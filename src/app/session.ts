@@ -1,0 +1,411 @@
+// La partie en cours : relie la simulation, la sauvegarde, l'affichage Phaser et les menus.
+import * as G from '../sim/game.ts';
+import { canPlace, findPlacement, footprintCells, rotatedSize, type Candidate, type PlacementCheck } from '../sim/grid.ts';
+import { formatMoney } from '../sim/format.ts';
+import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
+import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
+import { Store } from './store.ts';
+
+const SAVE_KEY = 'cave-a-vegas/sauvegarde';
+const BAD_SAVE_KEY = 'cave-a-vegas/sauvegarde-illisible';
+const SETTINGS_KEY = 'cave-a-vegas/options';
+
+export interface Settings {
+  son: boolean;
+  vibrations: boolean;
+}
+
+export type BuildState =
+  | { mode: 'off' }
+  | { mode: 'select'; selectedUid: number | null }
+  | {
+      mode: 'place';
+      defId: string;
+      x: number;
+      y: number;
+      rot: Rot;
+      movingUid: number | null;
+      check: PlacementCheck;
+      fromShop: boolean;
+    };
+
+export interface Toast {
+  id: number;
+  text: string;
+  kind: 'info' | 'erreur' | 'succes';
+}
+
+export type Panel = 'none' | 'boutique' | 'employes' | 'options';
+
+export class Session {
+  readonly content: Content;
+  state: GameState;
+  /** Incrémenté quand l'état change (les menus se redessinent). */
+  readonly version = new Store(0);
+  readonly build = new Store<BuildState>({ mode: 'off' });
+  readonly panel = new Store<Panel>('none');
+  readonly action = new Store<{ label: string; uid: number } | null>(null);
+  readonly toasts = new Store<Toast[]>([]);
+  readonly settings: Store<Settings>;
+  /** Direction du joystick tactile (-1..1). */
+  readonly stick = { dx: 0, dy: 0 };
+  /** Multiplicateur de vitesse (tests uniquement). */
+  speed = 1;
+
+  private acc = 0;
+  private listeners = new Set<(ev: SimEvent[]) => void>();
+  private toastId = 0;
+  private lastNotify = 0;
+
+  constructor(content: Content, storage: Storage | null = globalThis.localStorage ?? null) {
+    this.content = content;
+    this.storage = storage;
+    this.settings = new Store<Settings>(this.loadSettings());
+    this.state = this.loadOrCreate();
+  }
+
+  private storage: Storage | null;
+
+  // ---------- Boucle ----------
+
+  /** Avance le temps réel écoulé (secondes). Renvoie la fraction de pas restante pour lisser l'affichage. */
+  tick(realDt: number): { alpha: number; stepped: boolean } {
+    this.acc += Math.min(realDt, 0.25) * this.speed;
+    let stepped = false;
+    let n = 0;
+    const events: SimEvent[] = [];
+    while (this.acc >= G.DT && n < 200) {
+      events.push(...G.step(this.state, this.content));
+      this.acc -= G.DT;
+      stepped = true;
+      n++;
+    }
+    if (events.length) this.emit(events);
+    const now = performance.now();
+    if (now - this.lastNotify > 200) {
+      this.lastNotify = now;
+      this.refreshAction();
+      this.notify();
+    }
+    return { alpha: this.acc / G.DT, stepped };
+  }
+
+  onEvents(fn: (ev: SimEvent[]) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private emit(ev: SimEvent[]): void {
+    for (const e of ev) {
+      if (e.type === 'objective') {
+        const o = this.content.objectives[e.index];
+        if (o) this.toast(`Nouvel objectif : ${o.texte}`, 'succes');
+      }
+    }
+    for (const l of this.listeners) l(ev);
+  }
+
+  notify(): void {
+    this.version.update((v) => v + 1);
+  }
+
+  toast(text: string, kind: Toast['kind'] = 'info'): void {
+    const t = { id: ++this.toastId, text, kind };
+    this.toasts.update((l) => [...l.slice(-3), t]);
+    setTimeout(() => this.toasts.update((l) => l.filter((q) => q.id !== t.id)), 3200);
+  }
+
+  // ---------- Patron ----------
+
+  movePlayer(dx: number, dy: number): void {
+    G.movePlayer(this.state, this.content, dx, dy);
+  }
+
+  private refreshAction(): void {
+    if (this.build.get().mode !== 'off') {
+      this.action.set(null);
+      return;
+    }
+    const e = G.collectableNear(this.state, this.content);
+    const cur = this.action.get();
+    if (!e) {
+      if (cur) this.action.set(null);
+      return;
+    }
+    const label = `Ramasser ${formatMoney(e.pile)}`;
+    if (!cur || cur.uid !== e.uid || cur.label !== label) this.action.set({ label, uid: e.uid });
+  }
+
+  /** Bouton d'action (ou touche E / Espace). */
+  doAction(): void {
+    const e = G.collectableNear(this.state, this.content);
+    if (!e) return;
+    this.collect(e.uid);
+  }
+
+  collect(uid: number): void {
+    const ev: SimEvent[] = [];
+    if (G.collect(this.state, this.content, uid, 'patron', ev) > 0) {
+      this.emit(ev);
+      this.refreshAction();
+      this.notify();
+    }
+  }
+
+  // ---------- Achats et aménagement ----------
+
+  priceOf(defId: string): number {
+    return G.priceOf(this.state, this.content, defId);
+  }
+
+  shopItems() {
+    const v = G.venueOf(this.state, this.content);
+    return Object.values(this.content.equipment).filter((d) => d.lieux.includes(v.id));
+  }
+
+  openBuild(): void {
+    this.panel.set('none');
+    this.build.set({ mode: 'select', selectedUid: null });
+  }
+
+  closeBuild(): void {
+    this.build.set({ mode: 'off' });
+    this.notify();
+  }
+
+  startPlacing(defId: string, fromShop = true): void {
+    if (this.state.money < this.priceOf(defId)) {
+      this.toast('Pas assez d’argent', 'erreur');
+      return;
+    }
+    const v = G.venueOf(this.state, this.content);
+    const near: [number, number] = [Math.floor(this.state.player.x), Math.floor(this.state.player.y) - 2];
+    const spot = findPlacement(this.content, v, this.state.equipment, defId, near);
+    this.panel.set('none');
+    if (!spot) {
+      this.toast('Plus de place pour ça ! Déplace ou revends quelque chose.', 'erreur');
+      return;
+    }
+    this.build.set({ mode: 'place', ...spot, movingUid: null, check: { ok: true }, fromShop });
+  }
+
+  startMove(uid: number): void {
+    const e = this.state.equipment.find((q) => q.uid === uid);
+    if (!e) return;
+    this.build.set({ mode: 'place', defId: e.defId, x: e.x, y: e.y, rot: e.rot, movingUid: uid, check: { ok: true }, fromShop: false });
+  }
+
+  private recheck(b: Extract<BuildState, { mode: 'place' }>): BuildState {
+    const cand: Candidate = { defId: b.defId, x: b.x, y: b.y, rot: b.rot };
+    return { ...b, check: canPlace(this.content, G.venueOf(this.state, this.content), this.state.equipment, cand, b.movingUid ?? 0) };
+  }
+
+  /** Centre le fantôme sur la case visée. */
+  setGhostCell(cx: number, cy: number): void {
+    const b = this.build.get();
+    if (b.mode !== 'place') return;
+    const def = this.content.equipment[b.defId]!;
+    const [w, h] = rotatedSize(def, b.rot);
+    const x = cx - Math.floor((w - 1) / 2);
+    const y = cy - Math.floor((h - 1) / 2);
+    if (x === b.x && y === b.y) return;
+    this.build.set(this.recheck({ ...b, x, y }));
+  }
+
+  rotateGhost(): void {
+    const b = this.build.get();
+    if (b.mode !== 'place') return;
+    const def = this.content.equipment[b.defId]!;
+    const [w0, h0] = rotatedSize(def, b.rot);
+    const rot = ((b.rot + 1) % 4) as Rot;
+    const [w1, h1] = rotatedSize(def, rot);
+    // garde le même centre
+    const x = Math.round(b.x + (w0 - w1) / 2);
+    const y = Math.round(b.y + (h0 - h1) / 2);
+    let next = this.recheck({ ...b, rot, x, y });
+    if (next.mode === 'place' && !next.check.ok) {
+      // Ça ne rentre pas tel quel : on glisse vers l'emplacement libre le plus proche, même orientation.
+      const v = G.venueOf(this.state, this.content);
+      const spot = findPlacement(this.content, v, this.state.equipment, b.defId, [x + (w1 - 1) / 2, y + (h1 - 1) / 2], rot, b.movingUid ?? 0, true);
+      if (spot) next = this.recheck({ ...b, ...spot });
+    }
+    this.build.set(next);
+  }
+
+  confirmPlace(): void {
+    const b = this.build.get();
+    if (b.mode !== 'place') return;
+    const ev: SimEvent[] = [];
+    const cand: Candidate = { defId: b.defId, x: b.x, y: b.y, rot: b.rot };
+    const r = b.movingUid ? G.move(this.state, this.content, b.movingUid, b.x, b.y, b.rot, ev) : G.buy(this.state, this.content, cand, ev);
+    if (!r.ok) {
+      this.toast(r.reason ?? 'Impossible ici', 'erreur');
+      return;
+    }
+    this.emit(ev);
+    this.saveNow();
+    this.build.set(b.fromShop ? { mode: 'off' } : { mode: 'select', selectedUid: b.movingUid ?? this.state.equipment[this.state.equipment.length - 1]!.uid });
+    this.notify();
+  }
+
+  cancelPlace(): void {
+    const b = this.build.get();
+    if (b.mode !== 'place') return;
+    this.build.set(b.fromShop ? { mode: 'off' } : { mode: 'select', selectedUid: b.movingUid });
+  }
+
+  equipmentAt(cx: number, cy: number): number | null {
+    for (const e of this.state.equipment) {
+      const def = this.content.equipment[e.defId];
+      if (def && footprintCells(def, e.x, e.y, e.rot).some(([x, y]) => x === cx && y === cy)) return e.uid;
+    }
+    return null;
+  }
+
+  select(uid: number | null): void {
+    if (this.build.get().mode === 'select') this.build.set({ mode: 'select', selectedUid: uid });
+  }
+
+  rotateInPlace(uid: number): void {
+    const e = this.state.equipment.find((q) => q.uid === uid);
+    if (!e) return;
+    const def = this.content.equipment[e.defId]!;
+    const [w0, h0] = rotatedSize(def, e.rot);
+    const rot = ((e.rot + 1) % 4) as Rot;
+    const [w1, h1] = rotatedSize(def, rot);
+    const ev: SimEvent[] = [];
+    // Essaie plusieurs ancrages autour du centre actuel.
+    const bx = Math.round(e.x + (w0 - w1) / 2);
+    const by = Math.round(e.y + (h0 - h1) / 2);
+    let last: G.Result = { ok: false };
+    for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1], [-1, -1]] as const) {
+      last = G.move(this.state, this.content, uid, bx + dx, by + dy, rot, ev);
+      if (last.ok) break;
+    }
+    if (!last.ok) {
+      this.toast(`Impossible de pivoter ici : ${last.reason ?? ''}`, 'erreur');
+      return;
+    }
+    this.emit(ev);
+    this.saveNow();
+    this.notify();
+  }
+
+  sell(uid: number): void {
+    const ev: SimEvent[] = [];
+    const e = this.state.equipment.find((q) => q.uid === uid);
+    if (!e) return;
+    const value = G.resaleValue(e);
+    const r = G.sell(this.state, this.content, uid, ev);
+    if (!r.ok) return;
+    this.emit(ev);
+    this.toast(`Revendu pour ${formatMoney(value)}`, 'info');
+    this.select(null);
+    this.saveNow();
+    this.notify();
+  }
+
+  // ---------- Employés ----------
+
+  hire(id: string): void {
+    const ev: SimEvent[] = [];
+    const r = G.hire(this.state, this.content, id, ev);
+    if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
+    else {
+      this.emit(ev);
+      this.toast(`${this.content.staff[id]?.nom ?? 'Employé'} embauché !`, 'succes');
+      this.saveNow();
+    }
+    this.notify();
+  }
+
+  upgradeStaff(id: string): void {
+    const r = G.upgradeStaff(this.state, this.content, id);
+    if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
+    else this.saveNow();
+    this.notify();
+  }
+
+  // ---------- Sauvegarde ----------
+
+  private loadOrCreate(): GameState {
+    const text = this.safeGet(SAVE_KEY);
+    if (text) {
+      const r = deserialize(text, this.content);
+      if (r.ok) return r.state;
+      // On ne détruit jamais une sauvegarde : on la met de côté.
+      this.safeSet(BAD_SAVE_KEY, text);
+      queueMicrotask(() => this.toast(`Sauvegarde illisible (${r.error}). Nouvelle partie lancée, l'ancienne est mise de côté.`, 'erreur'));
+    }
+    return G.createGame(this.content, (Date.now() ^ (Math.random() * 1e9)) | 0);
+  }
+
+  saveNow(): void {
+    this.safeSet(SAVE_KEY, serialize(this.state, Date.now()));
+  }
+
+  startAutosave(): void {
+    setInterval(() => this.saveNow(), 10_000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this.saveNow();
+    });
+    window.addEventListener('pagehide', () => this.saveNow());
+  }
+
+  exportCode(): string {
+    return exportCode(this.state, Date.now());
+  }
+
+  importCode(code: string): boolean {
+    const r = importCode(code, this.content);
+    if (!r.ok) {
+      this.toast(r.error, 'erreur');
+      return false;
+    }
+    this.state = r.state;
+    this.build.set({ mode: 'off' });
+    this.saveNow();
+    this.emit([{ type: 'layout' }]);
+    this.toast('Partie importée !', 'succes');
+    this.notify();
+    return true;
+  }
+
+  resetGame(): void {
+    this.state = G.createGame(this.content, (Date.now() ^ (Math.random() * 1e9)) | 0);
+    this.build.set({ mode: 'off' });
+    this.saveNow();
+    this.emit([{ type: 'layout' }]);
+    this.notify();
+  }
+
+  private loadSettings(): Settings {
+    const def: Settings = { son: true, vibrations: true };
+    try {
+      return { ...def, ...JSON.parse(this.safeGet(SETTINGS_KEY) ?? '{}') };
+    } catch {
+      return def;
+    }
+  }
+
+  setSettings(s: Partial<Settings>): void {
+    this.settings.set({ ...this.settings.get(), ...s });
+    this.safeSet(SETTINGS_KEY, JSON.stringify(this.settings.get()));
+  }
+
+  private safeGet(k: string): string | null {
+    try {
+      return this.storage?.getItem(k) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private safeSet(k: string, v: string): void {
+    try {
+      this.storage?.setItem(k, v);
+    } catch {
+      // stockage plein ou interdit (navigation privée) : on continue sans planter
+    }
+  }
+}

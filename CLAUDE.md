@@ -1,0 +1,36 @@
+# De la cave à Vegas
+
+Jeu web de gestion de casino en pixel art (Phaser 4 + Preact + TypeScript strict). Cahier des charges complet : [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md). Le créateur n'est pas développeur : lui parler en français, simplement. Tous les textes du jeu sont en français.
+
+## Commandes
+
+- `npm run dev` : lance le jeu sur http://localhost:5173 (`?vitesse=10` accélère la simulation, en dev seulement)
+- `npm test` : tests Vitest (simulation, grille, sauvegarde, contenu, rythme)
+- `npm run build` : vérification des types puis version en ligne dans `dist/`
+- `npm run check` : avec `npm run dev` lancé, joue dans Chromium (PC + téléphone horizontal), captures dans `test-results/`
+- `npm run art` : génère les images provisoires manquantes (`-- --force` pour tout recréer)
+
+## Architecture
+
+- `src/sim/` : simulation pure, **sans Phaser ni DOM**. Pas fixe (`DT`), graine aléatoire stockée dans l'état. Toutes les règles du jeu sont ici.
+- `src/app/` : la partie en cours (`Session`) : relie simulation, sauvegarde (localStorage), Phaser et menus.
+- `src/game/` : affichage Phaser (salle, personnages, caméra) ; contrôles clavier/joystick ; sons.
+- `src/ui/` : menus Preact en HTML par-dessus le canevas.
+- `src/content/` : données (JSON). `npcs/<id>/npc.json` + `sprite.png`, détectés automatiquement.
+- `public/assets/` : images (remplacer une image = remplacer le fichier). `tools/` : générateur d'images, vérification navigateur.
+
+Phaser 4 (pas 3) : vérifier l'API dans `node_modules/phaser/types` ou `node_modules/phaser/skills/` avant d'utiliser un exemple. Imports relatifs avec extension `.ts` (les scripts de `tools/` tournent sous Node directement).
+
+## Règles à ne jamais enfreindre
+
+1. Le joueur gère, il ne parie jamais : ni mise, ni mini-jeu de casino, ni tirage de cartes ou de rouleaux affiché. Les équipements rapportent un revenu calculé, sans gain ni perte aléatoire.
+2. Aucun argent réel, ni achat intégré, ni publicité, ni loot box. Le hasard ne sert qu'aux arrivées de clients, aux événements et aux cartes bonus gratuites.
+3. Pas de faillite : l'argent ne descend jamais sous 0 et l'absence du joueur n'est jamais punie.
+4. Tout le contenu est dans des fichiers de données, pas dans le code.
+5. Chaque action fonctionne au tactile comme à la souris (boutons ≥ 44 px).
+
+## Habitudes
+
+- Équilibrer avec la simulation (test « rythme » dans `tests/sim.test.ts`, puis `npm run balance` en phase 3) plutôt qu'au jugé.
+- Changement du format de sauvegarde : incrémenter `STATE_VERSION` et ajouter une migration dans `src/sim/save.ts`.
+- Fin de phase : build + tests + `npm run check`, regarder les captures, commit, puis résumé au créateur.
