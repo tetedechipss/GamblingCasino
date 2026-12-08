@@ -1762,3 +1762,201 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   font-size: 13px;
   line-height: 1.15;
 }
+
+/* ---------- Lieux : mécanique, effets en cours, demandes ---------- */
+
+.status-col {
+  position: absolute;
+  top: calc(64px + var(--safe-t));
+  left: calc(8px + var(--safe-l));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: min(300px, 40vw);
+}
+
+.meca-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: bold;
+  padding: 5px 10px;
+  background: rgba(20, 12, 24, 0.86);
+  border-color: #6a4a20;
+}
+
+.meca-chip.actif {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.meca-chip.pret {
+  background: linear-gradient(180deg, #a03a8a, #6a2478);
+  border-color: var(--gold);
+  color: #fff6c8;
+}
+
+.meca-bar {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: #3a2a48;
+  overflow: hidden;
+}
+
+.meca-bar span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+
+.meca-pop {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  width: 260px;
+  font-weight: normal;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 2px solid #4a3a58;
+  border-radius: 10px;
+  padding: 8px 10px;
+  z-index: 2;
+}
+
+.effet-chip {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(20, 12, 24, 0.86);
+  border: 2px solid #3a8a5a;
+  color: #b8f0c8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.effet-chip.mauvais {
+  border-color: #a83a3a;
+  color: #ffb8b8;
+}
+
+.demande {
+  position: absolute;
+  right: calc(8px + var(--safe-r));
+  bottom: calc(10px + var(--safe-b));
+  width: min(360px, 48vw);
+  max-height: calc(100% - 90px - var(--safe-t));
+  overflow-y: auto;
+  pointer-events: auto;
+  background: rgba(36, 26, 44, 0.96);
+  border: 3px solid var(--gold);
+  border-radius: 14px;
+  padding: 8px 12px;
+  animation: pop 0.2s ease-out;
+}
+
+.demande.parrain {
+  border-color: #c4373b;
+  background: rgba(30, 14, 18, 0.96);
+}
+
+.demande h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--gold);
+}
+
+.demande p {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.demande-choix {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.demande-choix button {
+  font-size: 13px;
+  text-align: left;
+  padding: 6px 10px;
+}
+
+.demande-temps {
+  height: 5px;
+  border-radius: 3px;
+  background: #3a2a48;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.demande-temps span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transition: width 0.2s linear;
+}
+
+.thumb.emoji {
+  font-size: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hint.warn {
+  color: #ffb84a;
+}
+
+@media (max-height: 500px) {
+  .status-col {
+    top: calc(54px + var(--safe-t));
+  }
+  .meca-chip {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  .effet-chip {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+  .demande h3 {
+    font-size: 14px;
+  }
+  .demande p {
+    font-size: 12px;
+  }
+}
+
+/* ---------- Menu de test (développement seulement) ---------- */
+
+.menubar button.test-on {
+  border-color: #3ad8d8;
+  color: #9af0f0;
+}
+
+.row.wrap {
+  flex-wrap: wrap;
+}
+
+.test-menu select {
+  min-height: 44px;
+  font: inherit;
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 2px solid #4a3a58;
+  border-radius: 10px;
+  padding: 4px 8px;
+  max-width: 100%;
+}

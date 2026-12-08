@@ -1,10 +1,5 @@
 [
-  {
-    "id": "normal",
-    "nom": "Normal",
-    "description": "Entre, joue, paie, repart. Rien de spécial.",
-    "actif": true
-  },
+  {"id": "normal", "nom": "Normal", "description": "Entre, joue, paie, repart. Rien de spécial.", "actif": true},
   {
     "id": "amene-ami",
     "nom": "Amène un ami",
@@ -53,5 +48,31 @@
       "Erreur judiciaire ! J'appelle mon avocat !",
       "Lâchez-moi, c'est un costume de location !"
     ]
+  },
+  {
+    "id": "pourboire",
+    "nom": "Pourboire",
+    "description": "En repartant content (budget entièrement dépensé), il laisse un pourboire : « part » de son budget de départ, d'un coup.",
+    "joueur": "Laisse un pourboire en repartant content.",
+    "actif": true,
+    "part": 0.3,
+    "textes": ["Gardez la monnaie !", "Pour la maison !", "Un petit quelque chose pour le personnel.", "C'est cadeau. Enfin, c'est déductible."]
+  },
+  {
+    "id": "ambiance",
+    "nom": "Met l'ambiance",
+    "description": "Tant qu'il joue, les clients à moins de « rayon » cases perdent leur patience moins vite (« patience » : 0,3 = 30 % moins vite).",
+    "joueur": "Met l'ambiance : les clients autour de lui restent plus longtemps.",
+    "actif": true,
+    "rayon": 3,
+    "patience": 0.3
+  },
+  {
+    "id": "attire-foule",
+    "nom": "Attire la foule",
+    "description": "Tant qu'il est dans la salle, les arrivées de clients augmentent de « arrivees » (0,25 = +25 %), au plus le double avec plusieurs.",
+    "joueur": "Attire la foule : plus de clients arrivent tant qu'il est là.",
+    "actif": true,
+    "arrivees": 0.25
   }
 ]

@@ -27,9 +27,11 @@ import { computeQuality, decoTotals, layoutBonuses, rectOf, touching, type Layou
 import { checkMilestones } from './cards.ts';
 import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
+import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
+import { updateGerant } from './gerant.ts';
 import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 8;
+export const STATE_VERSION = 9;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -89,10 +91,15 @@ export function countOwned(s: GameState, defId: string): number {
   return s.equipment.filter((e) => e.defId === defId).length;
 }
 
+/** Multiplicateur des prix (équipements, employés) dans le lieu actuel. */
+export function multPrix(s: GameState, c: Content): number {
+  return venueOf(s, c).multPrix ?? 1;
+}
+
 export function priceOf(s: GameState, c: Content, defId: string): number {
   const def = c.equipment[defId];
   if (!def) return Infinity;
-  return Math.round(def.prix * PRICE_GROWTH ** countOwned(s, defId) * modsOf(s, c).prix);
+  return Math.round(def.prix * multPrix(s, c) * PRICE_GROWTH ** countOwned(s, defId) * modsOf(s, c).prix);
 }
 
 export function pileCap(s: GameState, c: Content, e: PlacedEquipment): number {
@@ -256,7 +263,12 @@ export function staffCount(s: GameState, id: string): number {
 export function hirePrice(s: GameState, c: Content, id: string): number {
   const def = c.staff[id];
   if (!def) return Infinity;
-  return Math.round(def.prix * def.multPrixEmbauche ** staffCount(s, id));
+  return Math.round(def.prix * multPrix(s, c) * def.multPrixEmbauche ** staffCount(s, id));
+}
+
+/** Cet employé peut-il être embauché dans ce lieu (le gérant n'arrive qu'à partir d'une certaine salle) ? */
+export function staffAvailable(s: GameState, c: Content, def: StaffDef): boolean {
+  return venueOf(s, c).numero >= (def.lieuMin ?? 1);
 }
 
 /** Nombre maximum d'employés de ce type (un croupier par table). */
@@ -283,7 +295,7 @@ export function staffUpgradePrice(s: GameState, c: Content, id: string): number 
   const def = c.staff[id];
   const lvl = staffLevel(s, id);
   if (!def || lvl >= def.niveauMax) return Infinity;
-  return Math.round(def.prixAmelioration * def.multPrixAmelioration ** (lvl - 1));
+  return Math.round(def.prixAmelioration * multPrix(s, c) * def.multPrixAmelioration ** (lvl - 1));
 }
 
 // ---------- Croupiers ----------
@@ -450,6 +462,13 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     paliersAtteints: 0,
     visites: {},
     fileArrivees: [],
+    effets: [],
+    demande: null,
+    reponse: null,
+    prochainEvenement: c.regles.evenements.premierApres,
+    derniersEvenements: [],
+    meca: newMecaState(venue),
+    gerant: { timer: 5, journal: [] },
     meta: newMeta(),
     stats: {
       totalEarned: 0,
@@ -468,14 +487,37 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
       nbJackpots: 0,
       grossesMises: 0,
       nbGrossesMises: 0,
+      fetes: 0,
+      faveurs: 0,
+      refus: 0,
+      pointes: 0,
+      spectacles: 0,
+      evenements: 0,
+      pourboires: 0,
+      achatsGerant: 0,
     },
   };
   for (const d of venue.equipementsDepart) s.equipment.push(newEquipment(s.nextUid++, d.id, d.x, d.y, d.rot, 0));
   return s;
 }
 
+/** Ce que le gérant peut acheter, dans l'ordre de ses priorités par défaut. */
+export const PRIORITES_GERANT = ['embaucher', 'ameliorer', 'jeux', 'emplacements', 'deco'] as const;
+
 export function newMeta(): Meta {
-  return { reputation: 0, reputationTotale: 0, arbre: {}, traits: [], offreTraits: null, demenagements: 0, arriveeLieu: 0, historique: [] };
+  return {
+    reputation: 0,
+    reputationTotale: 0,
+    arbre: {},
+    traits: [],
+    offreTraits: null,
+    demenagements: 0,
+    arriveeLieu: 0,
+    historique: [],
+    totaux: {},
+    fin: null,
+    gerant: { priorites: [...PRIORITES_GERANT], actives: Object.fromEntries(PRIORITES_GERANT.map((k) => [k, true])), reserve: true },
+  };
 }
 
 export function newEquipment(uid: number, defId: string, x: number, y: number, rot: Candidate['rot'], prixPaye: number): PlacedEquipment {
@@ -556,6 +598,7 @@ export function distanceTo(c: Content, e: PlacedEquipment, x: number, y: number)
 export function hire(s: GameState, c: Content, staffId: string, ev: SimEvent[] = []): Result {
   const def = c.staff[staffId];
   if (!def) return { ok: false, reason: 'Employé inconnu' };
+  if (!staffAvailable(s, c, def)) return { ok: false, reason: `Disponible à partir de « ${c.venues[Object.keys(c.venues).find((k) => c.venues[k]!.numero === def.lieuMin) ?? '']?.nom ?? 'plus tard'} »` };
   if (staffCount(s, staffId) >= staffMax(s, c, def))
     return { ok: false, reason: def.tache === 'distribuer' ? 'Un croupier par table : achète une table de plus' : 'Déjà embauché' };
   const price = hirePrice(s, c, staffId);
@@ -571,7 +614,7 @@ export function hire(s: GameState, c: Content, staffId: string, ev: SimEvent[] =
 /** Employé offert (arbre de Réputation) : arrive par la porte, sans payer. */
 export function hireFree(s: GameState, c: Content, staffId: string): boolean {
   const def = c.staff[staffId];
-  if (!def || staffCount(s, staffId) >= staffMax(s, c, def)) return false;
+  if (!def || !staffAvailable(s, c, def) || staffCount(s, staffId) >= staffMax(s, c, def)) return false;
   const v = venueOf(s, c);
   const door = center(doorCell(v));
   s.staff.push({ uid: s.nextUid++, id: staffId, x: door.x, y: door.y, path: [entranceCell(v)], targetUid: null, timer: 0, facing: 1, sit: 0 });
@@ -749,8 +792,11 @@ function chooseSeat(s: GameState, npc: NpcDef, free: { uid: number; index: numbe
   return seat ? { uid: seat.uid, index: seat.index } : null;
 }
 
-/** Un client arrive (au hasard parmi ceux du lieu, ou `forced` pour une visite). */
-function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string): void {
+/**
+ * Un client arrive : au hasard parmi ceux du lieu, ou `forced` pour une visite (« * » = au hasard, mais il entre même si c'est plein).
+ * Renvoie le client, ou null si personne n'est entré.
+ */
+export function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string): Client | null {
   const v = venueOf(s, c);
   const m = modsOf(s, c);
   const stars = quality(s, c).stars;
@@ -762,14 +808,16 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string):
       n.lieux.includes(v.numero) &&
       n.qualiteMin <= stars &&
       (!n.jeuxExclusifs || n.jeuxPreferes.some((g) => games.has(g))) &&
-      (n.comportement !== 'nocturne' || dark),
+      (n.comportement !== 'nocturne' || dark) &&
+      (n.comportement !== 'tricheur' || !m.sansTricheur),
   );
-  const npc = (forced ? c.npcs[forced] : undefined) ?? pickWeighted(s, eligible, (n) => n.poids * (n.rarete === 'commun' ? 1 : m.rares));
-  if (!npc) return;
+  const npc =
+    (forced && forced !== '*' ? c.npcs[forced] : undefined) ?? pickWeighted(s, eligible, (n) => n.poids * (n.rarete === 'commun' ? 1 : m.rares));
+  if (!npc) return null;
   // Une place assise, sinon (carte « Tout le monde debout ») une place debout près d'une table.
   const seat = chooseSeat(s, npc, freeSeats(s, c)) ?? (m.debout > 0 ? chooseSeat(s, npc, freeSeats(s, c, true)) : null);
   // Tout est pris et assez de monde se balade déjà : personne n'entre.
-  if (!seat && !forced && flaneurs(s) >= maxFlaneurs(s, c)) return; // (une visite en car entre quand même)
+  if (!seat && !forced && flaneurs(s) >= maxFlaneurs(s, c)) return null; // (une visite en car entre quand même)
   const door = center(doorCell(v));
   const cl: Client = {
     id: s.nextUid++,
@@ -814,7 +862,7 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string):
         const line = pick(s, npc.repliques.arrivee);
         if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
       }
-      return;
+      return cl;
     }
   }
   // Aucune place pour l'instant : il se balade près des jeux en attendant qu'une place se libère.
@@ -822,6 +870,34 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string):
   cl.phase = 'flane';
   cl.path = [entranceCell(v)];
   cl.timer = 0;
+  return cl;
+}
+
+/** Clients qui mettent l'ambiance (comportement « ambiance »), assis à jouer : recalculés à chaque pas. */
+let ambiance: { x: number; y: number; rayon: number; patience: number }[] = [];
+
+function updateAmbiance(s: GameState, c: Content): void {
+  ambiance = [];
+  const def = c.comportements['ambiance'];
+  if (!def?.actif) return;
+  for (const q of s.clients)
+    if (q.phase === 'joue' && c.npcs[q.npcId]?.comportement === 'ambiance') ambiance.push({ x: q.x, y: q.y, rayon: def.rayon ?? 3, patience: def.patience ?? 0.3 });
+}
+
+/** Patience perdue moins vite près d'un client qui met l'ambiance (1 = sans effet). */
+function ambianceAt(cl: Client): number {
+  let k = 1;
+  for (const a of ambiance) if (dist(a, cl) <= a.rayon && (a.x !== cl.x || a.y !== cl.y)) k = Math.max(k, 1 + a.patience);
+  return k;
+}
+
+/** Arrivées en plus grâce aux clients qui attirent la foule (comportement « attire-foule »), au plus le double. */
+export function foule(s: GameState, c: Content): number {
+  const def = c.comportements['attire-foule'];
+  if (!def?.actif) return 1;
+  let k = 0;
+  for (const q of s.clients) if (q.phase !== 'depart' && c.npcs[q.npcId]?.comportement === 'attire-foule') k += def.arrivees ?? 0.2;
+  return 1 + Math.min(1, k);
 }
 
 /** Clients qui se baladent en attendant une place. */
@@ -1033,7 +1109,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   }
   const e = cl.seat && s.equipment.find((q) => q.uid === cl.seat!.uid);
   // Assis, la patience dépend aussi de ce qu'il y a autour (bar, toilettes…).
-  const calm = (e && cl.phase !== 'vers-place' ? layoutBonus(s, c, e.uid).patience : 1) * modsOf(s, c).patience;
+  const calm = (e && cl.phase !== 'vers-place' ? layoutBonus(s, c, e.uid).patience : 1) * modsOf(s, c).patience * (ambiance.length ? ambianceAt(cl) : 1);
   cl.patience -= (dt * (cl.assoiffe ? c.regles.soif.vidage : 1)) / calm;
   if (cl.phase === 'vers-place') {
     if (walk(cl, speed, dt)) {
@@ -1137,8 +1213,9 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
 
   if (cl.budget <= 1e-6) {
     s.stats.clientsServed++;
-    // Client content : il fait parfois venir quelqu'un (carte « Bouche-à-oreille »).
+    // Client content : il fait parfois venir quelqu'un (carte « Bouche-à-oreille »), laisse un pourboire, fait monter la fête…
     bringFriend(s, c, modsOf(s, c).boucheAOreille);
+    onClientContent(s, c, cl, npc, ev);
     if (random(s) < 0.45) {
       const line = pick(s, npc.repliques.depart);
       if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
@@ -1881,6 +1958,11 @@ export function objectiveDone(s: GameState, c: Content, index: number): boolean 
       return venueOf(s, c).numero >= o.cible;
     case 'etoiles':
       return quality(s, c).stars >= o.cible;
+    case 'stat':
+      return ((s.stats as unknown as Record<string, number>)[o.stat] ?? 0) >= o.cible;
+    case 'gagne':
+    case 'fin':
+      return s.stats.totalEarned >= o.cible;
     case 'jamais':
       return false;
   }
@@ -1888,6 +1970,11 @@ export function objectiveDone(s: GameState, c: Content, index: number): boolean 
 
 export function checkObjectives(s: GameState, c: Content, ev: SimEvent[]): void {
   while (s.objectiveIndex < c.objectives.length && objectiveDone(s, c, s.objectiveIndex)) {
+    // dernier objectif : la fin du voyage (une seule fois)
+    if (c.objectives[s.objectiveIndex]?.type === 'fin' && !s.meta.fin) {
+      s.meta.fin = { temps: s.time, vue: false };
+      ev.push({ type: 'fin' });
+    }
     s.objectiveIndex++;
     ev.push({ type: 'objective', index: s.objectiveIndex });
   }
@@ -1907,12 +1994,16 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
   s.spawnTimer -= dt;
   if (s.spawnTimer <= 0) {
     const seats = totalSeats(s, c);
-    const rate = (v.arrivees.base + v.arrivees.parPlace * seats) * attractivite(s, c) * modsOf(s, c).arrivees;
+    const rate = (v.arrivees.base + v.arrivees.parPlace * seats) * attractivite(s, c) * modsOf(s, c).arrivees * foule(s, c);
     s.spawnTimer = (1 / rate) * randRange(s, 0.6, 1.4);
     if (s.clients.length < seats + v.arrivees.maxEnSalleEnPlus) spawnClient(s, c, ev);
   }
 
   updateVisits(s, c, dt, ev);
+  updateEffets(s, c, dt, ev);
+  updateMecanique(s, c, dt, ev);
+  updateDemandes(s, c, dt, ev);
+  updateAmbiance(s, c);
 
   for (const m of s.staff) {
     if (m.escorte != null) continue; // occupé à traîner un tricheur dehors
@@ -1921,6 +2012,7 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
     else if (tache === 'distribuer') updateDealer(s, c, m, dt);
     else if (tache === 'reparer') updateRepairer(s, c, m, dt, ev);
     else if (tache === 'servir') updateWorker(s, c, m, dt, clientTask(s, c, m, isThirsty, (cl) => serve(s, c, cl, m.uid, ev)));
+    else if (tache === 'gerer') updateGerant(s, c, m, dt, ev);
     else if (tache === 'expulser')
       updateWorker(
         s,

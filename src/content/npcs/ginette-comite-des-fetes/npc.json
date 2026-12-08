@@ -1,0 +1,38 @@
+{
+  "id": "ginette-comite-des-fetes",
+  "nom": "Ginette du Comité des Fêtes",
+  "description": "Présidente, trésorière et unique membre du comité. Elle a toujours une quiche sur elle.",
+  "lieux": [3],
+  "qualiteMin": 1,
+  "poids": 10,
+  "budget": 60,
+  "generosite": 1.1,
+  "patience": 120,
+  "vitesse": 1.2,
+  "jeuxPreferes": ["machine-terroir", "machine-a-sous"],
+  "jeuxExclusifs": false,
+  "comportement": "ambiance",
+  "grosseMise": 0.03,
+  "repliques": {
+    "arrivee": ["Qui veut faire la chenille ?!", "Coucou tout le monde ! J'ai apporté une quiche !"],
+    "attente": ["Allez, on se bouge, c'est la fête !", "Je vous ai gardé une part de quiche.", "Il manque des guirlandes, ici."],
+    "depart": ["Je file, j'ai la tombola à préparer !", "Bisous à tous, et rangez les chaises !"],
+    "jackpot": ["Youpi ! Tournée de quiche pour tout le monde !", "C'est pour le comité, ça !"],
+    "grossePerte": ["La caisse du comité !!!", "Adieu le voyage à Lourdes !"],
+    "jackpotVoisin": ["Bravo ! On fait la chenille ?", "Ça mérite un lâcher de ballons !"],
+    "sortie": ["Je dirai au comité que c'était pour la bonne cause.", "On fera une vente de gâteaux pour rembourser."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0c8a0",
+    "cheveux": "#c8c0c8",
+    "coiffure": "chignon",
+    "habit": "normal",
+    "haut": "#e87ab0",
+    "bas": "#5a3a6a",
+    "motif": "fleurs",
+    "lunettes": "rondes",
+    "collier": "#f4f0e6",
+    "accessoire": "sac"
+  }
+}

@@ -6,11 +6,14 @@ import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
 import { chooseCard } from '../sim/cards.ts';
 import { buyNode, demenager, moveStatus, nextVenue, traitOffer } from '../sim/progression.ts';
 import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
+import { answerDemande, launchSpectacle } from '../sim/mecaniques.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
 import { Store } from './store.ts';
 import { sfx } from '../game/sfx.ts';
 
 const SAVE_KEY = 'cave-a-vegas/sauvegarde';
+/** Menu de test (sur l'ordinateur du créateur seulement) : sauvegarde à part, la vraie partie n'est jamais touchée. */
+export const TEST_SAVE_KEY = 'cave-a-vegas/sauvegarde-test';
 const BAD_SAVE_KEY = 'cave-a-vegas/sauvegarde-illisible';
 const SETTINGS_KEY = 'cave-a-vegas/options';
 
@@ -46,7 +49,7 @@ export interface Toast {
 /** Fenêtre au milieu de l'écran : « Tu peux déménager ! » ou « Veuillez ouvrir votre paquet ». */
 export type Popup = 'demenager' | 'paquet' | null;
 
-export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'demenager' | 'options';
+export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'demenager' | 'options' | 'spectacles' | 'test';
 
 export class Session {
   readonly content: Content;
@@ -62,6 +65,8 @@ export class Session {
   /** Fenêtre « Pendant ton absence… » (null = fermée). */
   readonly absence = new Store<Absence | null>(null);
   readonly popup = new Store<Popup>(null);
+  /** Écran de fin du voyage (Las Vegas) ouvert. */
+  readonly fin = new Store(false);
   /** L'onglet Cartes ouvre le paquet tout de suite (bouton « Ouvrir » de la fenêtre du paquet). */
   ouvrirPaquet = false;
   /** Paquets déjà annoncés par la fenêtre (on n'annonce que les nouveaux). */
@@ -87,9 +92,13 @@ export class Session {
   private toastId = 0;
   private lastNotify = 0;
 
-  constructor(content: Content, storage: Storage | null = globalThis.localStorage ?? null) {
+  /** Clé de la sauvegarde (la partie de test a la sienne). */
+  readonly saveKey: string;
+
+  constructor(content: Content, storage: Storage | null = globalThis.localStorage ?? null, saveKey = SAVE_KEY) {
     this.content = content;
     this.storage = storage;
+    this.saveKey = saveKey;
     this.settings = new Store<Settings>(this.loadSettings());
     this.state = this.loadOrCreate();
     this.paquetsVus = this.paquets();
@@ -160,6 +169,20 @@ export class Session {
         const cl = this.state.clients.find((q) => q.id === e.clientId);
         const nom = (cl && this.content.npcs[cl.npcId]?.nom) ?? 'Un client';
         this.toast(`Grosse mise ! ${nom} a tout misé… et tout perdu : +${formatMoney(e.amount)} pour le casino.`, 'succes');
+      } else if (e.type === 'meca') {
+        this.toast(e.texte, e.quoi === 'fin' ? 'info' : 'succes');
+        if (e.quoi === 'debut') sfx.fete();
+        else if (e.quoi === 'parrain') sfx.parrain();
+        else if (e.quoi === 'cadeau') sfx.buy();
+      } else if (e.type === 'demande') {
+        sfx.demande();
+      } else if (e.type === 'reponse') {
+        this.toast(`${e.titre} : ${e.texte}`, e.bon ? 'succes' : 'info');
+      } else if (e.type === 'fin') {
+        this.popup.set(null);
+        this.panel.set('none');
+        this.fin.set(true);
+        sfx.fin();
       }
     }
     for (const l of this.listeners) l(ev);
@@ -495,6 +518,29 @@ export class Session {
     this.notify();
   }
 
+  // ---------- Événements, faveurs, spectacles ----------
+
+  answerDemande(index: number): void {
+    const ev: SimEvent[] = [];
+    const r = answerDemande(this.state, this.content, index, ev);
+    if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
+    this.emit(ev);
+    this.saveNow();
+    this.notify();
+  }
+
+  launchSpectacle(id: string): void {
+    const ev: SimEvent[] = [];
+    const r = launchSpectacle(this.state, this.content, id, ev);
+    if (!r.ok) {
+      this.toast(r.reason ?? 'Impossible', 'erreur');
+      sfx.error();
+    } else this.panel.set('none');
+    this.emit(ev);
+    this.saveNow();
+    this.notify();
+  }
+
   // ---------- Employés ----------
 
   hire(id: string): void {
@@ -519,7 +565,7 @@ export class Session {
   // ---------- Sauvegarde ----------
 
   private loadOrCreate(): GameState {
-    const text = this.safeGet(SAVE_KEY);
+    const text = this.safeGet(this.saveKey);
     if (text) {
       const r = deserialize(text, this.content);
       if (r.ok) {
@@ -529,14 +575,14 @@ export class Session {
         return r.state;
       }
       // On ne détruit jamais une sauvegarde : on la met de côté.
-      this.safeSet(BAD_SAVE_KEY, text);
+      this.safeSet(this.saveKey === SAVE_KEY ? BAD_SAVE_KEY : `${this.saveKey}-illisible`, text);
       queueMicrotask(() => this.toast(`Sauvegarde illisible (${r.error}). Nouvelle partie lancée, l'ancienne est mise de côté.`, 'erreur'));
     }
     return G.createGame(this.content, (Date.now() ^ (Math.random() * 1e9)) | 0);
   }
 
   saveNow(): void {
-    this.safeSet(SAVE_KEY, serialize(this.state, Date.now()));
+    this.safeSet(this.saveKey, serialize(this.state, Date.now()));
   }
 
   startAutosave(): void {
@@ -575,6 +621,23 @@ export class Session {
     this.toast('Partie importée !', 'succes');
     this.notify();
     return true;
+  }
+
+  /** Remplace la partie (menu de test) : l'affichage se met à jour. */
+  replaceState(state: GameState, events: SimEvent[] = []): void {
+    this.state = state;
+    this.build.set({ mode: 'off' });
+    this.popup.set(null);
+    this.paquetsVus = this.paquets();
+    this.saveNow();
+    this.emit([{ type: 'layout' }, ...events]);
+    this.notify();
+  }
+
+  /** Fait passer des événements de la simulation à l'affichage (menu de test). */
+  pushEvents(events: SimEvent[]): void {
+    this.emit(events);
+    this.notify();
   }
 
   resetGame(): void {

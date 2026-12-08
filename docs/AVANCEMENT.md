@@ -132,3 +132,26 @@ Notes :
 - [x] 6. Client ruiné : il reste par terre jusqu'à ce que le videur marche jusqu'à lui, ou que le joueur amène le patron à côté (plus de téléportation) ; seul au bout de 30 s
 
 Notes : durées dans `regles.json` (`jackpot.criPatron`, `jackpot.koPatron`, `jackpot.course`, `grosseMise.duree`, `grosseMise.ko`, `grosseMise.courseePatron`, `grosseMise.attenteSol`). Sauvegarde v8.
+
+# Avancement de la phase 4
+
+Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, gérant, sons et musique, fin à Las Vegas, équilibrage, performance. Après chaque étape : tests, commit, mise à jour de ce fichier.
+
+## Socle commun (fait avec le lieu 3)
+
+- [x] Effets temporaires (`s.effets`) : servent aux fêtes, événements, faveurs, heures de pointe, spectacles ; affichés en pastilles à gauche (vert = bon, rouge = mauvais)
+- [x] Demandes à choix (événements et faveurs du parrain) : carte en bas à droite, **le jeu continue**, choix par défaut automatique au bout de 30 s (`regles.json` → `evenements`)
+- [x] Prix qui grandissent avec le lieu : `multPrix` dans `venues.json` (les revenus grandissent déjà avec `multiplicateur`)
+- [x] Employés réservés à certains lieux : `lieuMin` dans `staff.json`
+- [x] Nouveaux effets de clients : `pourboire`, `ambiance`, `attire-foule` (`comportements.json`)
+- [x] Nouveaux types d'objectifs : `stat` (ex. organiser une fête), `gagne`, `fin`
+- [x] Sauvegarde v9 (les anciennes sont mises à jour toutes seules)
+- [x] **Menu de test** (🧪, seulement avec `npm run dev`, absent de la version en ligne) : aller dans n'importe quel lieu, donner de l'argent, déclencher un événement ou la mécanique du lieu, faire venir 60 clients, remplir la salle, vitesse ×10. Il passe sur une **sauvegarde séparée** (adresse avec `?test=1`) : la vraie partie n'est jamais touchée.
+
+## Lieu 3 — Salle des fêtes de Saint-Glinglin (petite ville)
+
+- [x] 28 × 16 cases, parquet de gymnase, guirlandes de fanions, néons ; 5 salles voisines (vestiaire, buvette, scène, cuisine, bureau du maire)
+- [x] Équipements : **Roue de la kermesse** (grande table, jackpot), **Machine du terroir** (machine à sous, saucisson-fromage-vin), **Barbe à papa** (décoration, clients plus patients autour)
+- [x] Clients : **Monsieur le Maire** (pourboire quand il repart content), **Ginette du Comité des Fêtes** (met l'ambiance : voisins plus patients), **Le Facteur Curieux** (amène des amis)
+- [x] Mécanique : **Fête au village** — tous les 30 clients contents, 1 minute de fête (×2,5 arrivées, clients plus patients et plus généreux, 6 villageois d'un coup)
+- [x] Objectifs : déménager à Saint-Glinglin, acheter la roue, organiser une fête, 3 étoiles

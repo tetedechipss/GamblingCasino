@@ -80,12 +80,56 @@ export function demenager(s: GameState, c: Content, traitId: string | null, ev: 
     demenagements: s.meta.demenagements + 1,
     arriveeLieu: s.time,
     historique: [...s.meta.historique, { lieu: s.venueId, duree: s.time - s.meta.arriveeLieu, gagne: s.stats.totalEarned }],
+    totaux: addTotaux(s.meta.totaux, s.stats),
+    gerant: { ...s.meta.gerant, priorites: [...s.meta.gerant.priorites], actives: { ...s.meta.gerant.actives } },
   };
   const m = modsOf(n, c);
   n.money = st.next.argentDepart + Math.round(m.argentDepart * st.next.multiplicateur);
   for (const id of m.employesOfferts) hireFree(n, c, id);
   checkObjectives(n, c, ev);
   return { ok: true, state: n };
+}
+
+/**
+ * Arrivée directe dans un lieu, sans conditions (menu de test, équilibrage lieu par lieu) :
+ * on garde la collection, les cartes, la Réputation et les traits, comme un vrai déménagement.
+ */
+export function arriverDirectement(s: GameState, c: Content, venueId: string): GameState {
+  const v = c.venues[venueId];
+  if (!v) throw new Error(`Lieu inconnu : ${venueId}`);
+  const n = createGame(c, s.rng, venueId);
+  n.time = s.time;
+  n.nextUid = Math.max(n.nextUid, s.nextUid);
+  n.seen = { ...s.seen };
+  n.cartes = [...s.cartes];
+  n.meta = {
+    ...s.meta,
+    arbre: { ...s.meta.arbre },
+    traits: [...s.meta.traits],
+    offreTraits: null,
+    arriveeLieu: s.time,
+    totaux: addTotaux(s.meta.totaux, s.stats),
+  };
+  // objectifs : on reprend à celui qui suit l'arrivée dans ce lieu
+  const i = c.objectives.findIndex((o) => o.type === 'lieu' && o.cible === v.numero);
+  n.objectiveIndex = i >= 0 ? i + 1 : s.objectiveIndex;
+  const m = modsOf(n, c);
+  n.money = v.argentDepart + Math.round(m.argentDepart * v.multiplicateur);
+  for (const id of m.employesOfferts) hireFree(n, c, id);
+  checkObjectives(n, c, []);
+  return n;
+}
+
+/** Additionne les statistiques d'un lieu aux totaux des lieux précédents. */
+export function addTotaux(totaux: Record<string, number>, stats: GameState['stats']): Record<string, number> {
+  const out = { ...totaux };
+  for (const [k, v] of Object.entries(stats)) if (typeof v === 'number' && k !== 'incomeRate' && k !== 'ramassageCaissiers') out[k] = (out[k] ?? 0) + v;
+  return out;
+}
+
+/** Statistiques de tout le voyage : lieux quittés + lieu actuel. */
+export function totauxVoyage(s: GameState): Record<string, number> {
+  return addTotaux(s.meta.totaux, s.stats);
 }
 
 // ---------- Arbre de Réputation ----------

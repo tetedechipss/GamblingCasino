@@ -829,6 +829,7 @@ function Composer({ spec, onChange }: { spec: CharSpec; onChange: (s: CharSpec) 
         {choice('accessoire', 'Accessoire', 'aucun')}
         {optional('cravate', 'Cravate', '#c4373b')}
         {optional('collier', 'Collier', '#f8d870')}
+        {choice('echarpe', 'Écharpe', 'aucune')}
         {optional('barbe', 'Barbe', '#4a2a18')}
         {optional('moustache', 'Moustache', '#4a2a18')}
         {optional('cape', 'Cape', '#141018')}

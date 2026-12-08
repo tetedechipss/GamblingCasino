@@ -10,7 +10,7 @@ export interface CharSpec {
   tete?: 'humain' | 'pigeon' | 'raton' | 'alien' | 'baleine' | 'casque';
   peau: string;
   cheveux?: string;
-  coiffure: 'court' | 'chignon' | 'chauve' | 'tonsure' | 'long' | 'gomina' | 'afro' | 'locks' | 'herisse' | 'degarni';
+  coiffure: 'court' | 'chignon' | 'chauve' | 'tonsure' | 'long' | 'gomina' | 'afro' | 'locks' | 'herisse' | 'degarni' | 'banane';
   habit?: 'normal' | 'costume' | 'cuir' | 'survetement' | 'capuche' | 'haillons' | 'fourrure' | 'thobe' | 'robe' | 'imper' | 'armure';
   /** Ancienne écriture de habit: 'robe'. */
   robe?: boolean;
@@ -18,7 +18,9 @@ export interface CharSpec {
   bas: string;
   motif?: 'aucun' | 'fleurs' | 'rayures' | 'fines-rayures' | 'carreaux';
   cape?: string;
-  chapeau?: 'aucun' | 'visiere' | 'casquette-envers' | 'feutre' | 'haut-de-forme' | 'bonnet' | 'bonnet-rasta' | 'bandana' | 'keffieh' | 'casque-moto';
+  chapeau?: 'aucun' | 'visiere' | 'casquette-envers' | 'feutre' | 'haut-de-forme' | 'bonnet' | 'bonnet-rasta' | 'bandana' | 'keffieh' | 'casque-moto' | 'voile' | 'couronne';
+  /** Écharpe en travers du torse (maire, miss…). */
+  echarpe?: 'aucune' | 'tricolore' | 'miss' | 'doree';
   chapeauCouleur?: string;
   lunettes?: 'aucune' | 'rondes' | 'soleil';
   cravate?: string;
@@ -47,7 +49,10 @@ export interface CharSpec {
     | 'telephone'
     | 'epee'
     | 'appareil-photo'
-    | 'yeux-caches';
+    | 'yeux-caches'
+    | 'bouquet'
+    | 'cafe'
+    | 'baguette';
   pointInterrogation?: boolean;
 }
 
@@ -65,6 +70,7 @@ export const CHOIX = {
     degarni: 'Dégarni',
     tonsure: 'Tonsure',
     chauve: 'Chauve',
+    banane: 'Banane (rock)',
   },
   habit: {
     normal: 'Haut + pantalon',
@@ -91,7 +97,10 @@ export const CHOIX = {
     bandana: 'Bandana',
     keffieh: 'Keffieh',
     'casque-moto': 'Casque de moto',
+    voile: 'Voile de mariée',
+    couronne: 'Couronne',
   },
+  echarpe: { aucune: 'Aucune', tricolore: 'Tricolore (maire)', miss: 'Miss (rose)', doree: 'Dorée' },
   lunettes: { aucune: 'Aucunes', rondes: 'Rondes', soleil: 'De soleil' },
   accessoire: {
     aucun: 'Aucun',
@@ -109,6 +118,9 @@ export const CHOIX = {
     epee: 'Épée',
     'appareil-photo': 'Appareil photo',
     'yeux-caches': "Yeux cachés dans l'habit",
+    bouquet: 'Bouquet de fleurs',
+    cafe: 'Gobelet de café',
+    baguette: 'Baguette magique',
   },
 } as const;
 
@@ -292,6 +304,15 @@ function drawBody(p: Pix, s: CharSpec, pose: Pose): void {
     const c = hex(s.collier);
     for (let x = 14; x <= 19; x++) p.set(x, y0 + (x === 14 || x === 19 ? 0 : 1), c);
   }
+  if (s.echarpe && s.echarpe !== 'aucune') {
+    // en travers, de l'épaule à la hanche
+    const bands = s.echarpe === 'tricolore' ? ['#2a4ab8', '#f4f4f8', '#d83a3a'] : s.echarpe === 'miss' ? ['#f080c0', '#f8b0dc', '#f080c0'] : ['#e8c040', '#f8e080', '#c89a28'];
+    for (let i = 0; i < 7; i++) {
+      const c = hex(bands[Math.min(2, Math.floor((i * 3) / 7))]!);
+      p.set(13 + i, y0 + i, c);
+      p.set(14 + i, y0 + i, c);
+    }
+  }
   // bras
   const skin = hex(s.peau);
   const sleeve = habit === 'armure' ? shade(top, 0.1) : top;
@@ -366,6 +387,21 @@ function drawBody(p: Pix, s: CharSpec, pose: Pose): void {
       p.set(19, y0 + 4, hex('#8fd3ff'));
       p.set(17, y0 + 3, hex('#d8d8e0'));
       break;
+    case 'bouquet':
+      p.rect(21, y0 + 4, 1, 4, hex('#3a8a3a'));
+      for (const [x, y, c] of [[20, y0 + 2, '#e84a6a'], [22, y0 + 2, '#f4f0e6'], [21, y0 + 1, '#f0d040'], [23, y0 + 3, '#e87ab8']] as const) p.ellipse(x + 0.5, y + 0.5, 1.2, 1.2, hex(c));
+      break;
+    case 'cafe':
+      p.rect(21, y0 + 3, 3, 4, hex('#f4f0e6'));
+      p.rect(21, y0 + 4, 3, 1, hex('#6a4428'));
+      p.rect(21, y0 + 2, 3, 1, hex('#2a2a2a'));
+      break;
+    case 'baguette':
+      p.line(21, y0 + 6, 24, y0 + 1, hex('#1a1a1a'));
+      p.set(24, y0, hex('#f8f0a0'));
+      p.set(25, y0 + 1, hex('#f8f0a0'));
+      p.set(23, y0 - 1, hex('#ffffff'));
+      break;
     case 'yeux-caches': {
       // un deuxième raton jette un œil entre deux boutons
       const fur = hex('#8a8a94');
@@ -435,6 +471,14 @@ function drawHair(p: Pix, s: CharSpec, cy: number, hair: RGBA, skin: RGBA): void
     case 'chauve':
       p.set(17, cy - 5, shade(skin, 0.4));
       p.set(18, cy - 5, shade(skin, 0.4));
+      break;
+    case 'banane':
+      // grosse banane gominée qui avance au-dessus du front
+      p.ellipse(15, cy - 4, 8.5, 4, hair);
+      p.rect(8, cy - 3, 4, 6, hair);
+      p.ellipse(20, cy - 7, 5, 3, hair);
+      p.line(16, cy - 8, 23, cy - 7, shade(hair, 0.35));
+      p.rect(11, cy + 1, 1, 4, hair); // rouflaquette
       break;
   }
 }
@@ -672,6 +716,22 @@ function drawHat(p: Pix, s: CharSpec, cy: number): void {
       p.rect(7, cy - 1, 1, 10, shade(cloth, -0.12));
       p.rect(12, cy - 2, 1, 9, shade(cloth, -0.2)); // pli le long de la joue
       p.rect(8, cy - 6, 16, 2, hex('#1a1418'));
+      break;
+    }
+    case 'voile': {
+      const v: RGBA = [248, 248, 255, 200];
+      p.ellipse(14, cy - 5, 8, 3.5, v);
+      p.rect(5, cy - 4, 7, 15, v);
+      p.rect(6, cy + 2, 1, 8, [220, 220, 235, 200]);
+      for (const x of [10, 14, 18]) p.set(x, cy - 7, hex('#f8f0a0')); // petites perles
+      break;
+    }
+    case 'couronne': {
+      const g = s.chapeauCouleur ? hc : hex('#e8c040');
+      p.rect(10, cy - 9, 12, 3, g);
+      for (const x of [10, 14, 18, 21]) p.rect(x, cy - 11, 1, 2, g);
+      p.set(15, cy - 8, hex('#d83a3a'));
+      p.set(19, cy - 8, hex('#3a8ad8'));
       break;
     }
     case 'casque-moto':

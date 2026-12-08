@@ -52,6 +52,10 @@ export interface Mods {
   vitesseClients: number;
   /** Chances des raretés (rare et au-delà) aux tirages de cartes et de traits. */
   chance: number;
+  /** Plus aucun tricheur n'entre. */
+  sansTricheur: boolean;
+  /** Pourboires des clients. */
+  pourboires: number;
 }
 
 export function emptyMods(): Mods {
@@ -84,6 +88,8 @@ export function emptyMods(): Mods {
     prix: 1,
     vitesseClients: 1,
     chance: 1,
+    sansTricheur: false,
+    pourboires: 1,
   };
 }
 
@@ -176,6 +182,12 @@ export function applyEffet(m: Mods, e: Effet, source: string, n = 1): void {
       case 'chance':
         m.chance *= e.mult;
         break;
+      case 'sans-tricheur':
+        m.sansTricheur = true;
+        break;
+      case 'pourboires':
+        m.pourboires *= e.mult;
+        break;
     }
 }
 
@@ -209,6 +221,8 @@ export const CODES_EFFETS = [
   'prix',
   'vitesse-clients',
   'chance',
+  'sans-tricheur',
+  'pourboires',
 ] as const;
 
 // ---------- Effets actifs d'une partie ----------
@@ -216,11 +230,26 @@ export const CODES_EFFETS = [
 
 const modsCache = new WeakMap<GameState, { sig: string; mods: Mods }>();
 
-/** Signature des sources d'effets (change quand on choisit une carte, etc.). */
+/** Signature des sources d'effets (change quand on choisit une carte, qu'un effet temporaire commence ou finit, etc.). */
 export function modsSig(s: GameState): string {
-  return `${s.cartes.join(',')}|${s.meta.traits.join(',')}|${Object.entries(s.meta.arbre)
-    .map(([k, n]) => `${k}${n}`)
-    .join(',')}`;
+  // calculée souvent : on évite de refabriquer le texte quand rien n'a changé
+  const k = sigKey(s);
+  const hit = sigCache.get(s);
+  if (hit && hit.k === k) return hit.sig;
+  const sig = `${s.cartes.join(',')}|${s.meta.traits.join(',')}|${Object.entries(s.meta.arbre)
+    .map(([id, n]) => `${id}${n}`)
+    .join(',')}|${(s.effets ?? []).map((e) => e.id).join(',')}`;
+  sigCache.set(s, { k, sig });
+  return sig;
+}
+
+const sigCache = new WeakMap<GameState, { k: string; sig: string }>();
+/** Clé rapide : longueurs et derniers éléments (assez pour voir qu'une source a changé). */
+function sigKey(s: GameState): string {
+  const e = s.effets ?? [];
+  let arbre = 0;
+  for (const id in s.meta.arbre) arbre += (s.meta.arbre[id] ?? 0) * (id.length + 1);
+  return `${s.cartes.length}:${s.cartes[s.cartes.length - 1] ?? ''}:${s.meta.traits.length}:${arbre}:${e.length}:${e[e.length - 1]?.id ?? ''}:${e[0]?.id ?? ''}`;
 }
 
 /** Tous les effets actifs de la partie : cartes du lieu, traits de patron, arbre de Réputation. */
@@ -232,6 +261,7 @@ export function modsOf(s: GameState, c: Content): Mods {
   for (const id of s.cartes) for (const e of c.cartes[id]?.effets ?? []) applyEffet(m, e, `carte:${id}`);
   for (const id of s.meta.traits) for (const e of c.traits[id]?.effets ?? []) applyEffet(m, e, `trait:${id}`);
   for (const [id, n] of Object.entries(s.meta.arbre)) for (const e of c.arbre[id]?.effets ?? []) applyEffet(m, e, `arbre:${id}`, n);
+  for (const t of s.effets ?? []) for (const e of t.effets) applyEffet(m, e, `temp:${t.id}`);
   modsCache.set(s, { sig, mods: m });
   return m;
 }

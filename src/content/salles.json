@@ -1,8 +1,8 @@
 [
-  { "numero": 1, "nom": "Cave d'une ville perdue" },
-  { "numero": 2, "nom": "Arrière-salle de bar" },
-  { "numero": 3, "nom": "Salle basique, petite ville" },
-  { "numero": 4, "nom": "Premier casino, ville mafieuse" },
-  { "numero": 5, "nom": "Casino de grande ville" },
-  { "numero": 6, "nom": "Casino à Las Vegas" }
+  {"numero": 1, "nom": "Cave d'une ville perdue"},
+  {"numero": 2, "nom": "Arrière-salle de bar"},
+  {"numero": 3, "nom": "Salle des fêtes, petite ville"},
+  {"numero": 4, "nom": "Premier casino, ville mafieuse"},
+  {"numero": 5, "nom": "Casino de grande ville"},
+  {"numero": 6, "nom": "Casino à Las Vegas"}
 ]

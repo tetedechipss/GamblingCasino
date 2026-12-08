@@ -1,0 +1,37 @@
+{
+  "id": "monsieur-le-maire",
+  "nom": "Monsieur le Maire",
+  "description": "Il inaugure tout, même les machines à sous. Surtout les machines à sous.",
+  "lieux": [3, 4],
+  "qualiteMin": 2,
+  "poids": 6,
+  "budget": 120,
+  "generosite": 1.4,
+  "patience": 140,
+  "vitesse": 0.9,
+  "jeuxPreferes": ["roue-kermesse", "blackjack"],
+  "jeuxExclusifs": false,
+  "comportement": "pourboire",
+  "grosseMise": 0.08,
+  "repliques": {
+    "arrivee": ["Bonsoir mes chers administrés !", "Je ne fais que passer. Comme les subventions."],
+    "attente": ["Je vous promets une partie. Plus tard.", "Votez pour moi… euh, jouez avec moi.", "Il faudrait un rond-point, ici."],
+    "depart": ["Je reviendrai. C'est une promesse… de campagne.", "Je dois aller couper un ruban."],
+    "jackpot": ["C'est l'argent du contribuable qui rentre à la maison !", "Je déclare ce jackpot ouvert !"],
+    "grossePerte": ["Mon budget municipal !", "La piscine ne se fera pas…"],
+    "jackpotVoisin": ["Je vais créer une taxe sur les jackpots.", "Félicitations, administré !"],
+    "sortie": ["Je vais devoir augmenter les impôts locaux.", "Ce sera dans le compte rendu du conseil."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0c8a0",
+    "cheveux": "#b8b8c0",
+    "coiffure": "degarni",
+    "habit": "costume",
+    "haut": "#2a3a6a",
+    "bas": "#2a3a6a",
+    "cravate": "#c4373b",
+    "lunettes": "rondes",
+    "echarpe": "tricolore"
+  }
+}

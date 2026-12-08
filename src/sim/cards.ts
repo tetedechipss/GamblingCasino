@@ -80,6 +80,12 @@ export function checkMilestones(s: GameState, c: Content, ev: SimEvent[]): void 
   }
 }
 
+/** Un paquet de cartes gratuit (cadeau, événement) : à ouvrir tout de suite, ou après celui en cours. */
+export function givePack(s: GameState, c: Content, ev: SimEvent[]): void {
+  if (s.offreCartes) s.cartesEnAttente++;
+  else offer(s, c, ev);
+}
+
 export function chooseCard(s: GameState, c: Content, id: string, ev: SimEvent[] = []): { ok: boolean; reason?: string } {
   if (!s.offreCartes?.includes(id)) return { ok: false, reason: 'Cette carte n’est pas proposée' };
   s.cartes.push(id);

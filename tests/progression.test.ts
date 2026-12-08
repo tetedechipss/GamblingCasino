@@ -85,8 +85,8 @@ describe('déménagement', () => {
     expect(n.time).toBe(1500);
     // l'objectif « déménager » est validé
     expect(n.objectiveIndex).toBeGreaterThan(idx);
-    // il n'y a pas encore de lieu après l'arrière-salle
-    expect(nextVenue(n, c)).toBeNull();
+    // le lieu suivant est la petite ville
+    expect(nextVenue(n, c)?.numero).toBe(3);
     // le jeu continue normalement dans le nouveau lieu
     for (let i = 0; i < 2000; i++) step(n, c);
     expect(n.clients.length + n.stats.clientsServed).toBeGreaterThan(0);

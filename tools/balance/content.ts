@@ -33,6 +33,8 @@ export function loadContentFromDisk(): Content {
     traits: json('traits.json'),
     arbre: json('reputation.json'),
     patron: json('patron.json'),
+    evenements: json('evenements.json'),
+    fin: json('fin.json'),
     npcs,
   });
 }

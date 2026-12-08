@@ -1,5 +1,5 @@
 import { render, h } from 'preact';
-import { Session } from './app/session.ts';
+import { Session, TEST_SAVE_KEY } from './app/session.ts';
 import { loadContent } from './content/index.ts';
 import { startGame } from './game/index.ts';
 import { App } from './ui/App.tsx';
@@ -18,7 +18,9 @@ if (testMode) {
   Object.assign(content.npcs[testNpc]!, { lieux: [1, 2, 3, 4, 5, 6], qualiteMin: 1 });
 }
 
-const session = new Session(content, testMode ? null : (globalThis.localStorage ?? null));
+// Menu de test (développement seulement) : ?test utilise une sauvegarde à part, la vraie partie n'est jamais touchée.
+const testSave = import.meta.env.DEV && new URLSearchParams(location.search).has('test');
+const session = new Session(content, testMode ? null : (globalThis.localStorage ?? null), testSave ? TEST_SAVE_KEY : undefined);
 session.startAutosave();
 if (testMode) {
   session.state.money = 2000;
@@ -34,6 +36,7 @@ if (import.meta.env.DEV) {
   const speed = Number(new URLSearchParams(location.search).get('vitesse'));
   if (speed > 0) session.speed = Math.min(speed, 50);
   (window as unknown as { __session: Session }).__session = session;
+  if (testSave) queueMicrotask(() => session.toast('🧪 Mode test : sauvegarde séparée, ta vraie partie est à l’abri.', 'succes'));
 }
 
 installRipple();

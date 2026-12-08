@@ -73,19 +73,13 @@
       }
     ],
     "argentDepart": 20,
-    "equipementsDepart": [
-      {"id": "blackjack", "x": 16, "y": 13, "rot": 0}
-    ],
+    "equipementsDepart": [{"id": "blackjack", "x": 16, "y": 13, "rot": 0}],
     "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 6},
     "palette": {"fond": "#120c14", "lumiere": "#ffd890"},
     "paliersCartes": [100, 900, 3000, 7000],
     "bail": 0,
     "remplissageDemenagement": 0.6,
-    "decor": {
-      "sols": ["floor_0", "floor_1", "floor_2"],
-      "mur": "wall_brick",
-      "tuyaux": true
-    }
+    "decor": {"sols": ["floor_0", "floor_1", "floor_2"], "mur": "wall_brick", "tuyaux": true}
   },
   {
     "id": "arriere-salle",
@@ -161,18 +155,118 @@
       }
     ],
     "argentDepart": 150,
-    "equipementsDepart": [
-      {"id": "blackjack", "x": 20, "y": 17, "rot": 0}
-    ],
+    "equipementsDepart": [{"id": "blackjack", "x": 20, "y": 17, "rot": 0}],
     "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 8},
     "paliersCartes": [800, 6000, 20000, 55000],
     "bail": 9000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#160e0a", "lumiere": "#ffc070"},
-    "decor": {
-      "sols": ["bar_floor_0", "bar_floor_1", "bar_floor_2"],
-      "mur": "bar_wall",
-      "tuyaux": false
+    "decor": {"sols": ["bar_floor_0", "bar_floor_1", "bar_floor_2"], "mur": "bar_wall", "tuyaux": false}
+  },
+  {
+    "id": "petite-ville",
+    "numero": 3,
+    "nom": "Salle des fêtes de Saint-Glinglin",
+    "description": "Le maire te loue la salle polyvalente le soir, entre le club de tricot et le loto. Interdiction de marcher sur les lignes du terrain de basket.",
+    "qualiteMax": 3,
+    "multiplicateur": 10,
+    "multPrix": 6,
+    "largeur": 28,
+    "hauteur": 16,
+    "entree": 14,
+    "allees": [[14, 15], [14, 14]],
+    "zones": [
+      {
+        "id": "salle",
+        "nom": "La grande salle",
+        "description": "Le parquet colle un peu. C'est le cidre de la dernière kermesse.",
+        "x": 7,
+        "y": 7,
+        "largeur": 14,
+        "hauteur": 9,
+        "prix": 0
+      },
+      {
+        "id": "vestiaire",
+        "nom": "Les vestiaires du club de foot",
+        "description": "Ça sent le camphre et la défaite.",
+        "x": 0,
+        "y": 7,
+        "largeur": 7,
+        "hauteur": 9,
+        "prix": 15000
+      },
+      {
+        "id": "buvette",
+        "nom": "La buvette",
+        "description": "Le comité des fêtes y cache sa réserve de sangria.",
+        "x": 21,
+        "y": 7,
+        "largeur": 7,
+        "hauteur": 9,
+        "prix": 30000
+      },
+      {
+        "id": "scene",
+        "nom": "La scène",
+        "description": "Le rideau rouge a vu passer trois spectacles de fin d'année et un mariage raté.",
+        "x": 7,
+        "y": 0,
+        "largeur": 14,
+        "hauteur": 7,
+        "prix": 60000
+      },
+      {
+        "id": "cuisine",
+        "nom": "La cuisine de l'association",
+        "description": "Douze cocottes, un seul couvercle.",
+        "x": 0,
+        "y": 0,
+        "largeur": 7,
+        "hauteur": 7,
+        "prix": 100000
+      },
+      {
+        "id": "bureau-maire",
+        "nom": "Le bureau du maire",
+        "description": "Il n'y vient jamais. Il a laissé son écharpe et un discours inachevé.",
+        "x": 21,
+        "y": 0,
+        "largeur": 7,
+        "hauteur": 7,
+        "prix": 160000
+      }
+    ],
+    "argentDepart": 1000,
+    "equipementsDepart": [{"id": "blackjack", "x": 25, "y": 19, "rot": 0}],
+    "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 10},
+    "paliersCartes": [8000, 60000, 200000, 550000],
+    "bail": 90000,
+    "remplissageDemenagement": 0.6,
+    "palette": {"fond": "#0c1214", "lumiere": "#e8fff4"},
+    "decor": {"sols": ["gym_floor_0", "gym_floor_1", "gym_floor_2"], "mur": "gym_wall", "tuyaux": false, "lampe": "neon_tube"},
+    "mecanique": {
+      "type": "fete",
+      "nom": "Fête au village",
+      "description": "Chaque client qui repart content le raconte à tout Saint-Glinglin. Quand assez de monde en a entendu parler, le village entier débarque pour faire la fête : beaucoup plus de clients, plus patients et plus généreux, pendant une minute.",
+      "clientsParFete": 30,
+      "duree": 60,
+      "effets": [
+        {"code": "arrivees", "mult": 2.5},
+        {"code": "patience", "mult": 1.3},
+        {"code": "generosite", "mult": 1.2}
+      ],
+      "actions": [{"code": "clients", "nombre": 6}],
+      "textesDebut": [
+        "Le garde champêtre tambourine : « Avis à la population : c'est la fête chez le patron ! »",
+        "La fanfare municipale débarque. Elle ne connaît qu'un seul morceau, mais très fort.",
+        "Tout le village arrive, même le curé. Surtout le curé."
+      ],
+      "textesFin": [
+        "La fanfare repart. Le tuba est resté coincé dans la porte.",
+        "Fin de la fête. Quelqu'un a gagné le jambon de la tombola, personne ne sait qui.",
+        "Le village rentre se coucher. Il reste des confettis jusque dans les machines."
+      ]
     }
   }
 ]

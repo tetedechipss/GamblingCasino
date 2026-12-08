@@ -149,7 +149,8 @@ export class RoomScene extends Phaser.Scene {
     const c = this.session.content;
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => this.failed.add(file.key));
     const tiles = new Set(['floor_0', 'floor_1', 'floor_2', 'wall_brick', 'wall_top', 'doorway', 'pipe_h', 'bulb', 'dealer_mat']);
-    for (const v of Object.values(c.venues)) for (const f of [...(v.decor?.sols ?? []), ...(v.decor?.mur ? [v.decor.mur] : [])]) tiles.add(f);
+    for (const v of Object.values(c.venues))
+      for (const f of [...(v.decor?.sols ?? []), ...(v.decor?.mur ? [v.decor.mur] : []), ...(v.decor?.lampe ? [v.decor.lampe] : [])]) tiles.add(f);
     for (const f of tiles) this.load.image(f, `${BASE}assets/tiles/${f}.png`);
     for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'soif', 'panne']) this.load.image(f, `${BASE}assets/fx/${f}.png`);
     this.load.image('stool', `${BASE}assets/equipment/stool.png`);
@@ -249,6 +250,7 @@ export class RoomScene extends Phaser.Scene {
     const sols = (v.decor?.sols.length ? v.decor.sols : ['floor_0', 'floor_1', 'floor_2']).map((k, i) => tex(k, `floor_${Math.min(i, 2)}`));
     const mur = tex(v.decor?.mur ?? 'wall_brick', 'wall_brick');
     const tuyaux = v.decor?.tuyaux ?? true;
+    const lampe = tex(v.decor?.lampe ?? 'bulb', 'bulb');
     // case du décor possédée = ses petites cases le sont
     const isOwned = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && owned[y * SUB * W * SUB + x * SUB] === 1;
     const add = <O extends Phaser.GameObjects.GameObject>(o: O): O => {
@@ -289,7 +291,7 @@ export class RoomScene extends Phaser.Scene {
           add(this.add.image(px, py, mur).setOrigin(0).setDepth(1));
           if (tuyaux) add(this.add.image(px, py + 8, 'pipe_h').setOrigin(0).setDepth(2));
           if (Math.abs(x * 7 + y * 13) % 4 === 1) {
-            add(this.add.image(px + 16, py + 4, 'bulb').setOrigin(0.5, 0).setDepth(3));
+            add(this.add.image(px + 16, py + 4, lampe).setOrigin(0.5, 0).setDepth(3));
             const glow = add(
               this.add
                 .image(px + 16, py + T * 1.6, 'glow')
@@ -888,8 +890,24 @@ export class RoomScene extends Phaser.Scene {
         this.cameras.main.shake(250, 0.004);
         break;
       case 'bonus':
-        this.floatText(`${e.texte} : +${formatMoney(e.amount)}`, this.player.sprite.x, this.player.sprite.y - 34, '#ffe066');
+        if (e.amount >= 0) this.floatText(`${e.texte} : +${formatMoney(e.amount)}`, this.player.sprite.x, this.player.sprite.y - 34, '#ffe066');
+        else this.floatText(`${e.texte} : −${formatMoney(-e.amount)}`, this.player.sprite.x, this.player.sprite.y - 34, '#ff8a8a');
         sfx.coin();
+        break;
+      case 'pourboire': {
+        const v = this.chars.get(`c${e.clientId}`);
+        if (v) this.coinsTo(v.sprite.x, v.sprite.y - 14, this.player, e.amount, true);
+        if (v) this.floatText(`Pourboire +${formatMoney(e.amount)}`, v.sprite.x, v.sprite.y - 34, '#ffe066');
+        break;
+      }
+      case 'meca':
+        if (e.quoi === 'debut' || e.quoi === 'cadeau') {
+          // confettis au-dessus de la salle visible
+          const cam = this.cameras.main;
+          for (let i = 0; i < 2; i++)
+            this.time.delayedCall(i * 400, () => this.fireworks(cam.worldView.x + cam.worldView.width * (0.2 + Math.random() * 0.6), cam.worldView.y + cam.worldView.height * (0.2 + Math.random() * 0.3)));
+          this.cameras.main.shake(200, 0.003);
+        }
         break;
       case 'carte':
         sfx.buy();

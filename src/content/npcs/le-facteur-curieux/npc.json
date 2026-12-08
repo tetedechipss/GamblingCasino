@@ -1,0 +1,38 @@
+{
+  "id": "le-facteur-curieux",
+  "nom": "Le Facteur Qui Lit Tout",
+  "description": "Il connaît toutes les nouvelles du canton avant les destinataires. Il fait sa tournée entre deux parties.",
+  "lieux": [3, 4],
+  "qualiteMin": 1,
+  "poids": 9,
+  "budget": 45,
+  "generosite": 1,
+  "patience": 60,
+  "vitesse": 1.7,
+  "jeuxPreferes": ["machine-terroir", "roue-kermesse"],
+  "jeuxExclusifs": false,
+  "comportement": "amene-ami",
+  "grosseMise": 0.05,
+  "repliques": {
+    "arrivee": ["Recommandé pour le patron ! … Je l'ai lu, rien d'important.", "Courrier ! Enfin, surtout de la pub."],
+    "attente": ["Votre cousine a écrit. Elle va bien. Je crois.", "Le notaire vous cherche. Je n'ai rien dit."],
+    "depart": ["J'ai encore 400 boîtes aux lettres. Enfin, 399.", "Le courrier n'attend pas ! Enfin, si, un peu."],
+    "jackpot": ["C'est un mandat ? Non, c'est un JACKPOT !", "Je le mettrai dans la gazette !"],
+    "grossePerte": ["Ma tournée ! Ma paie ! Mon vélo !", "Même le calendrier des pompiers y est passé !"],
+    "jackpotVoisin": ["Je le mettrai dans la gazette.", "Je préviens tout le village !"],
+    "sortie": ["Je vais devoir faire les tournées du dimanche.", "Je ne dirai rien à personne. Enfin, à presque personne."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#e8b890",
+    "cheveux": "#4a3020",
+    "coiffure": "court",
+    "habit": "normal",
+    "haut": "#f0d040",
+    "bas": "#2a3a6a",
+    "chapeau": "visiere",
+    "chapeauCouleur": "#2a4a9a",
+    "moustache": "#4a3020",
+    "accessoire": "sac"
+  }
+}

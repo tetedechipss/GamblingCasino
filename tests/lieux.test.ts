@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { advance, buy, multPrix, priceOf, roomOf, spawnClient, STATE_VERSION, venueOf } from '../src/sim/game.ts';
+import { answerDemande, onClientContent, triggerEvenement, triggerMecanique } from '../src/sim/mecaniques.ts';
+import { arriverDirectement } from '../src/sim/progression.ts';
+import { deserialize, serialize } from '../src/sim/save.ts';
+import type { SimEvent } from '../src/sim/types.ts';
+import { packedPlacement } from '../src/sim/packing.ts';
+import { content, newGame } from './helpers.ts';
+
+const c = content;
+const LIEUX = Object.values(c.venues).sort((a, b) => a.numero - b.numero);
+
+describe('lieux 3 à 6', () => {
+  it('chaque lieu se joue : on y arrive, on y achète, la simulation tourne', () => {
+    for (const v of LIEUX) {
+      const s = arriverDirectement(newGame(), c, v.id);
+      expect(s.venueId).toBe(v.id);
+      expect(s.money).toBeGreaterThanOrEqual(v.argentDepart);
+      // l'objectif suivant n'est pas l'arrivée dans ce lieu
+      const o = c.objectives[s.objectiveIndex];
+      if (o?.type === 'lieu') expect(o.cible).toBeGreaterThan(v.numero);
+      // au moins 2 équipements propres à ce lieu (à partir du lieu 3)
+      const propres = Object.values(c.equipment).filter((d) => d.lieux[0] === v.id);
+      if (v.numero >= 3) expect(propres.length, v.id).toBeGreaterThanOrEqual(2);
+      // et 3 clients qui n'existaient pas avant
+      const nouveaux = Object.values(c.npcs).filter((n) => n.lieux && Math.min(...n.lieux) === v.numero);
+      if (v.numero >= 3) expect(nouveaux.length, v.id).toBeGreaterThanOrEqual(3);
+      s.money = 1e12;
+      for (const d of propres) {
+        const spot = packedPlacement(c, roomOf(s, c), s.equipment, d.id);
+        expect(spot, d.id).not.toBeNull();
+        expect(buy(s, c, spot!).ok, d.id).toBe(true);
+      }
+      advance(s, c, 120);
+      expect(s.money).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('les prix grandissent avec le lieu', () => {
+    let last = 0;
+    for (const v of LIEUX) {
+      const s = arriverDirectement(newGame(), c, v.id);
+      expect(multPrix(s, c)).toBeGreaterThanOrEqual(last);
+      last = multPrix(s, c);
+      expect(priceOf(s, c, 'machine-a-sous')).toBe(Math.round(c.equipment['machine-a-sous']!.prix * last));
+    }
+  });
+
+  it('salle des fêtes : la fête démarre après assez de clients contents, puis s’arrête', () => {
+    const s = arriverDirectement(newGame(), c, 'petite-ville');
+    const m = venueOf(s, c).mecanique;
+    expect(m?.type).toBe('fete');
+    if (m?.type !== 'fete') return;
+    const ev: SimEvent[] = [];
+    const npc = Object.values(c.npcs)[0]!;
+    const cl = spawnClient(s, c, ev, npc.id)!;
+    for (let i = 0; i < m.clientsParFete; i++) onClientContent(s, c, cl, npc, ev);
+    expect(s.meca.enCours).toBeGreaterThan(0);
+    expect(s.stats.fetes).toBe(1);
+    expect(ev.some((e) => e.type === 'meca' && e.quoi === 'debut')).toBe(true);
+    advance(s, c, m.duree + 1);
+    expect(s.meca.enCours).toBe(0);
+    expect(s.effets.some((e) => e.id.startsWith('meca'))).toBe(false);
+  });
+
+  it('le maire laisse un pourboire quand il part content', () => {
+    const s = arriverDirectement(newGame(), c, 'petite-ville');
+    const npc = c.npcs['monsieur-le-maire']!;
+    expect(npc.comportement).toBe('pourboire');
+    const ev: SimEvent[] = [];
+    const cl = spawnClient(s, c, ev, npc.id)!;
+    const avant = s.money;
+    onClientContent(s, c, cl, npc, ev);
+    expect(s.money).toBeGreaterThan(avant);
+    expect(s.stats.pourboires).toBe(s.money - avant);
+  });
+
+  it('un événement attend une réponse sans bloquer, puis le choix par défaut s’applique', () => {
+    if (!Object.keys(c.evenements).length) return;
+    const s = arriverDirectement(newGame(), c, 'petite-ville');
+    const ev: SimEvent[] = [];
+    expect(triggerEvenement(s, c, ev)).toBe(true);
+    expect(s.demande).not.toBeNull();
+    expect(triggerEvenement(s, c, ev)).toBe(false); // une seule à la fois
+    const t = s.time;
+    advance(s, c, c.regles.evenements.delaiReponse + 1);
+    expect(s.time).toBeGreaterThan(t);
+    expect(s.demande).toBeNull();
+    expect(s.stats.evenements).toBe(1);
+    expect(s.money).toBeGreaterThanOrEqual(0);
+  });
+
+  it('aucun choix d’événement ne fait passer l’argent sous 0', () => {
+    for (const e of Object.values(c.evenements)) {
+      for (let i = 0; i < e.choix.length; i++) {
+        const s = arriverDirectement(newGame(), c, 'petite-ville');
+        s.money = 3;
+        triggerEvenement(s, c, [], e.id);
+        expect(answerDemande(s, c, i).ok).toBe(true);
+        advance(s, c, 5);
+        expect(s.money, `${e.id} #${i}`).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('la mécanique de chaque lieu se déclenche sans erreur', () => {
+    for (const v of LIEUX) {
+      if (!v.mecanique) continue;
+      const s = arriverDirectement(newGame(), c, v.id);
+      expect(triggerMecanique(s, c, [])).toBe(true);
+      advance(s, c, 90);
+      expect(s.money).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('une sauvegarde v8 (avant la phase 4) se charge', () => {
+    const s = newGame();
+    s.money = 1234;
+    const { effets: _a, demande: _b, reponse: _c, prochainEvenement: _d, derniersEvenements: _e, meca: _f, gerant: _g, ...rest } = s;
+    const { totaux: _t, fin: _fi, gerant: _ge, ...meta } = s.meta;
+    const r = deserialize(JSON.stringify({ format: 1, savedAt: 0, state: { ...rest, meta, version: 8 } }), c);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.version).toBe(STATE_VERSION);
+    expect(r.state.money).toBe(1234);
+    expect(r.state.effets).toEqual([]);
+    expect(r.state.meta.fin).toBeNull();
+    advance(r.state, c, 30);
+    const again = deserialize(serialize(r.state, 0), c);
+    expect(again.ok).toBe(true);
+  });
+});

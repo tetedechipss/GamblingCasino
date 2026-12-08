@@ -1,7 +1,7 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
 import { CODES_EFFETS } from './mods.ts';
-import type { CarteDef, ComportementDef, Content, Effet, EquipmentDef, NoeudDef, NpcDef, ObjectiveDef, Rarete, Regles, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
+import type { CarteDef, ComportementDef, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, ObjectiveDef, Rarete, Regles, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -23,8 +23,12 @@ export interface RawContent {
   traits?: unknown;
   arbre?: unknown;
   patron?: unknown;
+  evenements?: unknown;
+  fin?: unknown;
   npcs: RawNpc[];
 }
+
+export const FIN_PAR_DEFAUT: FinDef = { titre: 'Fin du voyage', sousTitre: '', lignes: [], conclusion: [], titres: [] };
 
 export const REGLES_PAR_DEFAUT: Regles = {
   soif: { premiere: 30, ensuite: 45, vidage: 2, bonusPatience: 15 },
@@ -37,6 +41,7 @@ export const REGLES_PAR_DEFAUT: Regles = {
   jackpot: { apresGains: 150, ramassage: 3, voisinsQuiParlent: 3, rayonCurieux: 3, regardeCurieux: 1, course: 7, rayonCourse: 2, criPatron: 7, koPatron: 3 },
   grosseMise: { multBudget: 6, apres: [3, 10], duree: 7, ko: 3, attenteSol: 30, vitesseSortie: 0.5, courseePatron: 7, vitessePatron: 7.2 },
   horsLigne: { part: 0.5, heuresMax: 8, arrierePlanMinutes: 5, lissage: 120 },
+  evenements: { premierApres: 300, intervalle: [210, 300], delaiReponse: 30, afficheResultat: 7 },
 };
 
 /** Fusionne regles.json avec les valeurs par défaut (une rubrique oubliée ne casse rien). */
@@ -260,6 +265,8 @@ export function buildContent(raw: RawContent): Content {
     traits: byId<TraitDef>(raw.traits ?? [], 'traits.json'),
     arbre: byId<NoeudDef>(raw.arbre ?? [], 'reputation.json'),
     tenues: tenuesOf(raw.patron),
+    evenements: byId<DemandeDef>(raw.evenements ?? [], 'evenements.json'),
+    fin: { ...FIN_PAR_DEFAUT, ...(isObj(raw.fin) ? (raw.fin as Partial<FinDef>) : {}) },
     warnings,
   };
   const checkEffets = (what: string, effets: Effet[] | undefined) => {
@@ -268,6 +275,18 @@ export function buildContent(raw: RawContent): Content {
   };
   for (const k of Object.values(content.cartes)) checkEffets(`Carte « ${k.id} »`, k.effets);
   for (const t of Object.values(content.traits)) checkEffets(`Trait « ${t.id} »`, t.effets);
+  const checkDemande = (what: string, d: DemandeDef) => {
+    if (!Array.isArray(d.choix) || !d.choix.length) warnings.push(`${what} : il faut au moins un choix.`);
+    else if (!d.choix[d.defaut]) warnings.push(`${what} : « defaut » (${d.defaut}) ne correspond à aucun choix.`);
+    for (const ch of d.choix ?? []) checkEffets(what, ch.effets);
+  };
+  for (const e of Object.values(content.evenements)) checkDemande(`Événement « ${e.id} »`, e);
+  for (const v of Object.values(content.venues)) {
+    const m = v.mecanique;
+    if (m?.type === 'parrain') for (const f of m.faveurs) checkDemande(`Faveur « ${f.id} » (${v.id})`, f);
+    if (m && (m.type === 'fete' || m.type === 'pointe')) checkEffets(`Mécanique de « ${v.id} »`, m.effets);
+    if (m?.type === 'spectacle') for (const sp of m.spectacles) checkEffets(`Spectacle « ${sp.id} »`, sp.effets);
+  }
   for (const n of Object.values(content.arbre)) {
     checkEffets(`Réputation « ${n.id} »`, n.effets);
     if (n.requis && !content.arbre[n.requis]) warnings.push(`Réputation « ${n.id} » : la case requise « ${n.requis} » n'existe pas.`);

@@ -1,6 +1,6 @@
 // Interface en HTML par-dessus le jeu : bandeau, menus, aménagement.
 import { useEffect, useState } from 'preact/hooks';
-import type { Session } from '../app/session.ts';
+import { TEST_SAVE_KEY, type Session } from '../app/session.ts';
 import { formatMoney, formatNumber } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
 import { decoDescription } from '../sim/bonus.ts';
@@ -8,6 +8,7 @@ import { nextMilestone } from '../sim/cards.ts';
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
 import type { CarteDef, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, RareteCarte, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
+import { DemandeCard, Spectacles, StatusColumn } from './Lieux.tsx';
 
 export function App({ session }: { session: Session }) {
   useStore(session.version);
@@ -16,6 +17,8 @@ export function App({ session }: { session: Session }) {
   return (
     <>
       <Hud session={session} />
+      {build.mode === 'off' && <StatusColumn session={session} />}
+      {build.mode === 'off' && <DemandeCard session={session} />}
       {build.mode === 'off' && <MenuBar session={session} />}
       {build.mode !== 'off' && <BuildBar session={session} />}
       {panel === 'boutique' && <Shop session={session} />}
@@ -24,6 +27,8 @@ export function App({ session }: { session: Session }) {
       {panel === 'cartes' && <Cards session={session} />}
       {panel === 'demenager' && <Move session={session} />}
       {panel === 'options' && <Options session={session} />}
+      {panel === 'spectacles' && <Spectacles session={session} />}
+      {import.meta.env.DEV && panel === 'test' && <DevTestMenu session={session} />}
       <AbsenceModal session={session} />
       <PopupWindow session={session} />
       <Toasts session={session} />
@@ -34,6 +39,15 @@ export function App({ session }: { session: Session }) {
       </div>
     </>
   );
+}
+
+/** Menu de test : chargé seulement pendant le développement (absent de la version en ligne). */
+function DevTestMenu({ session }: { session: Session }) {
+  const [Menu, setMenu] = useState<null | ((p: { session: Session }) => preact.JSX.Element)>(null);
+  useEffect(() => {
+    if (import.meta.env.DEV) void import('./TestMenu.tsx').then((m) => setMenu(() => m.default));
+  }, []);
+  return Menu ? <Menu session={session} /> : null;
 }
 
 function Hud({ session }: { session: Session }) {
@@ -129,6 +143,11 @@ function MenuBar({ session }: { session: Session }) {
       <button onClick={() => open('options')} data-testid="btn-options">
         <span class="ico">⚙️</span>Options
       </button>
+      {import.meta.env.DEV && (
+        <button onClick={() => session.panel.set(session.panel.get() === 'test' ? 'none' : 'test')} data-testid="btn-test" class={session.saveKey === TEST_SAVE_KEY ? 'test-on' : ''}>
+          <span class="ico">🧪</span>Test
+        </button>
+      )}
     </nav>
   );
 }
@@ -241,7 +260,7 @@ function Shop({ session }: { session: Session }) {
                 </p>
               ) : (
                 <p class="stats">
-                  {d.places.length} place{d.places.length > 1 ? 's' : ''} · {formatNumber(d.revenuParPlace)} $/s par place
+                  {d.places.length} place{d.places.length > 1 ? 's' : ''} · {formatNumber(d.revenuParPlace * G.venueOf(s, c).multiplicateur)} $/s par place
                   {d.croupier ? ' · il faut un croupier' : ' · tourne toute seule'}
                   {d.groupe && <> · {d.groupe.min} côte à côte : +{Math.round(d.groupe.revenu * 100)} %</>}
                   {d.panneApres && ' · tombe parfois en panne'}

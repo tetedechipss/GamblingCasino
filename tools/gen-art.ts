@@ -8,6 +8,7 @@ import { Pix } from './art/pixels.ts';
 import { drawCharacter, drawSheet, drawSingle, type CharSpec } from './art/characters.ts';
 import { toPNG } from './art/png.ts';
 import * as P from './art/props.ts';
+import * as L from './art/lieux.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const force = process.argv.includes('--force');
@@ -69,6 +70,19 @@ out(`${A}/equipment/canape_0.png`, P.sofaFront);
 out(`${A}/equipment/canape_1.png`, P.sofaSide);
 out(`${A}/equipment/bar_0.png`, P.barFront);
 out(`${A}/equipment/bar_1.png`, P.barSide);
+
+// Lieux 3 à 6 : décor, jeux et décoration
+/** Une machine (ou un objet) en 4 images, une par orientation : nom_0.png … nom_3.png. */
+function outSet(id: string, make: () => Pix[]): void {
+  let set: Pix[] | null = null;
+  for (let r = 0; r < 4; r++) out(`${A}/equipment/${id}_${r}.png`, () => (set ??= make())[r]!);
+}
+for (const v of [0, 1, 2]) out(`${A}/tiles/gym_floor_${v}.png`, () => L.gymFloor(v));
+out(`${A}/tiles/gym_wall.png`, L.gymWall);
+out(`${A}/tiles/neon_tube.png`, L.neonTube);
+out(`${A}/equipment/roue-kermesse.png`, L.roueKermesse);
+outSet('machine-terroir', L.machineTerroir);
+out(`${A}/equipment/barbe-a-papa_0.png`, L.barbeAPapa);
 
 // Argent
 out(`${A}/fx/coin.png`, P.coin);

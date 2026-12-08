@@ -92,16 +92,157 @@ export interface VenueDef {
   /** Part de la salle à remplir avant de pouvoir quitter ce lieu (0,6 = 60 %). */
   remplissageDemenagement: number;
   palette: { fond: string; lumiere: string };
-  /** Images du décor (dossier public/assets/tiles). Absent : celles de la cave. */
-  decor?: { sols: string[]; mur: string; tuyaux: boolean };
+  /** Images du décor (dossier public/assets/tiles). Absent : celles de la cave. lampe : image des lampes du mur (bulb par défaut). */
+  decor?: { sols: string[]; mur: string; tuyaux: boolean; lampe?: string };
+  /** Prix des équipements et des employés dans ce lieu : prix de equipment.json / staff.json × multPrix (1 par défaut). */
+  multPrix?: number;
+  /** Mécanique propre au lieu (fête du village, parrain, heure de pointe, spectacle…). */
+  mecanique?: MecaniqueDef;
+  /** Musique discrète du lieu (générée par le jeu, voir src/game/music.ts). */
+  musique?: MusiqueDef;
 }
+
+/** Musique d'un lieu, jouée en boucle et générée par le code (aucun fichier audio). */
+export interface MusiqueDef {
+  /** Battements par minute. */
+  tempo: number;
+  /** Note de base (MIDI, 57 = la). */
+  tonique: number;
+  /** Gamme : écarts en demi-tons depuis la tonique. */
+  gamme: number[];
+  /** Suite d'accords : degrés de la gamme (0 = premier degré), un accord par mesure. */
+  accords: number[];
+  /** Timbres : basse, mélodie (sine, triangle, square, sawtooth). */
+  basse: OscillatorKind;
+  melodie: OscillatorKind;
+  /** 0 à 1 : densité de la mélodie. */
+  densite: number;
+  /** Petit balancement (swing), 0 à 0,3. */
+  swing?: number;
+  /** Batterie légère : rien, balais, disco. */
+  batterie?: 'aucune' | 'balais' | 'disco';
+  volume: number;
+}
+
+export type OscillatorKind = 'sine' | 'triangle' | 'square' | 'sawtooth';
+
+/**
+ * Action immédiate d'un choix (événement, faveur du parrain, spectacle) :
+ * argent : gagne le revenu de tant de secondes ; perte : perd une part de l'argent (au plus tant de secondes de revenu) ;
+ * clients : en fait venir (au hasard, ou ce client) ; paquet : un paquet de cartes gratuit ; pannes : des machines tombent en panne ;
+ * reputation : points de Réputation ; tricheurs : des tricheurs entrent.
+ */
+export type Action =
+  | { code: 'argent'; secondes: number }
+  | { code: 'perte'; part: number; secondes: number }
+  | { code: 'clients'; nombre: number; client?: string }
+  | { code: 'paquet' }
+  | { code: 'pannes'; nombre: number }
+  | { code: 'reputation'; plus: number }
+  | { code: 'tricheurs'; nombre: number };
+
+/** Une réponse possible à une demande (événement, faveur). */
+export interface ChoixDef {
+  texte: string;
+  /** Ce qui se passe ensuite (affiché après le choix). */
+  resultat: string;
+  /** Effets temporaires (mêmes codes que les cartes) pendant `duree` secondes. */
+  effets?: Effet[];
+  duree?: number;
+  actions?: Action[];
+  /** Compte comme une faveur rendue au parrain. */
+  faveur?: boolean;
+}
+
+/** Événement humoristique (evenements.json) ou faveur du parrain : un texte et des choix, jamais bloquant. */
+export interface DemandeDef {
+  id: string;
+  titre: string;
+  texte: string;
+  /** Icône (emoji). */
+  icone?: string;
+  /** Salles où il peut arriver (absent = partout). */
+  lieux?: number[];
+  /** Chance relative d'être tiré. */
+  poids?: number;
+  choix: ChoixDef[];
+  /** Choix appliqué si le joueur ne répond pas à temps (numéro dans « choix »). */
+  defaut: number;
+}
+
+/** Spectacle de Las Vegas : se lance quand on veut, coûte de l'argent, puis il faut attendre avant le suivant. */
+export interface SpectacleDef {
+  id: string;
+  nom: string;
+  description: string;
+  icone: string;
+  /** Prix : revenu de tant de secondes (au moins `prixMin` × multiplicateur du lieu). */
+  prixSecondes: number;
+  prixMin: number;
+  duree: number;
+  effets: Effet[];
+  actions?: Action[];
+  /** Phrases criées par le patron pendant le spectacle. */
+  textes: string[];
+}
+
+/** Mécanique propre à un lieu (venues.json → « mecanique »). */
+export type MecaniqueDef =
+  | {
+      type: 'fete';
+      nom: string;
+      description: string;
+      /** Clients contents (budget dépensé) avant la fête. */
+      clientsParFete: number;
+      duree: number;
+      effets: Effet[];
+      actions?: Action[];
+      textesDebut: string[];
+      textesFin: string[];
+    }
+  | {
+      type: 'parrain';
+      nom: string;
+      description: string;
+      /** Le client qui vient réclamer (id d'un dossier de npcs). */
+      client: string;
+      premierApres: number;
+      /** Secondes entre deux demandes (entre min et max). */
+      intervalle: [number, number];
+      /** Faveurs rendues pour recevoir un cadeau de la famille. */
+      faveursPourCadeau: number;
+      cadeau: { texte: string; actions: Action[] };
+      faveurs: DemandeDef[];
+    }
+  | {
+      type: 'pointe';
+      nom: string;
+      description: string;
+      /** Secondes entre deux heures de pointe, et durée de l'heure de pointe. */
+      periode: number;
+      duree: number;
+      effets: Effet[];
+      actions?: Action[];
+      textesDebut: string[];
+      textesFin: string[];
+    }
+  | {
+      type: 'spectacle';
+      nom: string;
+      description: string;
+      /** Secondes d'attente entre deux spectacles. */
+      recharge: number;
+      spectacles: SpectacleDef[];
+    };
 
 export interface StaffDef {
   id: string;
   nom: string;
   description: string;
-  tache: 'ramasser' | 'distribuer' | 'reparer' | 'servir' | 'expulser';
+  tache: 'ramasser' | 'distribuer' | 'reparer' | 'servir' | 'expulser' | 'gerer';
   prix: number;
+  /** Embauchable seulement à partir de cette salle (numéro de salles.json). */
+  lieuMin?: number;
   /** Peut-on en embaucher plusieurs ? (le prix est alors multiplié à chaque embauche) */
   plusieurs: boolean;
   /** Nombre maximum (sauf croupiers : un par table). */
@@ -182,7 +323,11 @@ export type Effet =
   | { code: 'prix'; mult: number }
   | { code: 'vitesse-clients'; mult: number }
   /** Chances des cartes et traits rares, épiques et légendaires (×mult). */
-  | { code: 'chance'; mult: number };
+  | { code: 'chance'; mult: number }
+  /** Plus aucun tricheur n'entre. */
+  | { code: 'sans-tricheur' }
+  /** Pourboires et gros gains des clients (×mult). */
+  | { code: 'pourboires'; mult: number };
 
 /** Rareté des cartes bonus et des traits : gris, bleu, violet, or. */
 export type RareteCarte = 'commun' | 'rare' | 'epique' | 'legendaire';
@@ -256,8 +401,14 @@ export interface ComportementDef {
   textes?: string[];
   /** Nocturne : vient seulement si la lumière de la décoration ne dépasse pas cette valeur. */
   lumiereMax?: number;
-  /** Plombier : répare une machine en panne à moins de cette distance (cases du décor). */
+  /** Plombier : répare une machine en panne à moins de cette distance (cases du décor). Ambiance : rayon d'effet. */
   rayon?: number;
+  /** Pourboire : part de son budget de départ laissée en partant content. */
+  part?: number;
+  /** Ambiance : les clients autour perdent leur patience moins vite (0,3 = 30 % moins vite). */
+  patience?: number;
+  /** Attire la foule : arrivées en plus tant qu'il est là (0,2 = +20 %). */
+  arrivees?: number;
 }
 
 export type ObjectiveDef =
@@ -270,6 +421,12 @@ export type ObjectiveDef =
   | { id: string; texte: string; type: 'remplissage'; cible: number }
   | { id: string; texte: string; type: 'lieu'; cible: number }
   | { id: string; texte: string; type: 'etoiles'; cible: number }
+  /** Une statistique de la partie (stats.<stat>) atteint la cible. */
+  | { id: string; texte: string; type: 'stat'; stat: string; cible: number }
+  /** Argent gagné dans le lieu actuel. */
+  | { id: string; texte: string; type: 'gagne'; cible: number }
+  /** Dernier objectif : la fin du voyage (écran de fin), argent gagné dans le lieu. */
+  | { id: string; texte: string; type: 'fin'; cible: number }
   | { id: string; texte: string; type: 'jamais' };
 
 export interface Texts {
@@ -370,6 +527,15 @@ export interface Regles {
     courseePatron: number;
     vitessePatron: number;
   };
+  evenements: {
+    /** Premier événement après tant de secondes dans un lieu, puis un tous les « intervalle » (entre min et max). */
+    premierApres: number;
+    intervalle: [number, number];
+    /** Secondes pour répondre (ensuite le choix par défaut s'applique). */
+    delaiReponse: number;
+    /** Secondes d'affichage du résultat. */
+    afficheResultat: number;
+  };
   horsLigne: {
     /** Part du revenu ramassé par les caissiers gagnée pendant l'absence (0,5 = 50 %). */
     part: number;
@@ -396,8 +562,23 @@ export interface Content {
   arbre: Record<string, NoeudDef>;
   /** Tenues du patron, de la première salle à la dernière (patron.json). */
   tenues: TenueDef[];
+  /** Événements humoristiques (evenements.json). */
+  evenements: Record<string, DemandeDef>;
+  /** Textes de fin du voyage (fin.json). */
+  fin: FinDef;
   /** Problèmes détectés au chargement (affichés au créateur, jamais bloquants). */
   warnings: string[];
+}
+
+/** Écran de fin (fin.json) : textes drôles selon les statistiques. */
+export interface FinDef {
+  titre: string;
+  sousTitre: string;
+  /** Une phrase par statistique : « {n} » est remplacé par le nombre. */
+  lignes: { stat: string; texte: string }[];
+  conclusion: string[];
+  /** Titres honorifiques selon le style de jeu (le premier dont la condition est remplie). */
+  titres: { si: string; min: number; texte: string }[];
 }
 
 // ---------- État de partie (sauvegardé tel quel en JSON) ----------
@@ -484,6 +665,40 @@ export interface StaffMember {
   escorte?: number | null;
 }
 
+/** Effet temporaire : mêmes codes que les cartes, pendant `reste` secondes. */
+export interface EffetTemp {
+  id: string;
+  nom: string;
+  icone: string;
+  effets: Effet[];
+  reste: number;
+  duree: number;
+  /** Bon (vert) ou mauvais (rouge) pour le joueur. */
+  bon: boolean;
+}
+
+export interface DemandeEnCours {
+  source: 'evenement' | 'parrain';
+  id: string;
+  /** Secondes avant que le choix par défaut s'applique. */
+  reste: number;
+  duree: number;
+}
+
+/** État de la mécanique du lieu (tous les champs servent selon le type). */
+export interface MecaState {
+  /** Fête : clients contents depuis la dernière fête. */
+  jauge: number;
+  /** Secondes avant le prochain passage (parrain, heure de pointe) ou fin de la recharge (spectacle). */
+  timer: number;
+  /** Secondes restantes de l'effet en cours (fête, heure de pointe, spectacle), 0 = rien en cours. */
+  enCours: number;
+  /** Spectacle en cours (id), ou faveur demandée en dernier. */
+  dernier: string;
+  /** Faveurs rendues depuis le dernier cadeau. */
+  faveurs: number;
+}
+
 /** Progression permanente (gardée en déménageant). */
 export interface Meta {
   /** Points de Réputation à dépenser. */
@@ -499,6 +714,12 @@ export interface Meta {
   arriveeLieu: number;
   /** Lieux quittés : durée passée et argent gagné. */
   historique: { lieu: string; duree: number; gagne: number }[];
+  /** Statistiques additionnées des lieux quittés (pour l'écran de fin). */
+  totaux: Record<string, number>;
+  /** Fin du voyage atteinte (moment s.time), et écran de fin déjà montré. */
+  fin: { temps: number; vue: boolean } | null;
+  /** Priorités du gérant (dans l'ordre) et ce qu'il a le droit d'acheter. */
+  gerant: { priorites: string[]; actives: Record<string, boolean>; reserve: boolean };
 }
 
 /** Positions des personnages (x, y) : en cases du décor (32 px), avec virgules. */
@@ -545,8 +766,22 @@ export interface GameState {
   paliersAtteints: number;
   /** Secondes avant chaque visite régulière (cartes « Car de retraités », « Baleine apprivoisée »). */
   visites: Record<string, number>;
-  /** Clients qui vont arriver à la suite (visites). */
+  /** Clients qui vont arriver à la suite (visites). « * » = un client du lieu au hasard. */
   fileArrivees: string[];
+  /** Effets temporaires en cours (fête, événement, faveur, spectacle…). */
+  effets: EffetTemp[];
+  /** Demande en attente de réponse (événement ou faveur du parrain), ou null. */
+  demande: DemandeEnCours | null;
+  /** Dernière réponse (affichée quelques secondes). */
+  reponse: { titre: string; texte: string; reste: number } | null;
+  /** Secondes avant le prochain événement. */
+  prochainEvenement: number;
+  /** Derniers événements tirés (pour ne pas répéter). */
+  derniersEvenements: string[];
+  /** État de la mécanique du lieu. */
+  meca: MecaState;
+  /** Gérant : secondes avant sa prochaine décision, et ses derniers achats (pour l'affichage). */
+  gerant: { timer: number; journal: string[] };
   /** Ce qui se garde d'un lieu à l'autre. */
   meta: Meta;
   stats: {
@@ -569,6 +804,15 @@ export interface GameState {
     nbJackpots: number;
     grossesMises: number;
     nbGrossesMises: number;
+    /** Mécaniques des lieux et événements. */
+    fetes: number;
+    faveurs: number;
+    refus: number;
+    pointes: number;
+    spectacles: number;
+    evenements: number;
+    pourboires: number;
+    achatsGerant: number;
   };
 }
 
@@ -602,4 +846,16 @@ export type SimEvent =
   | { type: 'grosse-mise'; clientId: number; uid: number; amount: number }
   /** Le patron parle (bulle au-dessus de lui). */
   | { type: 'patron-dit'; text: string; mood: 'normal' | 'colere' }
+  /** Mécanique du lieu : début ou fin (fête, heure de pointe, spectacle), passage du parrain, cadeau. */
+  | { type: 'meca'; quoi: 'debut' | 'fin' | 'parrain' | 'cadeau'; texte: string }
+  /** Une demande attend une réponse (événement, faveur). */
+  | { type: 'demande' }
+  /** Réponse donnée à une demande (texte du résultat). */
+  | { type: 'reponse'; titre: string; texte: string; bon: boolean }
+  /** Pourboire laissé par un client. */
+  | { type: 'pourboire'; clientId: number; amount: number }
+  /** Le gérant a acheté quelque chose. */
+  | { type: 'gerant'; texte: string }
+  /** Dernier objectif atteint : la fin du voyage. */
+  | { type: 'fin' }
   | { type: 'layout' };

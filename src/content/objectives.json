@@ -17,5 +17,9 @@
   {"id": "deux-etoiles", "texte": "Atteins 2 étoiles : poker et décoration", "type": "etoiles", "cible": 2},
   {"id": "craps", "texte": "Achète une table de craps", "type": "posseder", "equipement": "craps", "cible": 1},
   {"id": "revenu-60", "texte": "Atteins 60 $/s de revenu", "type": "revenu", "cible": 60},
-  {"id": "fin-phase-3", "texte": "L'arrière-salle tourne ! La suite du voyage arrive bientôt.", "type": "jamais"}
+  {"id": "demenager-ville", "texte": "Déménage vers la salle des fêtes de Saint-Glinglin", "type": "lieu", "cible": 3},
+  {"id": "roue", "texte": "Achète une roue de la kermesse (elle monte les étoiles)", "type": "posseder", "equipement": "roue-kermesse", "cible": 1},
+  {"id": "fete", "texte": "Fais la fête au village : 30 clients repartis contents", "type": "stat", "stat": "fetes", "cible": 1},
+  {"id": "trois-etoiles", "texte": "Atteins 3 étoiles : jeux prestigieux et décoration", "type": "etoiles", "cible": 3},
+  {"id": "suite-ville", "texte": "Saint-Glinglin t'adore ! La suite du voyage arrive bientôt.", "type": "jamais"}
 ]

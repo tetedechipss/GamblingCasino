@@ -148,8 +148,8 @@ describe('sauvegarde', () => {
 });
 
 describe('contenu', () => {
-  it('les 33 clients sont chargés sans avertissement', () => {
-    expect(Object.keys(c.npcs)).toHaveLength(33);
+  it('tous les clients sont chargés sans avertissement', () => {
+    expect(Object.keys(c.npcs).length).toBeGreaterThanOrEqual(36);
     for (const id of ['mamie-jackpot', 'la-baleine', 'don-cannelloni', 'cheikh-al-fortuna', 'papy-turbo', 'la-bande-du-samedi-soir'])
       expect(c.npcs[id], id).toBeDefined();
     expect(c.warnings).toEqual([]);

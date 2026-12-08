@@ -1,6 +1,6 @@
 // Sauvegarde versionnée : une mise à jour du jeu ne doit jamais casser une partie.
 // Pur (pas de localStorage ici) : la couche app/ s'occupe du stockage.
-import { center, createGame, doorCell, newMeta, STATE_VERSION } from './game.ts';
+import { center, createGame, doorCell, newMeta, PRIORITES_GERANT, STATE_VERSION } from './game.ts';
 import { buildLayout, cellAt, entranceCell, findPlacement, isPatronFree, SUB } from './grid.ts';
 import type { Content, GameState, PlacedEquipment } from './types.ts';
 
@@ -62,6 +62,8 @@ const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
   6: (s) => ({ ...s, version: 7, demenagementPropose: false }),
   // v7 -> v8 : jackpot en 10 s (patron qui hurle puis s'évanouit), client ruiné à ramasser par terre.
   7: (s) => ({ ...s, version: 8 }),
+  // v8 -> v9 : lieux 3 à 6, effets temporaires, événements, mécaniques des lieux, gérant, fin du voyage (remplis par sanitize()).
+  8: (s) => ({ ...s, version: 9 }),
 };
 
 /** Après la migration v2 -> v3 : repose chaque objet près de son ancienne place, ou le rembourse. */
@@ -156,6 +158,27 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.stats.ramassageCaissiers = Math.max(0, num(out.stats.ramassageCaissiers, 0));
   out.visites = typeof s.visites === 'object' && s.visites ? { ...s.visites } : {};
   out.fileArrivees = (Array.isArray(s.fileArrivees) ? s.fileArrivees : []).filter((id) => typeof id === 'string');
+  // Phase 4 : effets temporaires, demande en attente, mécanique du lieu, gérant.
+  out.effets = (Array.isArray(s.effets) ? s.effets : [])
+    .filter((e) => e && typeof e.id === 'string' && Array.isArray(e.effets) && num(e.reste, 0) > 0)
+    .map((e) => ({ ...e, reste: num(e.reste, 0), duree: Math.max(num(e.duree, 1), 0.1), nom: String(e.nom ?? ''), icone: String(e.icone ?? '❗'), bon: e.bon !== false }));
+  const d = s.demande;
+  out.demande =
+    d && (d.source === 'evenement' ? c.evenements[d.id] : venue.mecanique?.type === 'parrain' && venue.mecanique.faveurs.some((f) => f.id === d.id))
+      ? { source: d.source, id: d.id, reste: Math.max(1, num(d.reste, 10)), duree: Math.max(1, num(d.duree, 30)) }
+      : null;
+  out.reponse = null;
+  out.prochainEvenement = num(s.prochainEvenement, base.prochainEvenement);
+  out.derniersEvenements = (Array.isArray(s.derniersEvenements) ? s.derniersEvenements : []).filter((id) => typeof id === 'string');
+  const mk = (s.meca ?? {}) as Partial<GameState['meca']>;
+  out.meca = {
+    jauge: Math.max(0, num(mk.jauge, base.meca.jauge)),
+    timer: num(mk.timer, base.meca.timer),
+    enCours: Math.max(0, num(mk.enCours, 0)),
+    dernier: typeof mk.dernier === 'string' ? mk.dernier : '',
+    faveurs: Math.max(0, num(mk.faveurs, 0)),
+  };
+  out.gerant = { timer: num(s.gerant?.timer, base.gerant.timer), journal: (Array.isArray(s.gerant?.journal) ? s.gerant.journal : []).filter((t) => typeof t === 'string').slice(-8) };
   out.equipment = (Array.isArray(s.equipment) ? s.equipment : base.equipment)
     .filter((e) => c.equipment[e.defId])
     .map((e) => ({
@@ -220,7 +243,17 @@ function sanitizeMeta(m: GameState['meta'] | undefined, c: Content): GameState['
   }
   const traits = (Array.isArray(m.traits) ? m.traits : []).filter((id) => c.traits[id]);
   const offre = Array.isArray(m.offreTraits) ? m.offreTraits.filter((id) => c.traits[id] && !traits.includes(id)) : [];
+  const totaux: Record<string, number> = {};
+  for (const [k, v] of Object.entries(m.totaux ?? {})) if (typeof v === 'number' && Number.isFinite(v)) totaux[k] = v;
+  const g = m.gerant;
+  const priorites = Array.isArray(g?.priorites) ? g.priorites.filter((p) => (PRIORITES_GERANT as readonly string[]).includes(p)) : [];
+  for (const p of PRIORITES_GERANT) if (!priorites.includes(p)) priorites.push(p);
+  const actives: Record<string, boolean> = {};
+  for (const p of PRIORITES_GERANT) actives[p] = g?.actives?.[p] !== false;
   return {
+    totaux,
+    fin: m.fin && typeof m.fin === 'object' ? { temps: num(m.fin.temps, 0), vue: m.fin.vue === true } : null,
+    gerant: { priorites, actives, reserve: g?.reserve !== false },
     reputation: Math.max(0, Math.floor(num(m.reputation, 0))),
     reputationTotale: Math.max(0, Math.floor(num(m.reputationTotale, 0))),
     arbre,
