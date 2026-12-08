@@ -194,9 +194,12 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(600);
   await tap('[data-testid=carte-a-choisir]', true);
   await page.waitForTimeout(300);
+  await tap('[data-testid=ouvrir-paquet]', true);
+  await page.waitForTimeout(1900);
   await page.screenshot({ path: `${OUT}/${name}-11-cartes.png` });
-  await tap('.card-offer button[data-testid^=carte-]');
-  await page.waitForTimeout(300);
+  await tap('.card-offer.reveal button[data-testid^=carte-]');
+  await page.waitForTimeout(1700);
+  await page.screenshot({ path: `${OUT}/${name}-11b-cartes-collection.png` });
   const cartes = await page.evaluate(() => (window as unknown as Any).__session.state.cartes.length as number);
   if (cartes < 1) errors.push('[test] aucune carte bonus prise');
   await page.keyboard.press('Escape');

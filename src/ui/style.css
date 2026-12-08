@@ -737,13 +737,30 @@ button.bonus-card:focus-visible {
   gap: 4px;
 }
 
+/* fond selon la rareté : commune bleu ardoise, rare violet, légendaire or */
+.bonus-card.rarete-commun {
+  background: linear-gradient(180deg, #3a4a60, #222c3c);
+  border-color: #7a90b0;
+}
+
 .bonus-card.rarete-rare {
-  border-color: #4a9ad8;
+  background: linear-gradient(180deg, #5a2e8a, #2e1650);
+  border-color: #b07ae8;
 }
 
 .bonus-card.rarete-legendaire {
-  border-color: #e8b84a;
-  box-shadow: 0 0 12px rgba(232, 184, 74, 0.45);
+  background: linear-gradient(160deg, #8a6418 0%, #4a3008 45%, #a07820 55%, #4a3008 100%);
+  border-color: #ffd86a;
+  box-shadow: 0 0 14px rgba(255, 210, 90, 0.6);
+}
+
+.bonus-card.trait {
+  background: linear-gradient(180deg, #2a4a3e, #16281f);
+}
+
+.bonus-card.reputation {
+  background: linear-gradient(180deg, #4a3a18, #2a200c);
+  border-color: #c9a04a;
 }
 
 .card-family {
@@ -924,4 +941,265 @@ button.bonus-card:focus-visible {
   font-weight: bold;
   color: var(--gold);
   margin: 6px 0;
+}
+
+/* ---------- Onglet Cartes en plein écran ---------- */
+
+.fullscreen {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 50% 20%, #3a2850, #140c1c 70%);
+  padding: var(--safe-t) var(--safe-r) 0 var(--safe-l);
+  animation: fade 0.2s ease-out;
+}
+
+.fullscreen header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+}
+
+.fullscreen h2 {
+  margin: 0;
+  color: var(--gold);
+}
+
+.fullscreen-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0 16px 24px;
+}
+
+.fullscreen h3 {
+  border-bottom: 1px solid #4a3a58;
+  padding-bottom: 4px;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.hint.center {
+  text-align: center;
+}
+
+.card-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pack-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 250px;
+  justify-content: center;
+}
+
+/* le paquet : un sachet brillant qui se balance */
+.pack {
+  position: relative;
+  width: 140px;
+  height: 190px;
+  border-radius: 14px;
+  border: 3px solid #ffd86a;
+  background: repeating-linear-gradient(135deg, #8a2a6a 0 14px, #6a1a50 14px 28px);
+  box-shadow: 0 0 24px rgba(255, 210, 90, 0.5), inset 0 0 0 6px rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  animation: pack-idle 1.6s ease-in-out infinite;
+  overflow: visible;
+}
+
+.pack-label {
+  font-size: 56px;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.4));
+}
+
+.pack-title {
+  font-weight: bold;
+  color: #fff6c8;
+}
+
+.pack-count {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  background: var(--gold);
+  color: #1a1020;
+  font-weight: bold;
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+@keyframes pack-idle {
+  0%,
+  100% {
+    transform: rotate(-3deg) translateY(0);
+  }
+  50% {
+    transform: rotate(3deg) translateY(-6px);
+  }
+}
+
+/* ouverture : il tremble de plus en plus, grossit, puis éclate en lumière */
+.pack.opening {
+  animation: pack-open 1.1s ease-in forwards;
+  cursor: default;
+}
+
+@keyframes pack-open {
+  0% {
+    transform: scale(1) rotate(0);
+  }
+  10% {
+    transform: scale(1.02) rotate(-4deg);
+  }
+  20% {
+    transform: scale(1.04) rotate(4deg);
+  }
+  30% {
+    transform: scale(1.06) rotate(-6deg);
+  }
+  40% {
+    transform: scale(1.08) rotate(6deg);
+  }
+  50% {
+    transform: scale(1.1) rotate(-8deg);
+  }
+  60% {
+    transform: scale(1.12) rotate(8deg);
+  }
+  72% {
+    transform: scale(1.18) rotate(0);
+    filter: brightness(1.4);
+  }
+  85% {
+    transform: scale(1.5);
+    opacity: 1;
+    filter: brightness(3);
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+    filter: brightness(4);
+  }
+}
+
+.pack-burst {
+  position: absolute;
+  inset: -60px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(255, 230, 120, 0.9) 0 8deg, transparent 8deg 30deg, rgba(255, 230, 120, 0.9) 30deg 38deg, transparent 38deg 60deg,
+      rgba(255, 230, 120, 0.9) 60deg 68deg, transparent 68deg 90deg, rgba(255, 230, 120, 0.9) 90deg 98deg, transparent 98deg 120deg,
+      rgba(255, 230, 120, 0.9) 120deg 128deg, transparent 128deg 150deg, rgba(255, 230, 120, 0.9) 150deg 158deg, transparent 158deg 180deg,
+      rgba(255, 230, 120, 0.9) 180deg 188deg, transparent 188deg 210deg, rgba(255, 230, 120, 0.9) 210deg 218deg, transparent 218deg 240deg,
+      rgba(255, 230, 120, 0.9) 240deg 248deg, transparent 248deg 270deg, rgba(255, 230, 120, 0.9) 270deg 278deg, transparent 278deg 300deg,
+      rgba(255, 230, 120, 0.9) 300deg 308deg, transparent 308deg 330deg, rgba(255, 230, 120, 0.9) 330deg 338deg, transparent 338deg 360deg);
+  opacity: 0;
+  animation: burst 1.1s ease-in forwards;
+  z-index: -1;
+}
+
+@keyframes burst {
+  0%,
+  60% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6) rotate(60deg);
+  }
+}
+
+/* les cartes sortent et se retournent une à une */
+.card-offer.reveal .flip {
+  animation: flip-in 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes flip-in {
+  0% {
+    transform: translateY(60px) rotateY(180deg) scale(0.6);
+    opacity: 0;
+    filter: brightness(3);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+
+.card-offer.reveal .flip.gone {
+  animation: gone 0.5s ease-in forwards;
+}
+
+@keyframes gone {
+  to {
+    transform: translateY(40px) scale(0.6) rotate(-8deg);
+    opacity: 0;
+  }
+}
+
+.card-offer.reveal .flip.chosen {
+  animation: chosen 1.2s ease-out forwards;
+  z-index: 2;
+}
+
+@keyframes chosen {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.18);
+    filter: brightness(1.5) drop-shadow(0 0 20px #ffd86a);
+  }
+  70% {
+    transform: scale(1.12);
+    filter: brightness(1.2) drop-shadow(0 0 14px #ffd86a);
+  }
+  100% {
+    transform: translateY(80px) scale(0.5);
+    opacity: 0;
+  }
+}
+
+.card-offer.reveal .flip .bonus-card {
+  pointer-events: auto;
+}
+
+@media (max-height: 500px) {
+  .pack {
+    width: 110px;
+    height: 150px;
+  }
+  .pack-label {
+    font-size: 42px;
+  }
+  .bonus-card {
+    width: 160px;
+    min-height: 180px;
+    padding: 8px;
+  }
+  .pack-stage {
+    min-height: 200px;
+  }
 }

@@ -62,7 +62,7 @@ function Hud({ session }: { session: Session }) {
       <SpeedButton session={session} />
       {s.offreCartes ? (
         <button class="hud-card-offer" onClick={() => session.panel.set('cartes')} data-testid="carte-a-choisir">
-          🃏 Carte bonus à choisir !
+          🎁 Paquet de cartes à ouvrir !{packsToOpen(session) > 1 && ` ×${packsToOpen(session)}`}
         </button>
       ) : (
         obj && (
@@ -116,7 +116,7 @@ function MenuBar({ session }: { session: Session }) {
       </button>
       <button onClick={() => open('cartes')} data-testid="btn-cartes" class={`with-badge ${offer ? 'pulse' : ''}`}>
         <span class="ico">🃏</span>Cartes
-        {offer && <span class="badge">!</span>}
+        {offer && <span class="badge">{packsToOpen(session)}</span>}
       </button>
       <button onClick={() => session.openMove()} data-testid="btn-demenager" class={`with-badge ${canMove ? 'pulse' : ''}`}>
         <span class="ico">🚚</span>Déménager
@@ -436,44 +436,134 @@ function CardTile({ card, onPick }: { card: CarteDef; onPick?: () => void }) {
   );
 }
 
+/** Nombre de paquets de cartes à ouvrir. */
+export function packsToOpen(session: Session): number {
+  const s = session.state;
+  return s.offreCartes ? 1 + s.cartesEnAttente : 0;
+}
+
+type PackStage = 'ferme' | 'ouverture' | 'revele' | 'choisi';
+
+/** Onglet Cartes, en plein écran : paquets à ouvrir, puis toute la collection (cartes, traits, Réputation). */
 function Cards({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
+  const [stage, setStage] = useState<PackStage>('ferme');
+  const [shown, setShown] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const packs = packsToOpen(session);
   const next = nextMilestone(s, c);
   const owned = s.cartes.map((id) => c.cartes[id]).filter((k): k is CarteDef => !!k);
+  const traits = s.meta.traits.map((id) => c.traits[id]).filter((t): t is TraitDef => !!t);
+  const arbre = Object.entries(s.meta.arbre)
+    .map(([id, n]) => ({ def: c.arbre[id], n }))
+    .filter((x): x is { def: NoeudDef; n: number } => !!x.def && x.n > 0);
+  const close = () => {
+    if (stage === 'ouverture' || stage === 'choisi') return; // on laisse l'animation finir
+    session.panel.set('none');
+  };
+  const open = () => {
+    if (!s.offreCartes) return;
+    setShown([...s.offreCartes]);
+    setChosen(null);
+    setStage('ouverture');
+    session.packOpened();
+    setTimeout(() => setStage('revele'), 1100);
+  };
+  const pick = (id: string) => {
+    if (stage !== 'revele') return;
+    setChosen(id);
+    setStage('choisi');
+    session.chooseCard(id);
+    setTimeout(() => {
+      setStage('ferme');
+      setShown([]);
+      setChosen(null);
+    }, 1400);
+  };
   return (
-    <Panel title="Cartes bonus" onClose={() => session.panel.set('none')}>
-      {s.offreCartes ? (
-        <>
-          <p class="hint">
-            <b>Choisis une carte</b>, gratuite. Elle dure jusqu'au déménagement.
-            {s.cartesEnAttente > 0 && <> Encore {s.cartesEnAttente} choix après celui-ci !</>}
+    <div class="fullscreen" role="dialog" aria-label="Cartes">
+      <header>
+        <h2>🃏 Cartes et améliorations</h2>
+        <button class="close" onClick={close} aria-label="Fermer" data-testid="fermer-cartes">
+          ✕
+        </button>
+      </header>
+      <div class="fullscreen-body">
+        {stage !== 'ferme' ? (
+          <section class={`pack-stage ${stage}`}>
+            {stage === 'ouverture' && (
+              <div class="pack opening" aria-hidden="true">
+                <span class="pack-burst" />
+                <span class="pack-label">🃏</span>
+              </div>
+            )}
+            {(stage === 'revele' || stage === 'choisi') && (
+              <>
+                <p class="hint center">{stage === 'revele' ? 'Choisis une carte : elle est à toi pour toujours.' : 'Bon choix !'}</p>
+                <div class="card-offer reveal">
+                  {shown.map((id, i) => {
+                    const k = c.cartes[id];
+                    if (!k) return null;
+                    const cls = stage === 'choisi' ? (id === chosen ? 'chosen' : 'gone') : '';
+                    return (
+                      <div class={`flip ${cls}`} style={{ animationDelay: `${i * 0.18}s` }} key={id}>
+                        <CardTile card={k} onPick={() => pick(id)} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </section>
+        ) : packs > 0 ? (
+          <section class="pack-stage">
+            <button class="pack" onClick={open} data-testid="ouvrir-paquet" aria-label="Ouvrir le paquet de cartes">
+              <span class="pack-label">🃏</span>
+              <span class="pack-title">Paquet de cartes</span>
+              {packs > 1 && <span class="pack-count">×{packs}</span>}
+            </button>
+            <p class="hint center">Touche le paquet pour l'ouvrir !</p>
+          </section>
+        ) : (
+          <p class="hint center">
+            {next !== null
+              ? `Prochain paquet quand tu auras gagné ${formatMoney(next)} dans ce lieu (pour l'instant : ${formatMoney(s.stats.totalEarned)}).`
+              : 'Plus de paquet à gagner dans ce lieu. Il faudra déménager !'}
           </p>
-          <div class="card-offer">
-            {s.offreCartes.map((id) => {
-              const k = c.cartes[id];
-              return k ? <CardTile key={id} card={k} onPick={() => session.chooseCard(id)} /> : null;
-            })}
+        )}
+        <h3>Tes cartes ({owned.length})</h3>
+        {owned.length ? (
+          <div class="card-grid">
+            {owned.map((k) => (
+              <CardTile key={k.id} card={k} />
+            ))}
           </div>
-        </>
-      ) : (
-        <p class="hint">
-          {next !== null
-            ? `Prochaine carte quand tu auras gagné ${formatMoney(next)} dans ce lieu (pour l'instant : ${formatMoney(s.stats.totalEarned)}).`
-            : 'Plus de carte à gagner dans ce lieu. Il faudra déménager !'}
-        </p>
-      )}
-      <h3>Tes cartes ({owned.length})</h3>
-      {owned.length ? (
-        <div class="card-offer">
-          {owned.map((k) => (
-            <CardTile key={k.id} card={k} />
-          ))}
-        </div>
-      ) : (
-        <p class="hint">Aucune pour l'instant. Les cartes se combinent : machines, tables, foule, luxe ou patron, à toi de choisir ta stratégie.</p>
-      )}
-    </Panel>
+        ) : (
+          <p class="hint">Aucune pour l'instant. Les cartes se combinent : machines, tables, foule, luxe ou patron, à toi de choisir ta stratégie.</p>
+        )}
+        <h3>Gardé en déménageant</h3>
+        {traits.length || arbre.length ? (
+          <div class="card-grid">
+            {traits.map((t) => (
+              <TraitTile key={t.id} trait={t} />
+            ))}
+            {arbre.map(({ def, n }) => (
+              <div class="bonus-card small reputation" key={def.id}>
+                <span class="card-family">⭐ Réputation · {def.branche}</span>
+                <b class="card-name">{def.nom}</b>
+                <span class="card-effect">{def.effet}</span>
+                <span class="rarete">
+                  Niveau {n}/{def.niveaux}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p class="hint">Rien encore. En déménageant, tu choisis un trait de patron et tu gagnes de la Réputation (menu Déménager).</p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -544,14 +634,13 @@ function Move({ session }: { session: Session }) {
               <div>
                 <h3>Tu perds</h3>
                 <p>
-                  Ton argent, tes {s.equipment.length} équipements, tes {hired} employé{hired > 1 ? 's' : ''} et tes {s.cartes.length} carte
-                  {s.cartes.length > 1 ? 's' : ''} bonus.
+                  Ton argent, tes {s.equipment.length} équipements et tes {hired} employé{hired > 1 ? 's' : ''}.
                 </p>
               </div>
               <div>
                 <h3>Tu gardes</h3>
                 <p>
-                  Ta collection de clients, ta Réputation et son arbre, tes traits de patron.
+                  Ta collection de clients, tes cartes bonus, ta Réputation et son arbre, tes traits de patron.
                   <br />
                   <b>+{st.reputation} points de Réputation</b> en partant (plus tu gagnes ici, plus tu en as).
                 </p>

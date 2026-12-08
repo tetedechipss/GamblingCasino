@@ -55,6 +55,18 @@ export const sfx = {
   door(): void {
     tone(330, 0.05, 'triangle', 0.03);
   },
+  /** Paquet de cartes : il tremble, puis éclate en scintillant. */
+  pack(): void {
+    for (let i = 0; i < 6; i++) tone(200 + i * 40, 0.06, 'square', 0.03, i * 0.13);
+    [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.18, 'triangle', 0.07, 0.85 + i * 0.07));
+    tone(2637, 0.4, 'sine', 0.04, 1.25);
+  },
+  /** Carte choisie. */
+  card(): void {
+    tone(659, 0.1, 'triangle', 0.08);
+    tone(988, 0.1, 'triangle', 0.08, 0.09);
+    tone(1319, 0.25, 'triangle', 0.08, 0.18);
+  },
 };
 
 export function vibrate(ms: number): void {

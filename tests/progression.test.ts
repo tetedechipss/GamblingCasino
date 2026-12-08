@@ -53,7 +53,7 @@ describe('déménagement', () => {
     expect(a).not.toContain('bavard');
     expect(traitOffer(s, c)).toEqual(a);
   });
-  it('déménager : on perd argent, jeux, employés, cartes ; on garde collection, Réputation, traits', () => {
+  it('déménager : on perd argent, jeux, employés ; on garde collection, cartes, Réputation, traits', () => {
     const s = readyToMove();
     s.cartes = ['tracts'];
     s.seen = { 'mamie-jackpot': 3 };
@@ -72,7 +72,7 @@ describe('déménagement', () => {
     expect(n.money).toBe(c.venues['arriere-salle']!.argentDepart);
     expect(n.equipment.map((e) => e.defId)).toEqual(['blackjack']);
     expect(n.staff).toEqual([]);
-    expect(n.cartes).toEqual([]);
+    expect(n.cartes).toEqual(['tracts']);
     expect(n.seen).toEqual({ 'mamie-jackpot': 3 });
     expect(n.meta.reputation).toBe(gain);
     expect(n.meta.traits).toEqual([offer[0]]);

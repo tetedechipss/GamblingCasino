@@ -52,8 +52,9 @@ export function traitOffer(s: GameState, c: Content): string[] {
 }
 
 /**
- * Déménage : renvoie la nouvelle partie (nouveau lieu). On perd argent, équipements, employés et cartes ;
- * on garde la collection, la Réputation (+ celle gagnée ici), l'arbre, les traits (+ celui choisi).
+ * Déménage : renvoie la nouvelle partie (nouveau lieu). On perd argent, équipements et employés ;
+ * on garde la collection, les cartes bonus (et les paquets pas encore ouverts), la Réputation (+ celle gagnée ici),
+ * l'arbre, les traits (+ celui choisi).
  */
 export function demenager(s: GameState, c: Content, traitId: string | null, ev: SimEvent[] = []): { ok: true; state: GameState } | { ok: false; reason: string } {
   const st = moveStatus(s, c);
@@ -67,6 +68,9 @@ export function demenager(s: GameState, c: Content, traitId: string | null, ev: 
   n.nextUid = Math.max(n.nextUid, s.nextUid);
   n.seen = { ...s.seen };
   n.objectiveIndex = s.objectiveIndex;
+  n.cartes = [...s.cartes];
+  n.offreCartes = s.offreCartes ? [...s.offreCartes] : null;
+  n.cartesEnAttente = s.cartesEnAttente;
   n.meta = {
     ...s.meta,
     reputation: s.meta.reputation + st.reputation,

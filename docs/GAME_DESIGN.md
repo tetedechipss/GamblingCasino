@@ -103,14 +103,14 @@ Chaque lieu a sa taille, son décor, ses clients et une mécanique propre (le pa
 
 Deux conditions : **salle remplie** (équipements sur au moins 80 % de la surface aménageable, qui exclut les allées obligatoires) et **prix du nouveau bail payé**. Vérifie que ces conditions sont compatibles avec les accès exigés en section 5.
 
-- **On perd :** argent, équipements, employés, cartes du lieu.
-- **On garde :** multiplicateur du nouveau lieu, collection de clients, **Réputation** gagnée (à dépenser dans un arbre permanent : argent de départ, caissier offert, clients plus rapides, gains hors ligne…) et **1 trait de patron à choisir parmi 3**.
+- **On perd :** argent, équipements, employés.
+- **On garde :** multiplicateur du nouveau lieu, collection de clients, cartes bonus (décision du créateur après la phase 3), **Réputation** gagnée (à dépenser dans un arbre permanent : argent de départ, caissier offert, clients plus rapides, gains hors ligne…) et **1 trait de patron à choisir parmi 3**.
 
 Un écran résume tout avant de confirmer. L'automatisation doit revenir plus vite à chaque nouveau lieu.
 
 ### Cartes bonus : la partie roguelite
 
-À 5 paliers de revenus par lieu, je choisis **1 carte parmi 3**, gratuitement. Elles durent jusqu'au déménagement. Communes, rares, légendaires. Elles doivent se combiner pour créer des stratégies différentes. Codes d'effets réutilisables, pas une carte = un code spécial.
+À 5 paliers de revenus par lieu, je choisis **1 carte parmi 3**, gratuitement, en ouvrant un paquet. Elles sont gardées pour toujours, même en déménageant. Communes, rares, légendaires. Elles doivent se combiner pour créer des stratégies différentes. Codes d'effets réutilisables, pas une carte = un code spécial.
 
 | Carte | Effet |
 |---|---|

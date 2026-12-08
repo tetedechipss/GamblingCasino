@@ -89,8 +89,8 @@ Liste à suivre (cocher au fur et à mesure). Règles 1 et 2 modifiées à sa de
 - [x] 3. Les tricheurs font perdre de l'argent au casino
 - [x] 4. Expulsion : le videur (ou le patron) attrape le tricheur et le traîne dehors ; le tricheur supplie (« je vous jure que j'ai pas triché ! »)
 - [x] 5. Tabourets plus bas ; croupier collé à la table (de face : ni jambes ni tabouret ; de dos : visibles), mains sur la table
-- [ ] 6. Cartes : paquet à ouvrir (animation satisfaisante), 3 cartes au fond coloré selon la rareté, on en choisit une, les autres disparaissent ; indication à l'écran + pastille sur l'onglet Cartes ; cartes gardées au déménagement
-- [ ] 7. Onglet Cartes en plein écran : toutes les cartes + les améliorations gardées en déménageant (traits, arbre)
+- [x] 6. Cartes : paquet à ouvrir (animation satisfaisante), 3 cartes au fond coloré selon la rareté, on en choisit une, les autres disparaissent ; indication à l'écran + pastille sur l'onglet Cartes ; cartes gardées au déménagement
+- [x] 7. Onglet Cartes en plein écran : toutes les cartes + les améliorations gardées en déménageant (traits, arbre)
 - [ ] 8. Jackpots différents selon le jeu, taux visible ; le casino perd une somme (jamais sous 0, jamais hors ligne) ; animation (pluie de pièces sur une machine, montagne de pièces à une table), le client ramasse 3 s ; le patron s'arrache les cheveux et crie, sa tête grossit vers le haut ; les autres clients regardent et disent une phrase (réglée dans leur fiche)
 - [ ] 9. Gros gains : certains clients misent gros plus souvent (papa, cheikh…), d'autres jamais (clochard) ; visible pour le joueur
 - [ ] 10. Nouveau look du patron, mis en valeur parmi les clients ; tenue qui évolue avec les lieux (t-shirt, chemise, costard, chapeau, cigare…)

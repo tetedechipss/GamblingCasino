@@ -8,6 +8,7 @@ import { buyNode, demenager, nextVenue, traitOffer } from '../sim/progression.ts
 import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
 import { Store } from './store.ts';
+import { sfx } from '../game/sfx.ts';
 
 const SAVE_KEY = 'cave-a-vegas/sauvegarde';
 const BAD_SAVE_KEY = 'cave-a-vegas/sauvegarde-illisible';
@@ -138,7 +139,7 @@ export class Session {
         if (npc) this.toast(`Nouveau client : ${npc.nom} ! Il rejoint ta collection (menu Clients).`, 'succes');
         this.discovered.update((l) => (l.includes(e.npcId) ? l : [...l, e.npcId]));
       } else if (e.type === 'carte-offre') {
-        this.toast('Carte bonus ! Choisis-en une (menu Cartes).', 'succes');
+        this.toast('Paquet de cartes gagné ! Ouvre-le (menu Cartes).', 'succes');
       }
     }
     for (const l of this.listeners) l(ev);
@@ -341,16 +342,19 @@ export class Session {
 
   // ---------- Cartes bonus ----------
 
+  /** Son du paquet qu'on ouvre (l'animation est dans l'interface). */
+  packOpened(): void {
+    sfx.pack();
+  }
+
   chooseCard(id: string): void {
     const ev: SimEvent[] = [];
     const r = chooseCard(this.state, this.content, id, ev);
     if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
     else {
       this.emit(ev);
-      this.toast(`Carte « ${this.content.cartes[id]?.nom ?? id} » : c'est parti !`, 'succes');
+      sfx.card();
       this.saveNow();
-      // on referme le menu, sauf s'il reste un choix à faire
-      if (!this.state.offreCartes) this.panel.set('none');
     }
     this.notify();
   }
