@@ -14,7 +14,7 @@
     "id": "effet-domino",
     "nom": "Effet domino",
     "famille": "machines",
-    "rarete": "commun",
+    "rarete": "rare",
     "effet": "+4 % pour toutes les machines, par machine qui en touche une autre",
     "description": "Une machine qui clignote, c'est joli. Vingt, c'est hypnotique.",
     "effets": [
@@ -25,7 +25,7 @@
     "id": "ruche-a-neons",
     "nom": "Ruche à néons",
     "famille": "machines",
-    "rarete": "rare",
+    "rarete": "epique",
     "effet": "Dès 10 machines à sous : toutes ×2",
     "description": "Le bourdonnement attire les joueurs comme des papillons.",
     "effets": [
@@ -81,7 +81,7 @@
     "id": "chaises-en-plus",
     "nom": "Chaises en plus",
     "famille": "tables",
-    "rarete": "rare",
+    "rarete": "epique",
     "effet": "+1 place par table",
     "description": "Récupérées à la salle des fêtes. Elles ne seront pas rendues.",
     "effets": [
@@ -92,7 +92,7 @@
     "id": "croupier-telepathe",
     "nom": "Croupier télépathe",
     "famille": "tables",
-    "rarete": "commun",
+    "rarete": "rare",
     "effet": "+2 % par minute sans place vide, jusqu'à +60 %",
     "description": "Il sait ce que vous allez jouer. Vous aussi, du coup.",
     "effets": [
@@ -125,7 +125,7 @@
     "id": "bouche-a-oreille",
     "nom": "Bouche-à-oreille",
     "famille": "foule",
-    "rarete": "commun",
+    "rarete": "rare",
     "effet": "Un client content amène parfois un ami",
     "description": "« Tu connais la cave ? Non ? Viens. »",
     "effets": [
@@ -136,7 +136,7 @@
     "id": "tout-le-monde-debout",
     "nom": "Tout le monde debout",
     "famille": "foule",
-    "rarete": "commun",
+    "rarete": "rare",
     "effet": "Quand tout est pris, on joue debout près des tables, à 50 %",
     "description": "Les chaises, c'est surfait.",
     "effets": [
@@ -147,7 +147,7 @@
     "id": "happy-hour",
     "nom": "Happy hour éternelle",
     "famille": "foule",
-    "rarete": "rare",
+    "rarete": "epique",
     "effet": "Arrivées ×2, générosité −30 %",
     "description": "Il est toujours 18 h quelque part. Surtout ici.",
     "effets": [
@@ -181,7 +181,7 @@
     "id": "tapis-presque-rouge",
     "nom": "Tapis presque rouge",
     "famille": "luxe",
-    "rarete": "commun",
+    "rarete": "rare",
     "effet": "Clients rares et légendaires +50 %",
     "description": "Il était rouge. Il est « bordeaux vintage ».",
     "effets": [
@@ -203,7 +203,7 @@
     "id": "baleine-apprivoisee",
     "nom": "Baleine apprivoisée",
     "famille": "luxe",
-    "rarete": "rare",
+    "rarete": "epique",
     "effet": "Un client très riche toutes les 5 min",
     "description": "Elle vient pour le buffet. Elle reste pour la roulette.",
     "effets": [
@@ -236,7 +236,7 @@
     "id": "patron-tactile",
     "nom": "Patron tactile",
     "famille": "patron",
-    "rarete": "commun",
+    "rarete": "rare",
     "effet": "Ramasser à la main rapporte ×3",
     "description": "Rien ne vaut le contact du billet.",
     "effets": [
@@ -264,5 +264,14 @@
     "effets": [
       {"code": "hors-ligne", "mult": 1.5}
     ]
+  },
+  {
+    "id": "trefle-a-quatre-feuilles",
+    "nom": "Trèfle à quatre feuilles",
+    "famille": "patron",
+    "rarete": "rare",
+    "effet": "Cartes et traits rares, épiques et légendaires ×2",
+    "description": "Trouvé dans une fissure de la cave. Il en manque une, mais personne n'a compté.",
+    "effets": [{"code": "chance", "mult": 2}]
   }
 ]

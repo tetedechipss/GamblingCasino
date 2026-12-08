@@ -60,6 +60,7 @@ interface Form {
   jackpot: string;
   grossePerte: string;
   jackpotVoisin: string;
+  sortie: string;
   /** Chance de grosse mise par visite, en % (texte du champ). */
   grosseMise: string;
 }
@@ -89,6 +90,7 @@ const EMPTY_FORM: Form = {
   jackpot: '',
   grossePerte: '',
   jackpotVoisin: '',
+  sortie: '',
   grosseMise: '5',
 };
 
@@ -99,6 +101,7 @@ const REPLIQUES = [
   ['jackpot', 'Quand il gagne le jackpot'],
   ['grossePerte', 'Quand il mise gros et perd tout'],
   ['jackpotVoisin', 'Quand un autre gagne le jackpot'],
+  ['sortie', 'Raccompagné dehors, ruiné'],
 ] as const;
 
 /** Salles d'un npc.json : « lieux », ou l'ancien « lieuMin » (de ce lieu jusqu'à Las Vegas). */
@@ -152,6 +155,7 @@ function formFromJson(id: string, j: Record<string, unknown>): Form {
     jackpot: ls('jackpot'),
     grossePerte: ls('grossePerte'),
     jackpotVoisin: ls('jackpotVoisin'),
+    sortie: ls('sortie'),
     grosseMise: typeof j['grosseMise'] === 'number' ? String(Math.round(j['grosseMise'] * 1000) / 10) : '0',
   };
 }
@@ -180,6 +184,7 @@ function jsonFromForm(f: Form, base: Record<string, unknown> | null, apparence: 
       jackpot: lines(f.jackpot),
       grossePerte: lines(f.grossePerte),
       jackpotVoisin: lines(f.jackpotVoisin),
+      sortie: lines(f.sortie),
     },
   };
   // anciens champs remplacés par « lieux » et par la rareté calculée

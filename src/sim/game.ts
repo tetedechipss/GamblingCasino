@@ -317,6 +317,7 @@ function approachesOf(c: Content, e: PlacedEquipment, p: Pt | null): Cell[] {
 
 /** Le patron est-il assis à la place du croupier de cette table ? */
 export function patronDeals(s: GameState, c: Content, e: PlacedEquipment): boolean {
+  if (s.patronKO || s.patronCourse) return false;
   const spot = dealerSpot(c, e);
   return !!spot && dist(s.player, spot) <= DEAL_REACH;
 }
@@ -588,7 +589,8 @@ export function upgradeStaff(s: GameState, c: Content, staffId: string): Result 
 
 /** Le patron se déplace (appelé par l'affichage, avec collisions). */
 export function movePlayer(s: GameState, c: Content, dx: number, dy: number): void {
-  if (s.patronEscorte != null) return; // il traîne un tricheur dehors
+  if (s.patronEscorte != null || s.patronCourse) return; // il traîne quelqu'un dehors, ou court de joie
+  if (dx || dy) s.patronKO = false; // le joueur le fait bouger : il se relève
   s.player = moveWithCollision(layoutOf(s, c), s.player, dx, dy);
 }
 
@@ -671,6 +673,12 @@ function repathClient(s: GameState, c: Content, cl: Client): void {
   } else if (cl.phase === 'depart' || cl.phase === 'rale') {
     const p = pathFor(s, c, cl, [entranceCell(v)]);
     cl.path = [...(p ?? []), doorCell(v)];
+  } else if (cl.phase === 'flane' || cl.phase === 'court') cl.path = [];
+  else if (cl.phase === 'curieux') {
+    // le décor a changé pendant qu'il regardait : il retourne à sa place
+    delete cl.curieux;
+    cl.phase = 'vers-place';
+    repathClient(s, c, cl);
   }
 }
 
@@ -757,6 +765,10 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string):
   );
   const npc = (forced ? c.npcs[forced] : undefined) ?? pickWeighted(s, eligible, (n) => n.poids * (n.rarete === 'commun' ? 1 : m.rares));
   if (!npc) return;
+  // Une place assise, sinon (carte « Tout le monde debout ») une place debout près d'une table.
+  const seat = chooseSeat(s, npc, freeSeats(s, c)) ?? (m.debout > 0 ? chooseSeat(s, npc, freeSeats(s, c, true)) : null);
+  // Tout est pris et assez de monde se balade déjà : personne n'entre.
+  if (!seat && !forced && flaneurs(s) >= maxFlaneurs(s, c)) return; // (une visite en car entre quand même)
   const door = center(doorCell(v));
   const cl: Client = {
     id: s.nextUid++,
@@ -790,8 +802,6 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string):
   s.seen[npc.id] = (s.seen[npc.id] ?? 0) + 1;
   ev.push({ type: 'client-arrive', clientId: cl.id });
 
-  // Une place assise, sinon (carte « Tout le monde debout ») une place debout près d'une table.
-  const seat = chooseSeat(s, npc, freeSeats(s, c)) ?? (m.debout > 0 ? chooseSeat(s, npc, freeSeats(s, c, true)) : null);
   if (seat) {
     cl.seat = seat;
     repathClient(s, c, cl);
@@ -806,13 +816,77 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string):
       return;
     }
   }
-  // Aucune place : il râle et repart.
+  // Aucune place pour l'instant : il se balade près des jeux en attendant qu'une place se libère.
   cl.seat = null;
-  cl.phase = 'rale';
-  cl.path = [entranceCell(v), doorCell(v)];
-  s.stats.clientsComplained++;
-  const line = pick(s, c.texts.aucunePlace);
-  if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
+  cl.phase = 'flane';
+  cl.path = [entranceCell(v)];
+  cl.timer = 0;
+}
+
+/** Clients qui se baladent en attendant une place. */
+export function flaneurs(s: GameState): number {
+  let n = 0;
+  for (const q of s.clients) if (q.phase === 'flane') n++;
+  return n;
+}
+
+/** Nombre de clients qui peuvent se balader (salle pleine) : selon la surface possédée. */
+export function maxFlaneurs(s: GameState, c: Content): number {
+  const area = venueOf(s, c)
+    .zones.filter((z) => zoneOwned(s, z))
+    .reduce((a, z) => a + z.largeur * z.hauteur, 0);
+  return Math.floor(area / Math.max(1, c.regles.flaneurs.m2ParFlaneur));
+}
+
+/** Un petit tour près d'un jeu qu'il aime (à 2 cases au plus). */
+function strollPath(s: GameState, c: Content, cl: Client, npc: NpcDef): Cell[] {
+  const games = s.equipment.filter((e) => c.equipment[e.defId]?.categorie !== 'deco');
+  const liked = games.filter((e) => npc.jeuxPreferes.includes(e.defId));
+  const e = pick(s, liked.length ? liked : games);
+  const l = layoutOf(s, c);
+  const reach = cached(s, c).reach;
+  const o = e ? equipmentCenter(c, e) : { x: cl.x, y: cl.y };
+  const R = 2 * SUB;
+  const [ox, oy] = cellAt(o.x, o.y);
+  const cells: Cell[] = [];
+  for (let y = oy - R; y <= oy + R; y++) for (let x = ox - R; x <= ox + R; x++) if (inReach(l, reach, x, y)) cells.push([x, y]);
+  const target = pick(s, cells);
+  return (target && pathFor(s, c, cl, [target])) ?? [];
+}
+
+/** Client qui se balade : il prend la première place qui lui plaît, ou repart quand il n'a plus de patience. */
+function updateStroller(s: GameState, c: Content, cl: Client, npc: NpcDef, dt: number, ev: SimEvent[]): void {
+  const m = modsOf(s, c);
+  cl.patience -= dt / m.patience;
+  // deux fois par seconde : une place s'est-elle libérée ?
+  if (Math.floor(s.time * 2) !== Math.floor((s.time - dt) * 2)) {
+    const seat = chooseSeat(s, npc, freeSeats(s, c)) ?? (m.debout > 0 ? chooseSeat(s, npc, freeSeats(s, c, true)) : null);
+    if (seat) {
+      cl.seat = seat;
+      cl.phase = 'vers-place';
+      cl.path = [];
+      repathClient(s, c, cl);
+      if (cl.phase === 'vers-place') return;
+      cl.seat = null;
+      cl.phase = 'flane';
+      cl.path = [];
+    }
+  }
+  if (cl.patience <= 0) {
+    s.stats.clientsComplained++;
+    const line = pick(s, c.texts.aucunePlace);
+    if (line && random(s) < 0.6) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
+    leave(s, c, cl);
+    return;
+  }
+  if (cl.path.length) {
+    walk(cl, WALK * npc.vitesse * m.vitesseClients * 0.6, dt);
+    return;
+  }
+  cl.timer -= dt;
+  if (cl.timer > 0) return;
+  cl.timer = randRange(s, 1.5, 4);
+  cl.path = strollPath(s, c, cl, npc);
 }
 
 export function comportementActif(c: Content, id: string): boolean {
@@ -891,6 +965,38 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   const speed = WALK * (npc?.vitesse ?? 1) * modsOf(s, c).vitesseClients;
   const standing = !!cl.seat && cl.seat.index >= STANDING;
   if (npc?.comportement === 'plombier') plumberPass(s, c, cl, ev);
+  if (cl.phase === 'flane') {
+    if (npc) updateStroller(s, c, cl, npc, dt, ev);
+    else leave(s, c, cl);
+    return;
+  }
+  if (cl.phase === 'court') {
+    if (npc) updateRunner(s, c, cl, npc, dt, ev);
+    return;
+  }
+  if (cl.phase === 'curieux') {
+    updateOnlooker(s, c, cl, dt, ev);
+    return;
+  }
+  if (cl.phase === 'ko') {
+    cl.timer -= dt;
+    if (cl.timer <= 0) escortOut(s, c, cl, ev);
+    return;
+  }
+  if (cl.ruine && (cl.phase === 'traine' || cl.phase === 'depart')) {
+    // ruiné, il traîne les pieds (raccompagné ou seul) en répétant sa phrase de sortie
+    cl.timer -= dt;
+    if (cl.timer <= 0 && npc) {
+      cl.timer = 3.5;
+      const line = pick(s, npc.repliques.sortie.length ? npc.repliques.sortie : npc.repliques.grossePerte);
+      if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
+    }
+    if (walk(cl, WALK * (npc?.vitesse ?? 1) * modsOf(s, c).vitesseClients * c.regles.grosseMise.vitesseSortie, dt)) {
+      removed.add(cl.id);
+      ev.push({ type: 'client-part', clientId: cl.id });
+    }
+    return;
+  }
   if (cl.phase === 'traine') {
     if (walk(cl, WALK * 0.9, dt)) {
       removed.add(cl.id);
@@ -954,13 +1060,15 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     if (cl.regarde.reste <= 0) delete cl.regarde;
   }
   if (cl.fete) {
-    // jackpot : il ramasse ses pièces ; grosse mise : il se lamente. Puis il s'en va.
+    // jackpot : il ramasse ses pièces puis court partout ; grosse mise : il hurle puis s'évanouit.
     cl.earning = false;
     cl.fete.reste -= dt;
     if (cl.fete.reste <= 0) {
+      const type = cl.fete.type;
       delete cl.fete;
       s.stats.clientsServed++;
-      leave(s, c, cl);
+      if (type === 'jackpot') startRun(s, c, cl);
+      else faint(s, c, cl);
     }
     return;
   }
@@ -1215,19 +1323,178 @@ export function jackpot(s: GameState, c: Content, cl: Client, e: PlacedEquipment
     amount: paid,
     montant,
     machine: def.categorie === 'machine',
-    cri: pick(s, c.texts.criPatron) ?? 'BWAAAH !',
+    cri: patronScream(s, c, e),
   });
+  // le patron s'évanouit (il se relève quand le joueur le fait bouger)
+  if (s.patronEscorte == null && !s.patronCourse) s.patronKO = true;
   const line = pick(s, npc.repliques.jackpot);
   if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
-  // Toute la salle se retourne ; quelques-uns le disent tout haut.
-  const autres = s.clients.filter((q) => q.id !== cl.id && q.phase === 'joue');
-  for (const q of autres) q.regarde = { x: cl.x, reste: duree };
-  for (let i = 0; i < c.regles.jackpot.voisinsQuiParlent && autres.length; i++) {
-    const q = autres.splice(Math.floor(random(s) * autres.length), 1)[0]!;
-    const own = c.npcs[q.npcId]?.repliques.jackpotVoisin ?? [];
-    const text = pick(s, own.length ? own : c.texts.jackpotVoisin);
-    if (text) ev.push({ type: 'say', clientId: q.id, text, mood: 'normal' });
+  // Les voisins proches viennent voir ; les autres se retournent.
+  const R = c.regles.jackpot.rayonCurieux;
+  for (const q of s.clients) {
+    if (q.id === cl.id || q.phase !== 'joue' || q.fete) continue;
+    if (!q.triche && dist(q, cl) <= R && goLook(s, c, q, cl)) continue;
+    q.regarde = { x: cl.x, reste: duree };
   }
+}
+
+/** Ce que hurle le patron : une phrase pour tous les jackpots, ou propre au jeu (machine à sous, table avec croupier). */
+function patronScream(s: GameState, c: Content, e: PlacedEquipment): string {
+  const def = c.equipment[e.defId];
+  const who = dealtBy(s, c, e);
+  const special = def?.categorie === 'machine' ? c.texts.criPatronMachine : typeof who === 'object' && who ? c.texts.criPatronCroupier : [];
+  const list = special.length && random(s) < 0.6 ? special : c.texts.criPatron;
+  return pick(s, list) ?? 'BWAAAH !';
+}
+
+/** Case libre d'où sortir de sa place (à côté du meuble). */
+function seatExit(s: GameState, c: Content, cl: Client): Cell | undefined {
+  if (!cl.seat) return undefined;
+  const l = layoutOf(s, c);
+  const reach = cached(s, c).reach;
+  return seatApproaches(s, c, cl.seat).find(([x, y]) => inReach(l, reach, x, y));
+}
+
+/** Un voisin quitte sa place un instant pour aller voir le jackpot (il garde sa place). */
+function goLook(s: GameState, c: Content, q: Client, winner: Client): boolean {
+  const out = seatExit(s, c, q);
+  if (!out) return false;
+  const l = layoutOf(s, c);
+  const reach = cached(s, c).reach;
+  const [wx, wy] = cellAt(winner.x, winner.y);
+  const cells: Cell[] = [];
+  for (let y = wy - 3; y <= wy + 3; y++) for (let x = wx - 3; x <= wx + 3; x++) if (inReach(l, reach, x, y)) cells.push([x, y]);
+  const target = pick(s, cells);
+  if (!target) return false;
+  const o = center(out);
+  q.phase = 'curieux';
+  q.earning = false;
+  q.curieux = { etape: 'sort', x: o.x, y: o.y, reste: 0.25, vers: { x: winner.x, y: winner.y } };
+  q.path = [target];
+  return true;
+}
+
+function updateOnlooker(s: GameState, c: Content, cl: Client, dt: number, ev: SimEvent[]): void {
+  const k = cl.curieux;
+  const npc = c.npcs[cl.npcId];
+  if (!k || !npc || !cl.seat) {
+    delete cl.curieux;
+    leave(s, c, cl);
+    return;
+  }
+  if (k.etape === 'sort') {
+    // il descend de son tabouret
+    slideTo(cl, k, k.reste, dt);
+    cl.sit = Math.max(0, cl.sit - dt / 0.25);
+    k.reste -= dt;
+    if (k.reste > 0) return;
+    cl.sit = 0;
+    const target = cl.path[0];
+    cl.path = (target && pathFor(s, c, cl, [target])) ?? [];
+    k.etape = 'va';
+    return;
+  }
+  if (k.etape === 'va') {
+    if (walk(cl, WALK * npc.vitesse * modsOf(s, c).vitesseClients * 1.3, dt)) {
+      k.etape = 'regarde';
+      k.reste = c.regles.jackpot.regardeCurieux;
+      cl.facing = k.vers.x < cl.x ? -1 : 1;
+      const text = pick(s, npc.repliques.jackpotVoisin.length ? npc.repliques.jackpotVoisin : c.texts.jackpotVoisin);
+      if (text) ev.push({ type: 'say', clientId: cl.id, text, mood: 'normal' });
+    }
+    return;
+  }
+  k.reste -= dt;
+  if (k.reste > 0) return;
+  // retour à sa place
+  delete cl.curieux;
+  cl.phase = 'vers-place';
+  cl.path = [];
+  repathClient(s, c, cl);
+}
+
+/** Le gagnant du jackpot saute de sa place et court partout autour (2× plus vite), en criant sa joie. */
+function startRun(s: GameState, c: Content, cl: Client): void {
+  const out = seatExit(s, c, cl);
+  if (!out) {
+    leave(s, c, cl);
+    return;
+  }
+  const o = center(out);
+  cl.x = o.x;
+  cl.y = o.y;
+  cl.sit = 0;
+  cl.seat = null;
+  cl.phase = 'court';
+  cl.path = [];
+  cl.course = { x: o.x, y: o.y, reste: c.regles.jackpot.course, parle: 0 };
+}
+
+/** Une case atteignable au hasard, à `rayon` cases du décor au plus de ce point. */
+function randomCellNear(s: GameState, c: Content, p: { x: number; y: number }, rayon: number): Cell | undefined {
+  const l = layoutOf(s, c);
+  const reach = cached(s, c).reach;
+  const [ox, oy] = cellAt(p.x, p.y);
+  const R = Math.round(rayon * SUB);
+  const cells: Cell[] = [];
+  for (let y = oy - R; y <= oy + R; y++) for (let x = ox - R; x <= ox + R; x++) if (inReach(l, reach, x, y)) cells.push([x, y]);
+  return pick(s, cells);
+}
+
+function updateRunner(s: GameState, c: Content, cl: Client, npc: NpcDef, dt: number, ev: SimEvent[]): void {
+  const k = cl.course;
+  if (!k) {
+    leave(s, c, cl);
+    return;
+  }
+  k.reste -= dt;
+  k.parle -= dt;
+  if (k.parle <= 0) {
+    k.parle = 1.6;
+    const line = pick(s, npc.repliques.jackpot);
+    if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
+  }
+  if (k.reste <= 0) {
+    delete cl.course;
+    leave(s, c, cl);
+    return;
+  }
+  if (!cl.path.length) {
+    const t = randomCellNear(s, c, k, c.regles.jackpot.rayonCourse);
+    cl.path = (t && pathFor(s, c, cl, [t])) ?? [];
+  }
+  walk(cl, WALK * npc.vitesse * modsOf(s, c).vitesseClients * 2, dt);
+}
+
+/** Grosse mise perdue : après son cri, il s'évanouit par terre à côté de sa place. */
+function faint(s: GameState, c: Content, cl: Client): void {
+  const out = seatExit(s, c, cl);
+  if (out) {
+    const o = center(out);
+    cl.x = o.x;
+    cl.y = o.y;
+  }
+  cl.sit = 0;
+  cl.seat = null;
+  cl.earning = false;
+  cl.phase = 'ko';
+  cl.path = [];
+  cl.ruine = true;
+  cl.timer = c.regles.grosseMise.ko;
+}
+
+/** Le videur (sinon le patron) raccompagne dehors le client ruiné, lentement ; sinon il sort seul. */
+function escortOut(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void {
+  const videur = s.staff.find((m) => c.staff[m.id]?.tache === 'expulser' && m.escorte == null);
+  const patronLibre = s.patronEscorte == null && !s.patronCourse && !s.patronKO;
+  cl.timer = 0;
+  if (videur) dragOut(s, c, cl, videur.uid);
+  else if (patronLibre) dragOut(s, c, cl, 'patron');
+  else {
+    cl.phase = 'depart';
+    repathClient(s, c, cl);
+  }
+  void ev;
 }
 
 /** Un client mise énormément… et perd : le casino gagne gros. */
@@ -1243,7 +1510,39 @@ export function bigBet(s: GameState, c: Content, cl: Client, e: PlacedEquipment,
   cl.fete = { type: 'grosse-mise', reste: c.regles.grosseMise.duree };
   ev.push({ type: 'grosse-mise', clientId: cl.id, uid: e.uid, amount });
   const line = pick(s, npc.repliques.grossePerte);
-  if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
+  if (line) ev.push({ type: 'say', clientId: cl.id, text: line.toLocaleUpperCase('fr-FR'), mood: 'colere' });
+  // le patron court partout de joie
+  if (s.patronEscorte == null) {
+    s.patronKO = false;
+    s.patronCourse = { reste: c.regles.grosseMise.courseePatron, path: [], parle: 0, machine: c.equipment[e.defId]?.categorie === 'machine', facing: 1 };
+  }
+}
+
+/** Le patron court de joie : chemins au hasard dans la salle, en criant. */
+function updatePatronRun(s: GameState, c: Content, dt: number, ev: SimEvent[]): void {
+  const k = s.patronCourse!;
+  k.reste -= dt;
+  k.parle -= dt;
+  if (k.parle <= 0) {
+    k.parle = 1.4;
+    const list = k.machine && c.texts.rirePatronMachine.length && random(s) < 0.5 ? c.texts.rirePatronMachine : c.texts.rirePatron;
+    const text = pick(s, list);
+    if (text) ev.push({ type: 'patron-dit', text, mood: 'normal' });
+  }
+  if (k.reste <= 0) {
+    delete s.patronCourse;
+    return;
+  }
+  if (!k.path.length) {
+    const t = randomCellNear(s, c, s.player, 3);
+    k.path = (t && pathFor(s, c, s.player, [t])) ?? [];
+    if (!k.path.length) return;
+  }
+  const p = { x: s.player.x, y: s.player.y, path: k.path, facing: k.facing };
+  walk(p, c.regles.grosseMise.vitessePatron, dt);
+  s.player = { x: p.x, y: p.y };
+  k.path = p.path;
+  k.facing = p.facing;
 }
 
 /** Tricheur repéré, assis à une place. */
@@ -1473,6 +1772,11 @@ export const PATRON_CLIENT_REACH = 1.3;
 function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): void {
   s.patronAction = null;
   if (s.patronEscorte != null) return;
+  if (s.patronCourse) {
+    updatePatronRun(s, c, dt, ev);
+    return;
+  }
+  if (s.patronKO) return; // évanoui : il ne fait plus rien
   // Réparer : il suffit de rester à côté de la machine en panne.
   const broken = s.equipment.find((e) => e.panne && distanceTo(c, e, s.player.x, s.player.y) <= REACH);
   if (broken) {

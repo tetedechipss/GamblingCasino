@@ -6,7 +6,7 @@ import * as G from '../sim/game.ts';
 import { decoDescription } from '../sim/bonus.ts';
 import { nextMilestone } from '../sim/cards.ts';
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
-import type { CarteDef, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, TraitDef, ZoneDef } from '../sim/types.ts';
+import type { CarteDef, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, RareteCarte, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 
 export function App({ session }: { session: Session }) {
@@ -353,6 +353,7 @@ function Staff({ session }: { session: Session }) {
 }
 
 const RARETE: Record<Rarete, string> = { commun: 'Commun', rare: 'Rare', legendaire: 'Légendaire' };
+const RARETE_CARTE: Record<RareteCarte, string> = { commun: 'Commune', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire' };
 const RARETE_ORDRE: Record<Rarete, number> = { commun: 0, rare: 1, legendaire: 2 };
 
 /** Où et quand ce client peut venir (pour les clients encore jamais vus). */
@@ -443,7 +444,7 @@ function CardTile({ card, onPick }: { card: CarteDef; onPick?: () => void }) {
       <b class="card-name">{card.nom}</b>
       <span class="card-effect">{card.effet}</span>
       <span class="card-flavor">{card.description}</span>
-      <span class={`rarete ${card.rarete}`}>{RARETE[card.rarete]}</span>
+      <span class={`rarete ${card.rarete}`}>{RARETE_CARTE[card.rarete]}</span>
     </>
   );
   return onPick ? (

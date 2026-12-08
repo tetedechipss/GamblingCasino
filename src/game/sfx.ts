@@ -78,6 +78,14 @@ export const sfx = {
     tone(2093, 0.3, 'square', 0.05, 0.06);
     [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.12, 'triangle', 0.07, 0.2 + i * 0.08));
   },
+  /** Fusée de feu d'artifice qui monte (sifflement), puis l'explosion. */
+  fusee(): void {
+    tone(600, 0.4, 'sine', 0.02, 0, 1800);
+  },
+  pop(): void {
+    tone(120, 0.18, 'square', 0.05, 0, 60);
+    for (let i = 0; i < 4; i++) tone(1500 + Math.random() * 2500, 0.05, 'sine', 0.015, 0.05 + i * 0.05);
+  },
   /** Carte choisie. */
   card(): void {
     tone(659, 0.1, 'triangle', 0.08);

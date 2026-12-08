@@ -9,6 +9,8 @@ import {
   collect,
   dealerSpot,
   dealtBy,
+  flaneurs,
+  maxFlaneurs,
   hire,
   hirePrice,
   seatSpot,
@@ -449,6 +451,32 @@ describe('pannes, boissons et tricheurs', () => {
   });
 });
 
+describe('salle pleine : les clients se baladent', () => {
+  it('personne n’entre pour ressortir aussitôt ; au plus N flâneurs ; ils prennent une place libérée', () => {
+    const s = newGame();
+    patronDeals(s);
+    const max = maxFlaneurs(s, c);
+    expect(max).toBe(Math.floor((10 * 7) / c.regles.flaneurs.m2ParFlaneur));
+    let rale = false;
+    let maxVu = 0;
+    let assisApresFlane = false;
+    const flaneursVus = new Set<number>();
+    for (let i = 0; i < 20 * 400; i++) {
+      step(s, c);
+      for (const q of s.clients) {
+        if (q.phase === 'rale') rale = true;
+        if (q.phase === 'flane') flaneursVus.add(q.id);
+        else if (q.phase === 'joue' && flaneursVus.has(q.id)) assisApresFlane = true;
+      }
+      maxVu = Math.max(maxVu, flaneurs(s));
+    }
+    expect(rale).toBe(false);
+    expect(flaneursVus.size).toBeGreaterThan(0);
+    expect(maxVu).toBeLessThanOrEqual(max);
+    expect(assisApresFlane).toBe(true);
+  });
+});
+
 describe('jackpots et grosses mises', () => {
   /** Contenu avec un seul client et un blackjack au jackpot très fréquent. */
   function avec(npcId: string, chance: number, grosseMise?: number): Content {
@@ -481,15 +509,30 @@ describe('jackpots et grosses mises', () => {
     expect(s.stats.nbJackpots).toBe(1);
     const gagnant = s.clients.find((q) => q.id === ev.clientId)!;
     expect(gagnant.fete?.type).toBe('jackpot');
-    const autre = s.clients.find((q) => q.id !== gagnant.id && q.phase === 'joue')!;
-    expect(autre.regarde).toBeDefined();
-    expect(autre.facing).toBe(gagnant.x < autre.x ? -1 : 1);
-    // un seul jackpot à la fois
+    cc.equipment['blackjack']!.jackpot!.chance = 0; // plus d'autre jackpot pendant la suite
+    // les voisins (à moins de 3 cases, ici toute la table) viennent voir, en gardant leur place
+    const curieux = s.clients.filter((q) => q.phase === 'curieux');
+    expect(curieux.length).toBeGreaterThan(0);
+    for (const q of curieux) expect(q.seat).not.toBeNull();
+    // le patron s'évanouit… et se relève dès que le joueur le fait bouger
+    expect(s.patronKO).toBe(true);
+    const deals = s.stats.patronDealTime;
     advance(s, cc, 1);
+    expect(s.stats.patronDealTime).toBe(deals);
+    // un seul jackpot à la fois
     expect(s.stats.nbJackpots).toBe(1);
     advance(s, cc, c.regles.jackpot.ramassage);
     expect(gagnant.fete).toBeUndefined();
-    expect(['leve', 'depart']).toContain(gagnant.phase);
+    expect(gagnant.phase).toBe('court');
+    // les curieux sont retournés à leur place
+    advance(s, cc, 4);
+    for (const q of curieux) if (s.clients.includes(q)) expect(['vers-place', 'installe', 'joue', 'leve', 'depart']).toContain(q.phase);
+    expect(curieux.some((q) => q.phase === 'joue')).toBe(true);
+    // le gagnant a fini de courir : il s'en va
+    advance(s, cc, c.regles.jackpot.course);
+    expect(['leve', 'depart']).toContain(s.clients.includes(gagnant) ? gagnant.phase : 'depart');
+    movePlayer(s, cc, 0.1, 0);
+    expect(s.patronKO).toBe(false);
   });
   it('jackpot plus gros que la caisse : l’argent tombe à 0, jamais en dessous', () => {
     const cc = avec('stagiaire-comptable', 2000);
@@ -520,7 +563,23 @@ describe('jackpots et grosses mises', () => {
     if (ev?.type !== 'grosse-mise') return;
     expect(ev.amount).toBe(c.npcs['papa-decouvert']!.budget * c.regles.grosseMise.multBudget);
     expect(s.stats.grossesMises).toBe(ev.amount);
-    expect(s.clients.find((q) => q.id === ev.clientId)?.fete?.type).toBe('grosse-mise');
+    const perdant = s.clients.find((q) => q.id === ev.clientId)!;
+    expect(perdant.fete?.type).toBe('grosse-mise');
+    // le patron court de joie : le joueur ne le dirige plus
+    expect(s.patronCourse).toBeDefined();
+    const p0 = { ...s.player };
+    advance(s, cc, 1);
+    expect(Math.hypot(s.player.x - p0.x, s.player.y - p0.y)).toBeGreaterThan(0.5);
+    // il hurle, s'évanouit, puis le patron le raccompagne dehors, lentement
+    advance(s, cc, c.regles.grosseMise.duree);
+    expect(perdant.phase).toBe('ko');
+    advance(s, cc, c.regles.grosseMise.ko + 0.1);
+    expect(perdant.phase).toBe('traine');
+    expect(perdant.ruine).toBe(true);
+    expect(s.patronEscorte).toBe(perdant.id);
+    advance(s, cc, 60);
+    expect(s.clients.includes(perdant)).toBe(false);
+    expect(s.patronEscorte ?? null).toBeNull();
   });
   it('certains clients ne misent jamais gros (Gérard des cartons)', () => {
     expect(c.npcs['gerard-des-cartons']!.grosseMise).toBe(0);

@@ -11,14 +11,15 @@
   "vitesse": 1.3,
   "jeuxPreferes": ["roulette", "machine-a-sous"],
   "comportement": "normal",
-  "grosseMise": 0.08,
+  "grosseMise": 0.04,
   "repliques": {
     "arrivee": ["Mmmf mmf !", "(elle tapote son casque pour dire bonjour)"],
     "attente": ["Mmmmf…", "(elle fait vroum-vroum avec sa bouche)"],
     "depart": ["Mmf mmf !", "(elle repart pleins gaz)"],
     "jackpot": ["MMMMMF !!!", "(danse de la victoire en casque)"],
     "grossePerte": ["(soupir étouffé dans le casque)", "Mmmf… mmf."],
-    "jackpotVoisin": ["…", "(Elle hoche son casque, pas contente.)"]
+    "jackpotVoisin": ["…", "(Elle hoche son casque, pas contente.)"],
+    "sortie": ["…", "(Elle repart en poussant sa moto.)"]
   },
   "apparence": {
     "tete": "humain",

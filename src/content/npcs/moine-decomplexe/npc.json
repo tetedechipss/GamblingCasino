@@ -11,14 +11,15 @@
   "vitesse": 0.9,
   "jeuxPreferes": ["blackjack", "roulette"],
   "comportement": "normal",
-  "grosseMise": 0.06,
+  "grosseMise": 0.03,
   "repliques": {
     "arrivee": ["Paix sur ce tripot.", "Le monastère croit que je fais une retraite."],
     "attente": ["Patience est vertu.", "Om… om… ommmh, c'est long."],
     "depart": ["Me voilà allégé.", "Mission pauvreté : accomplie."],
     "jackpot": ["Le ciel m’a entendu !", "Ce sera pour le toit du monastère. Promis."],
     "grossePerte": ["C’est une épreuve. Une grosse.", "Je ferai vœu de pauvreté. Ça tombe bien."],
-    "jackpotVoisin": ["Dieu donne, Dieu reprend. Là, il a donné à l'autre.", "La pauvreté, c'est surfait."]
+    "jackpotVoisin": ["Dieu donne, Dieu reprend. Là, il a donné à l'autre.", "La pauvreté, c'est surfait."],
+    "sortie": ["Vœu de pauvreté : accompli.", "Je retourne au monastère. À genoux."]
   },
   "apparence": {
     "format": "simple",

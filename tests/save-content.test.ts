@@ -156,7 +156,7 @@ describe('contenu', () => {
     }
   });
   it('chaque jeu a son jackpot ; chaque client a sa chance de grosse mise', () => {
-    for (const d of Object.values(c.equipment)) if (d.categorie !== 'deco') expect(d.jackpot, d.id).toBeDefined();
+    for (const d of Object.values(c.equipment)) if (d.categorie !== 'deco') expect(!!d.jackpot, d.id).toBe(d.id !== 'poker'); // pas de jackpot au poker
     for (const n of Object.values(c.npcs)) expect(n.grosseMise, n.id).toBeGreaterThanOrEqual(0);
   });
   it('chaque sprite.png fait 32×32 ou 128×96, et correspond à son apparence', () => {

@@ -11,14 +11,15 @@
   "vitesse": 1,
   "jeuxPreferes": ["blackjack"],
   "comportement": "normal",
-  "grosseMise": 0.2,
+  "grosseMise": 0.1,
   "repliques": {
     "arrivee": ["Je cherche quelqu’un. Toi, peut-être.", "Le patron m’envoie."],
     "attente": ["Tic. Tac.", "Je compte jusqu’à dix. Puis je recommence."],
     "depart": ["Je n’étais pas là.", "Tu ne m’as jamais vu."],
     "jackpot": ["Le patron va être content.", "Ça rentre dans la mallette."],
     "grossePerte": ["Le patron va être… moins content.", "Il faut que je passe un coup de fil."],
-    "jackpotVoisin": ["Ce n'est pas moi, cette fois. Pour une fois.", "On en reparle dehors."]
+    "jackpotVoisin": ["Ce n'est pas moi, cette fois. Pour une fois.", "On en reparle dehors."],
+    "sortie": ["Je n'étais jamais là, compris ?", "La mallette est vide. Comme moi."]
   },
   "apparence": {
     "tete": "humain",

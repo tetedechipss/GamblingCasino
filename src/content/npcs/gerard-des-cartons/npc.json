@@ -19,7 +19,8 @@
     "depart": ["Je retourne à mon carton.", "Merci pour le chauffage."],
     "jackpot": ["Un carton neuf ! Avec vue !", "Ce soir, c’est sandwich ET dessert."],
     "grossePerte": ["De rien à moins que rien. Pas de grande différence.", "Bon. Retour à la case carton."],
-    "jackpotVoisin": ["Il fera tomber quelques pièces, j'espère.", "Je surveille le sol, au cas où."]
+    "jackpotVoisin": ["Il fera tomber quelques pièces, j'espère.", "Je surveille le sol, au cas où."],
+    "sortie": ["Retour au carton.", "Au moins, le carton est gratuit."]
   },
   "apparence": {
     "tete": "humain",

@@ -50,6 +50,8 @@ export interface Mods {
   prix: number;
   /** Vitesse de marche des clients. */
   vitesseClients: number;
+  /** Chances des raretés (rare et au-delà) aux tirages de cartes et de traits. */
+  chance: number;
 }
 
 export function emptyMods(): Mods {
@@ -81,6 +83,7 @@ export function emptyMods(): Mods {
     choixCartes: 0,
     prix: 1,
     vitesseClients: 1,
+    chance: 1,
   };
 }
 
@@ -170,6 +173,9 @@ export function applyEffet(m: Mods, e: Effet, source: string, n = 1): void {
       case 'vitesse-clients':
         m.vitesseClients *= e.mult;
         break;
+      case 'chance':
+        m.chance *= e.mult;
+        break;
     }
 }
 
@@ -202,6 +208,7 @@ export const CODES_EFFETS = [
   'choix-cartes',
   'prix',
   'vitesse-clients',
+  'chance',
 ] as const;
 
 // ---------- Effets actifs d'une partie ----------

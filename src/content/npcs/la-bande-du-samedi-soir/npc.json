@@ -11,14 +11,15 @@
   "vitesse": 1.2,
   "jeuxPreferes": ["roulette", "blackjack"],
   "comportement": "amene-ami",
-  "grosseMise": 0.1,
+  "grosseMise": 0.05,
   "repliques": {
     "arrivee": ["C’EST LE SAMEDI SOIR !", "On a dit qu’on rentrait à minuit. On a menti."],
     "attente": ["C’est à qui de payer ?", "Pas toi, tu as déjà perdu."],
     "depart": ["On va manger un kebab !", "Même heure samedi prochain ?"],
     "jackpot": ["ON EST RICHES ! Enfin, IL est riche !", "Tournée générale de frites !"],
     "grossePerte": ["Qui a eu cette idée ?! … Ah, c’est moi.", "On rentre à pied, les gars."],
-    "jackpotVoisin": ["OH ! OH ! OHHH !", "Paye ta tournée, le chanceux !"]
+    "jackpotVoisin": ["OH ! OH ! OHHH !", "Paye ta tournée, le chanceux !"],
+    "sortie": ["C'est toi qui paies le taxi, alors.", "Qui a eu l'idée de miser TOUT ?"]
   },
   "apparence": {
     "tete": "humain",

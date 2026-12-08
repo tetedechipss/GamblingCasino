@@ -144,8 +144,8 @@ export interface NpcDef {
   comportement: string;
   /** Chance (0 à 1) de miser énormément pendant une visite : il perd tout, le casino gagne gros. */
   grosseMise: number;
-  /** jackpot : il gagne le jackpot. grossePerte : sa grosse mise est perdue. jackpotVoisin : un autre client gagne le jackpot. */
-  repliques: { arrivee: string[]; attente: string[]; depart: string[]; jackpot: string[]; grossePerte: string[]; jackpotVoisin: string[] };
+  /** jackpot : il gagne le jackpot. grossePerte : sa grosse mise est perdue. jackpotVoisin : un autre client gagne le jackpot. sortie : raccompagné dehors, ruiné. */
+  repliques: { arrivee: string[]; attente: string[]; depart: string[]; jackpot: string[]; grossePerte: string[]; jackpotVoisin: string[]; sortie: string[] };
   /** URL de sprite.png, si présent (rempli par le chargeur, pas par le JSON). */
   sprite?: string;
 }
@@ -180,7 +180,12 @@ export type Effet =
   | { code: 'employe-offert'; employe: string }
   | { code: 'choix-cartes'; plus: number }
   | { code: 'prix'; mult: number }
-  | { code: 'vitesse-clients'; mult: number };
+  | { code: 'vitesse-clients'; mult: number }
+  /** Chances des cartes et traits rares, épiques et légendaires (×mult). */
+  | { code: 'chance'; mult: number };
+
+/** Rareté des cartes bonus et des traits : gris, bleu, violet, or. */
+export type RareteCarte = 'commun' | 'rare' | 'epique' | 'legendaire';
 
 export type FamilleCarte = 'machines' | 'tables' | 'foule' | 'luxe' | 'patron';
 
@@ -191,6 +196,9 @@ export interface TraitDef {
   effet: string;
   description: string;
   effets: Effet[];
+  rarete: RareteCarte;
+  /** Dessin de la carte (format tarot) : « jeu:<équipement> », « perso:<employé> », « client:<id> », « patron:<tenue> » ou « fx:<image> ». */
+  illustration?: string;
 }
 
 /** Tenue du patron : portée dès qu'il a atteint cette salle (numéro de salles.json). */
@@ -222,7 +230,7 @@ export interface CarteDef {
   id: string;
   nom: string;
   famille: FamilleCarte;
-  rarete: Rarete;
+  rarete: RareteCarte;
   /** L'effet en clair (« Machines à sous +40 % »). */
   effet: string;
   /** Petite phrase drôle. */
@@ -275,8 +283,13 @@ export interface Texts {
   expulse: string[];
   /** Ce que disent les autres clients quand quelqu'un gagne le jackpot (s'ils n'ont pas leurs propres phrases). */
   jackpotVoisin: string[];
-  /** Ce que hurle le patron quand le casino paie un jackpot. */
+  /** Ce que hurle le patron quand le casino paie un jackpot (toujours possible / machine à sous / table avec croupier). */
   criPatron: string[];
+  criPatronMachine: string[];
+  criPatronCroupier: string[];
+  /** Ce que crie le patron en courant de joie après une grosse mise (toujours possible / machine à sous). */
+  rirePatron: string[];
+  rirePatronMachine: string[];
 }
 
 /** Réglages des règles du jeu (regles.json), pour équilibrer sans toucher au code. */
@@ -299,8 +312,10 @@ export interface Regles {
     richesseParEtoile: number;
   };
   cartes: {
-    /** Chances relatives de tirer une carte de chaque rareté. */
-    poids: Record<Rarete, number>;
+    /** Chances relatives de tirer une carte (ou un trait) de chaque rareté, dans la première salle. */
+    poids: Record<RareteCarte, number>;
+    /** Ajouté au poids à chaque salle après la première (les raretés deviennent moins rares). */
+    bonusParSalle: Partial<Record<RareteCarte, number>>;
     /** Nombre de cartes proposées à chaque choix. */
     choix: number;
   };
@@ -308,6 +323,10 @@ export interface Regles {
     /** Réputation gagnée en déménageant : base + racine(argent gagné dans le lieu ÷ (unite × multiplicateur du lieu)). */
     base: number;
     unite: number;
+  };
+  flaneurs: {
+    /** Un client qui se balade (salle pleine) par tant de cases de surface possédée. */
+    m2ParFlaneur: number;
   };
   tricheur: {
     /** Le tricheur reste autant de fois plus longtemps qu'un client normal. */
@@ -320,6 +339,13 @@ export interface Regles {
   jackpot: {
     /** Pas de jackpot tant que la salle n'a pas gagné cette somme (× multiplicateur du lieu). */
     apresGains: number;
+    /** Les clients à moins de tant de cases viennent voir. */
+    rayonCurieux: number;
+    /** Secondes passées devant le jeu par les curieux. */
+    regardeCurieux: number;
+    /** Secondes de course du gagnant (2× plus vite que d'habitude), à 2 cases de sa place au plus. */
+    course: number;
+    rayonCourse: number;
     /** Secondes passées par le gagnant à ramasser ses pièces. */
     ramassage: number;
     /** Nombre de clients au plus qui réagissent à voix haute. */
@@ -330,8 +356,14 @@ export interface Regles {
     multBudget: number;
     /** Secondes de jeu avant la grosse mise (entre min et max). */
     apres: [number, number];
-    /** Secondes de désespoir avant qu'il parte. */
+    /** Secondes de cri (tête qui gonfle), puis d'évanouissement par terre. */
     duree: number;
+    ko: number;
+    /** Vitesse du client ruiné raccompagné dehors (× sa vitesse). */
+    vitesseSortie: number;
+    /** Le patron court de joie (secondes, vitesse en cases/s). */
+    courseePatron: number;
+    vitessePatron: number;
   };
   horsLigne: {
     /** Part du revenu ramassé par les caissiers gagnée pendant l'absence (0,5 = 50 %). */
@@ -386,7 +418,9 @@ export interface PlacedEquipment {
 
 /** vers-place : marche vers la table ; installe / leve : petite animation pour s'asseoir / se lever. */
 /** « traine » : tricheur expulsé, traîné jusqu'à la porte par le videur ou le patron. */
-export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale' | 'traine';
+/** flane : entré alors que tout est pris, il se balade près des jeux en attendant une place. */
+/** court : il a gagné le jackpot et court partout. curieux : il va voir le jackpot de près. ko : évanoui par terre (grosse mise perdue). */
+export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale' | 'traine' | 'flane' | 'court' | 'curieux' | 'ko';
 
 export interface Client {
   id: number;
@@ -421,6 +455,12 @@ export interface Client {
   fete?: { type: 'jackpot' | 'grosse-mise'; reste: number };
   /** Regarde ailleurs (vers le gagnant du jackpot) pendant quelques secondes. */
   regarde?: { x: number; reste: number };
+  /** Gagnant du jackpot qui court autour de sa place (phase « court »). */
+  course?: { x: number; y: number; reste: number; parle: number };
+  /** Voisin qui va voir le jackpot de près puis revient à sa place (phase « curieux »). */
+  curieux?: { etape: 'sort' | 'va' | 'regarde'; x: number; y: number; reste: number; vers: { x: number; y: number } };
+  /** Ruiné par sa grosse mise : il sort lentement, raccompagné. */
+  ruine?: boolean;
 }
 
 export interface StaffMember {
@@ -474,6 +514,10 @@ export interface GameState {
   /** Petit délai entre deux ramassages automatiques du patron. */
   playerCollectTimer: number;
   /** Ce que fait le patron en ce moment (réparer, expulser), pour l'affichage. */
+  /** Le patron s'est évanoui (jackpot) : par terre jusqu'à ce que le joueur le fasse bouger. */
+  patronKO?: boolean;
+  /** Le patron court de joie (grosse mise) : le joueur ne le dirige plus pendant ce temps. */
+  patronCourse?: { reste: number; path: Cell[]; parle: number; machine: boolean; facing: 1 | -1 };
   patronAction: { type: 'reparer' | 'expulser'; progress: number } | null;
   /** Le patron traîne ce client (tricheur) dehors : il ne se commande plus en attendant. */
   patronEscorte?: number | null;
@@ -547,4 +591,6 @@ export type SimEvent =
   | { type: 'jackpot'; clientId: number; uid: number; amount: number; montant: number; machine: boolean; cri: string }
   /** Un client mise énormément et perd : le casino gagne amount. */
   | { type: 'grosse-mise'; clientId: number; uid: number; amount: number }
+  /** Le patron parle (bulle au-dessus de lui). */
+  | { type: 'patron-dit'; text: string; mood: 'normal' | 'colere' }
   | { type: 'layout' };

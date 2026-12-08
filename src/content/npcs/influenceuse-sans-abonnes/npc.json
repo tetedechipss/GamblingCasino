@@ -11,14 +11,15 @@
   "vitesse": 1,
   "jeuxPreferes": ["machine-a-sous", "roulette"],
   "comportement": "amene-ami",
-  "grosseMise": 0.05,
+  "grosseMise": 0.025,
   "repliques": {
     "arrivee": ["Coucou les abonnés ! Enfin… l'abonné.", "Lien en bio, tout le monde !"],
     "attente": ["Y a pas de réseau dans cette cave ?", "Ça fera un super contenu."],
     "depart": ["Pensez à liker la cave !", "Je fais un live depuis le trottoir."],
     "jackpot": ["STORY ! STORY ! Quelqu’un filme ?!", "Ça, ça va faire au moins trois likes."],
     "grossePerte": ["On coupe ça au montage.", "Désabonnez-vous, je le mérite."],
-    "jackpotVoisin": ["Attends, je filme ! … Raté.", "Tu veux bien refaire ça pour ma story ?"]
+    "jackpotVoisin": ["Attends, je filme ! … Raté.", "Tu veux bien refaire ça pour ma story ?"],
+    "sortie": ["Je vais devoir faire une cagnotte en ligne.", "Personne n'a filmé ça, hein ?"]
   },
   "apparence": {
     "tete": "humain",

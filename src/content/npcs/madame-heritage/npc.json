@@ -12,14 +12,15 @@
   "jeuxPreferes": ["roulette"],
   "jeuxExclusifs": true,
   "comportement": "normal",
-  "grosseMise": 0.25,
+  "grosseMise": 0.125,
   "repliques": {
     "arrivee": ["Où est la roulette ? Je ne joue qu’à la roulette, voyons.", "Mon chauffeur attend dehors."],
     "attente": ["On ne fait pas attendre une dame.", "Mon arrière-grand-père a construit ce quartier, vous savez."],
     "depart": ["C’était presque divertissant.", "Mon chauffeur !"],
     "jackpot": ["Encore de l’argent ? Quelle lassitude.", "Je le mettrai avec l’autre."],
     "grossePerte": ["Je vais devoir vendre un tableau. Un petit.", "Grand-père se retourne dans son mausolée."],
-    "jackpotVoisin": ["Quelle vulgarité, tout ce bruit.", "Gagner de l'argent ? Quelle drôle d'idée."]
+    "jackpotVoisin": ["Quelle vulgarité, tout ce bruit.", "Gagner de l'argent ? Quelle drôle d'idée."],
+    "sortie": ["Je vais devoir… travailler ?", "Quelle horreur. Le métro."]
   },
   "apparence": {
     "tete": "humain",

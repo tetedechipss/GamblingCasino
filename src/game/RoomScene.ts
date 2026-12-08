@@ -64,6 +64,18 @@ interface Pose {
   derriereTable?: { feetY: number; handsY: number; handsDepth: number };
   /** Jackpot : il saute de joie en ramassant. Grosse mise : il se lamente, tout gris. */
   fete?: 'jackpot' | 'grosse-mise';
+  /** Ruiné : tout gris, voûté. */
+  ruine?: boolean;
+}
+
+type FxKind = 'cri' | 'rire' | 'ko';
+interface CharFx {
+  kind: FxKind;
+  start: number;
+  dur: number;
+  head: Phaser.GameObjects.Sprite | null;
+  g: Phaser.GameObjects.Graphics;
+  hairAt: number;
 }
 
 interface EqView {
@@ -110,13 +122,14 @@ export class RoomScene extends Phaser.Scene {
   private panY = 0;
   /** Zone où la caméra peut aller (pixels du monde). */
   private bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
-  /** Le patron hurle (jackpot) : sa tête grossit vers le haut, il s'arrache les cheveux. */
-  private cri: { start: number; until: number; head: Phaser.GameObjects.Sprite; fx: Phaser.GameObjects.Graphics; hairAt: number } | null = null;
+  /** Le patron hurle (jackpot) jusqu'à cette heure (ms). */
+  private criUntil = 0;
+  private criDur = 1000;
+  /** Effets en cours par personnage (cri, rire, évanoui). */
+  private charFx = new Map<CharView, CharFx>();
   /** Repères du patron, pour le retrouver dans la foule : anneau doré sous ses pieds, flèche au-dessus de sa tête. */
   private ring!: Phaser.GameObjects.Image;
   private arrow!: Phaser.GameObjects.Image;
-  /** Le patron saute de joie (grosse mise) jusqu'à cette heure (ms). */
-  private joieUntil = 0;
   /** Jeux qui clignotent après un jackpot (uid → fin, ms). */
   private flash = new Map<number, number>();
 
@@ -459,7 +472,7 @@ export class RoomScene extends Phaser.Scene {
     const tex = this.patronTex();
     if (tex.key !== this.player.tex) {
       // nouvelle tenue (déménagement)
-      this.stopCri();
+      this.clearFx(this.player);
       this.destroyChar(this.player);
       this.player = this.makeChar(tex);
     }
@@ -693,8 +706,9 @@ export class RoomScene extends Phaser.Scene {
       update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, {
         moving: cl.path.length > 0 && cl.sit === 0,
         sit: cl.sit,
-        traine: cl.phase === 'traine',
-        ...(cl.fete ? { fete: cl.fete.type } : {}),
+        traine: cl.phase === 'traine' && !cl.ruine,
+        ruine: !!cl.ruine,
+        ...(cl.fete ? { fete: cl.fete.type } : cl.phase === 'court' ? { fete: 'jackpot' as const } : {}),
         ...(depth !== undefined ? { depth } : {}),
       });
       const view = this.chars.get(`c${cl.id}`)!;
@@ -775,7 +789,8 @@ export class RoomScene extends Phaser.Scene {
       dy -= Math.round(Math.abs(Math.sin(now * 12 + v.phase)) * 3);
       angle = Math.sin(now * 9) * 6;
     } else if (pose.fete === 'grosse-mise') angle = Math.sin(now * 4) * 8; // il secoue la tête
-    if (pose.fete === 'grosse-mise') v.sprite.setTint(0x9aa0c8);
+    if (pose.ruine && !pose.fete) angle = (facing < 0 ? -8 : 8) + Math.sin(now * 3) * 2; // voûté
+    if (pose.fete === 'grosse-mise' || pose.ruine) v.sprite.setTint(0x9aa0c8);
     else if (v.sprite.isTinted) v.sprite.clearTint();
     if (pose.traine) {
       // tiré par le col : penché vers l'arrière, il se débat
@@ -873,6 +888,8 @@ export class RoomScene extends Phaser.Scene {
         const dur = (this.session.content.regles.jackpot.ramassage * 1000) / Math.max(1, this.session.speed);
         if (v) this.jackpotCoins(v, e.machine, dur);
         this.flash.set(e.uid, this.time.now + Math.max(1500, dur));
+        const eq = this.eqs.get(e.uid);
+        if (eq) this.fireworks(eq.sprite.x, eq.sprite.y - eq.sprite.displayHeight * eq.sprite.originY);
         const x = v?.sprite.x ?? this.player.sprite.x;
         const y = (v?.sprite.y ?? this.player.sprite.y) - 62;
         this.bigText('JACKPOT !', x, y, '#ffd75e');
@@ -890,10 +907,12 @@ export class RoomScene extends Phaser.Scene {
           this.bigText('GROSSE MISE !', v.sprite.x, v.sprite.y - 62, '#8af0a8');
           this.coinsTo(v.sprite.x, v.sprite.y - 14, this.player, e.amount, true);
         }
-        this.joieUntil = this.time.now + 1600;
         sfx.grosseMise();
         break;
       }
+      case 'patron-dit':
+        this.showBubble(this.player, e.text, e.mood === 'colere');
+        break;
       case 'expulse': {
         const v = this.chars.get(`c${e.clientId}`);
         if (v) this.floatText('Attrapé !', v.sprite.x, v.sprite.y - 32, '#ff8a8a');
@@ -1026,75 +1045,113 @@ export class RoomScene extends Phaser.Scene {
     }
   }
 
-  /** Le patron hurle : bulle, tête qui gonfle vers le haut, bouche grande ouverte, cheveux arrachés. */
+  /** Le patron hurle (jackpot) : bulle, puis l'effet « cri » pendant `dur` ms. */
   private startCri(text: string, dur: number): void {
-    this.stopCri();
-    const p = this.player;
-    const head = this.add.sprite(0, 0, p.sprite.texture.key, p.sprite.frame.name);
-    const fx = this.add.graphics();
     const now = this.time.now;
-    this.cri = { start: now, until: now + dur, head, fx, hairAt: 0 };
-    this.showBubble(p, text, true);
-    p.bubbleUntil = now + dur;
+    this.criUntil = now + dur;
+    this.criDur = dur;
+    this.showBubble(this.player, text, true);
+    this.player.bubbleUntil = now + dur;
   }
 
-  private stopCri(): void {
-    if (!this.cri) return;
-    this.cri.head.destroy();
-    this.cri.fx.destroy();
-    this.cri = null;
-  }
-
-  /** Effets du patron par-dessus sa pose : cri (jackpot), petits sauts de joie (grosse mise). */
+  /** Repères du patron (anneau, flèche) et effets de tous les personnages (cri, rire, évanouissement). */
   private patronFx(): void {
     const now = this.time.now;
+    const st = this.session.state;
     const s = this.player.sprite;
-    if (this.joieUntil > now) s.y -= Math.round(Math.abs(Math.sin(now / 80)) * 4);
     const sh = this.player.shadow;
     const pulse = Math.sin(now / 260);
     this.ring
-      .setVisible(sh.visible && s.visible)
+      .setVisible(sh.visible && s.visible && !st.patronKO)
       .setPosition(sh.x, sh.y)
       .setScale(1 + pulse * 0.08)
       .setAlpha(0.75 + pulse * 0.25)
       .setDepth(sh.depth + 0.1);
     this.arrow
-      .setVisible(s.visible && !this.player.bubble && !this.cri)
-      .setPosition(s.x, s.y - 34 + Math.round(Math.sin(now / 200) * 1.5));
-    const c = this.cri;
-    if (!c) return;
-    if (now > c.until) {
-      this.stopCri();
-      return;
+      .setVisible(s.visible && !this.player.bubble && now > this.criUntil)
+      .setPosition(s.x, s.y - (st.patronKO && now > this.criUntil ? 24 : 34) + Math.round(Math.sin(now / 200) * 1.5));
+    // le patron : cri, puis évanoui ; ou fou rire en courant
+    const patronKind: FxKind | null = now < this.criUntil ? 'cri' : st.patronCourse ? 'rire' : st.patronKO ? 'ko' : null;
+    this.applyFx(this.player, patronKind, this.criDur, now);
+    // les clients : cri de la grosse mise, puis évanoui
+    const dur = (this.session.content.regles.grosseMise.duree * 1000) / Math.max(1, this.session.speed);
+    const vivants = new Set<CharView>([this.player]);
+    for (const cl of st.clients) {
+      const v = this.chars.get(`c${cl.id}`);
+      if (!v) continue;
+      vivants.add(v);
+      this.applyFx(v, cl.fete?.type === 'grosse-mise' ? 'cri' : cl.phase === 'ko' ? 'ko' : null, dur, now);
     }
-    const k = (now - c.start) / (c.until - c.start);
-    const grow = k < 0.12 ? k / 0.12 : k > 0.88 ? (1 - k) / 0.12 : 1;
-    const sc = 1 + 0.9 * grow + Math.sin(now / 45) * 0.07 * grow;
+    for (const v of [...this.charFx.keys()]) if (!vivants.has(v)) this.clearFx(v);
+  }
+
+  private clearFx(v: CharView): void {
+    const f = this.charFx.get(v);
+    if (!f) return;
+    f.head?.destroy();
+    f.g.destroy();
+    this.charFx.delete(v);
+  }
+
+  private applyFx(v: CharView, kind: FxKind | null, dur: number, now: number): void {
+    let f = this.charFx.get(v);
+    if (f && f.kind !== kind) {
+      this.clearFx(v);
+      f = undefined;
+    }
+    if (!kind) return;
+    if (!f) {
+      f = { kind, start: now, dur: Math.max(300, dur), head: null, g: this.add.graphics(), hairAt: 0 };
+      this.charFx.set(v, f);
+    }
+    if (kind === 'ko') this.drawKO(v, f, now);
+    else this.drawHead(v, f, now);
+  }
+
+  /**
+   * Tête agrandie depuis le cou (elle grossit vers le haut) : cri (bouche grande ouverte, mains qui arrachent les cheveux)
+   * ou fou rire (tête renversée en arrière, bouche ouverte).
+   */
+  private drawHead(v: CharView, f: CharFx, now: number): void {
+    const s = v.sprite;
+    const cri = f.kind === 'cri';
+    const k = Math.min(1, (now - f.start) / f.dur);
+    const grow = cri ? (k < 0.12 ? k / 0.12 : k > 0.88 ? (1 - k) / 0.12 : 1) : Math.min(1, (now - f.start) / 200);
+    const sc = cri ? 1 + 0.9 * grow + Math.sin(now / 45) * 0.07 * grow : 1 + 0.15 * grow;
     const dir = s.flipX ? -1 : 1;
-    // le corps tremble de rage
-    s.setAngle(Math.sin(now / 30) * 4 * grow);
-    // tête (haut de l'image jusqu'au cou) agrandie depuis le cou : elle grossit vers le haut
+    if (cri) s.setAngle(Math.sin(now / 30) * 4 * grow); // le corps tremble de rage
     const FRAME = 32;
     const NECK = 19;
     const neckY = s.y - (FRAME - NECK);
-    c.head
+    // rire : tête renversée en arrière
+    const tilt = cri ? Math.sin(now / 55) * 5 * grow : -dir * (22 + Math.sin(now / 60) * 6) * grow;
+    f.head ??= this.add.sprite(0, 0, s.texture.key, s.frame.name);
+    f.head
       .setTexture(s.texture.key, s.frame.name)
       .setCrop(0, 0, FRAME, NECK)
       .setOrigin(0.5, NECK / FRAME)
       .setFlipX(s.flipX)
       .setPosition(s.x, neckY)
       .setScale(sc)
-      .setAngle(Math.sin(now / 55) * 5 * grow)
+      .setAngle(tilt)
+      .setTint(s.isTinted ? 0x9aa0c8 : 0xffffff)
       .setDepth(s.depth + 0.05)
       .setVisible(s.visible);
-    // bouche grande ouverte (« BWAAAH ! ») et mains qui tirent les cheveux
-    const g = c.fx.clear().setDepth(s.depth + 0.06);
-    const mx = s.x + dir * 2.5 * sc;
-    const my = neckY - 3.2 * sc;
-    const open = (2.4 + 1.6 * Math.abs(Math.sin(now / 70))) * sc;
+    // bouche grande ouverte, tournée avec la tête
+    const g = f.g.clear().setDepth(s.depth + 0.06);
+    const rad = (tilt * Math.PI) / 180;
+    const ox = dir * 2.5 * sc;
+    const oy = -3.2 * sc;
+    const mx = s.x + ox * Math.cos(rad) - oy * Math.sin(rad);
+    const my = neckY + ox * Math.sin(rad) + oy * Math.cos(rad);
+    const open = (cri ? 2.4 + 1.6 * Math.abs(Math.sin(now / 70)) : 2 + 1.4 * Math.abs(Math.sin(now / 50))) * sc;
     g.fillStyle(0x1a1020, 1).fillEllipse(mx, my, 4.4 * sc, open + 1);
     g.fillStyle(0x3a0a18, 1).fillEllipse(mx, my, 3.4 * sc, open - 0.4);
+    if (!cri) g.fillStyle(0xffffff, 1).fillRect(mx - 1.5 * sc, my - open / 2 + 0.3, 3 * sc, 0.9); // dents du haut
     g.fillStyle(0xd84a5a, 1).fillEllipse(mx, my + open * 0.25, 2.4 * sc, open * 0.35);
+    if (v.bubble) v.bubble.y -= Math.round(14 * (sc - 1));
+    if (!cri) return;
+    // mains qui tirent les cheveux
     const pull = Math.sin(now / 60) * 2;
     for (const side of [-1, 1]) {
       const hx = s.x + side * (8.5 * sc + 1);
@@ -1102,10 +1159,9 @@ export class RoomScene extends Phaser.Scene {
       g.fillStyle(0x1a1020, 1).fillRect(hx - 2.5, hy - 2.5, 5, 5);
       g.fillStyle(0xf0c8a0, 1).fillRect(hx - 1.5, hy - 1.5, 3, 3);
     }
-    if (this.player.bubble) this.player.bubble.y -= Math.round(14 * (sc - 1));
-    // il s'arrache les cheveux : des mèches s'envolent
-    if (grow > 0.5 && now > c.hairAt) {
-      c.hairAt = now + 90;
+    // des mèches s'envolent
+    if (grow > 0.5 && now > f.hairAt) {
+      f.hairAt = now + 90;
       for (let i = 0; i < 2; i++) {
         const x0 = s.x + (Math.random() - 0.5) * 12 * sc;
         const y0 = neckY - 14 * sc;
@@ -1123,6 +1179,80 @@ export class RoomScene extends Phaser.Scene {
           onComplete: () => hair.destroy(),
         });
       }
+    }
+  }
+
+  /** Évanoui : allongé par terre, les yeux en croix, des étoiles qui tournent autour de la tête. */
+  private drawKO(v: CharView, f: CharFx, now: number): void {
+    const s = v.sprite;
+    const flip = s.flipX ? -1 : 1;
+    const LIFT = 9;
+    s.setAngle(-90 * flip).setY(s.y - LIFT);
+    // un point de l'image (par rapport aux pieds), tourné comme le corps allongé
+    const at = (x: number, y: number) => {
+      const lx = x * flip;
+      return flip > 0 ? { x: s.x + y, y: s.y - lx } : { x: s.x - y, y: s.y + lx };
+    };
+    const g = f.g.clear().setDepth(s.depth + 0.06);
+    g.lineStyle(1, 0x1a1020, 1);
+    for (const ex of [0, 4]) {
+      const p = at(ex, -20);
+      g.lineBetween(p.x - 1.5, p.y - 1.5, p.x + 1.5, p.y + 1.5);
+      g.lineBetween(p.x - 1.5, p.y + 1.5, p.x + 1.5, p.y - 1.5);
+    }
+    const head = at(2, -22);
+    for (let i = 0; i < 3; i++) {
+      const a = now / 300 + (i * Math.PI * 2) / 3;
+      const x = head.x + Math.cos(a) * 7;
+      const y = head.y - 9 + Math.sin(a) * 2.5;
+      g.fillStyle(0xffe066, 1).fillRect(x - 1, y - 1, 2, 2);
+      g.fillStyle(0xffe066, 0.6).fillRect(x - 2, y - 0.5, 4, 1);
+    }
+    v.shadow.setVisible(false);
+    if (v.bubble) v.bubble.y += LIFT + 6;
+  }
+
+  /** Feux d'artifice au-dessus du jeu qui a fait jackpot. */
+  private fireworks(x: number, y: number): void {
+    const colors = [0xffd75e, 0xff5a7a, 0x7ad8ff, 0x9af07a, 0xd07aff, 0xffffff];
+    for (let r = 0; r < 8; r++) {
+      this.time.delayedCall(r * 280 + Math.random() * 120, () => {
+        const sx = x + (Math.random() - 0.5) * 24;
+        const ex = sx + (Math.random() - 0.5) * 40;
+        const ey = y - 40 - Math.random() * 45;
+        const col = colors[Math.floor(Math.random() * colors.length)]!;
+        const rocket = this.add.rectangle(sx, y, 2, 4, 0xfff2c0).setDepth(10003);
+        sfx.fusee();
+        this.tweens.add({
+          targets: rocket,
+          x: ex,
+          y: ey,
+          duration: 420,
+          ease: 'Quad.easeOut',
+          onComplete: () => {
+            rocket.destroy();
+            sfx.pop();
+            const n = 18;
+            for (let i = 0; i < n; i++) {
+              const a = (i / n) * Math.PI * 2;
+              const sp = 16 + Math.random() * 12;
+              const p = this.add.rectangle(ex, ey, 2, 2, i % 3 ? col : 0xffffff).setDepth(10003);
+              const prog = { t: 0 };
+              this.tweens.add({
+                targets: prog,
+                t: 1,
+                duration: 900,
+                ease: 'Quad.easeOut',
+                onUpdate: () => {
+                  const t = prog.t;
+                  p.setPosition(ex + Math.cos(a) * sp * t, ey + Math.sin(a) * sp * t + 16 * t * t).setAlpha(1 - t * t);
+                },
+                onComplete: () => p.destroy(),
+              });
+            }
+          },
+        });
+      });
     }
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkMilestones, chooseCard, drawCards } from '../src/sim/cards.ts';
+import { checkMilestones, chooseCard, drawCards, rarityChance } from '../src/sim/cards.ts';
 import {
   advance,
   breakAfter,
@@ -36,9 +36,9 @@ function addSlots(s: GameState, xs: number[], y = 20): void {
   for (const x of xs) expect(buy(s, c, { defId: 'machine-a-sous', x, y, rot: 0 }).ok).toBe(true);
 }
 
-describe('les 24 cartes', () => {
+describe('les 25 cartes', () => {
   it('sont toutes dans cards.json, avec des effets connus', () => {
-    expect(Object.keys(c.cartes)).toHaveLength(24);
+    expect(Object.keys(c.cartes)).toHaveLength(25);
     expect(c.warnings.filter((w) => w.startsWith('Carte'))).toEqual([]);
     const fam = new Set(Object.values(c.cartes).map((k) => k.famille));
     expect([...fam].sort()).toEqual(['foule', 'luxe', 'machines', 'patron', 'tables']);
@@ -214,5 +214,24 @@ describe('effets des cartes', () => {
   });
   it('le prix des équipements ne change pas sans effet « prix »', () => {
     expect(priceOf(game(['cousin-electricien']), c, 'machine-a-sous')).toBe(25);
+  });
+});
+
+describe('raretés des tirages', () => {
+  it('légendaires très rares dans la cave, moins rares plus loin ; le trèfle double les chances', () => {
+    const s = newGame();
+    const cave = rarityChance(s, c, 'legendaire');
+    expect(cave).toBeLessThan(0.01);
+    expect(rarityChance(s, c, 'commun')).toBeGreaterThan(0.6);
+    const loin = { ...s, venueId: 'arriere-salle' };
+    expect(rarityChance(loin, c, 'legendaire')).toBeGreaterThan(cave * 2);
+    s.cartes = ['trefle-a-quatre-feuilles'];
+    expect(rarityChance(s, c, 'legendaire')).toBeGreaterThan(cave * 1.3);
+  });
+  it('chaque trait a une rareté et un dessin', () => {
+    for (const t of Object.values(c.traits)) {
+      expect(['commun', 'rare', 'epique', 'legendaire']).toContain(t.rarete);
+      expect(t.illustration, t.id).toMatch(/^(jeu|perso|client|patron|fx):/);
+    }
   });
 });

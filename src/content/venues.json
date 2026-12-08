@@ -76,9 +76,9 @@
     "equipementsDepart": [
       {"id": "blackjack", "x": 16, "y": 13, "rot": 0}
     ],
-    "arrivees": {"base": 0.03, "parPlace": 0.012, "maxEnSalleEnPlus": 6},
+    "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 6},
     "palette": {"fond": "#120c14", "lumiere": "#ffd890"},
-    "paliersCartes": [100, 500, 1500, 3500, 7000],
+    "paliersCartes": [100, 900, 3000, 7000],
     "bail": 0,
     "remplissageDemenagement": 0.6,
     "decor": {
@@ -164,9 +164,9 @@
     "equipementsDepart": [
       {"id": "blackjack", "x": 20, "y": 17, "rot": 0}
     ],
-    "arrivees": {"base": 0.03, "parPlace": 0.012, "maxEnSalleEnPlus": 8},
-    "paliersCartes": [600, 3000, 9000, 25000, 60000],
-    "bail": 12000,
+    "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 8},
+    "paliersCartes": [800, 6000, 20000, 55000],
+    "bail": 9500,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#160e0a", "lumiere": "#ffc070"},
     "decor": {

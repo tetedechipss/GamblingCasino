@@ -11,14 +11,15 @@
   "vitesse": 1.1,
   "jeuxPreferes": ["roulette", "machine-a-sous"],
   "comportement": "amene-ami",
-  "grosseMise": 0.18,
+  "grosseMise": 0.09,
   "repliques": {
     "arrivee": ["Yo ! Lil’ Jeton dans la place !", "Faites du bruit pour moi !"],
     "attente": ["J’attends pas, j’écris un couplet.", "Ça rime avec « attente »… « détente » ?"],
     "depart": ["Peace !", "Je file au studio."],
     "jackpot": ["Ding ding ding, c’est le son de mon succès !", "Ça, c’est le clip de mon prochain single !"],
     "grossePerte": ["Je vais en faire une chanson triste.", "Même ma chaîne est en plaqué."],
-    "jackpotVoisin": ["Ça va dans mon prochain clip, ça.", "Yo, le prochain c'est pour Lil' !"]
+    "jackpotVoisin": ["Ça va dans mon prochain clip, ça.", "Yo, le prochain c'est pour Lil' !"],
+    "sortie": ["Je vais devoir faire un album triste.", "Mon prochain clip sera dans un bus."]
   },
   "apparence": {
     "tete": "humain",

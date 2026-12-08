@@ -12,14 +12,15 @@
   "jeuxPreferes": ["machine-a-sous"],
   "jeuxExclusifs": true,
   "comportement": "normal",
-  "grosseMise": 0.05,
+  "grosseMise": 0.025,
   "repliques": {
     "arrivee": ["Pardon… pardon… j’arrive…", "De mon temps, les machines avaient un levier."],
     "attente": ["J’ai fait la guerre des files d’attente, moi.", "Je ne suis pas pressé. Je ne peux pas."],
     "depart": ["Bon… je repars… ça va prendre un moment.", "À la semaine prochaine, si j’arrive à la porte."],
     "jackpot": ["Turbo ! TURBO !", "Je vais m’offrir un déambulateur à moteur !"],
     "grossePerte": ["À mon âge, on a vu pire.", "J’ai perdu mes lunettes. Et mon argent."],
-    "jackpotVoisin": ["Hein ? Quoi ? Qui a gagné ?", "J'arrive ! … Ah, c'est fini."]
+    "jackpotVoisin": ["Hein ? Quoi ? Qui a gagné ?", "J'arrive ! … Ah, c'est fini."],
+    "sortie": ["Ça va me prendre trois heures pour rentrer.", "Ma retraite… partie à toute vitesse."]
   },
   "apparence": {
     "tete": "humain",

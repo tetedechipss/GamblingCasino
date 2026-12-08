@@ -19,7 +19,8 @@
     "depart": ["Je garde la dernière pièce pour demain.", "Au revoir, mes machines."],
     "jackpot": ["Je vais pouvoir m’acheter un caddie neuf !", "Ça fait beaucoup de centimes, ça !"],
     "grossePerte": ["Il me reste… un bouton.", "Tant pis, j’étais pauvre avant, je le suis encore."],
-    "jackpotVoisin": ["Ça en fait, des centimes…", "Je vais compter ses pièces. Par principe."]
+    "jackpotVoisin": ["Ça en fait, des centimes…", "Je vais compter ses pièces. Par principe."],
+    "sortie": ["Je vais devoir recompter. Il n'y a plus rien à compter.", "Mon cochon tirelire va pleurer."]
   },
   "apparence": {
     "tete": "humain",

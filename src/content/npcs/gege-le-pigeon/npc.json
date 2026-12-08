@@ -11,14 +11,15 @@
   "vitesse": 1.2,
   "jeuxPreferes": ["roulette", "machine-a-sous"],
   "comportement": "normal",
-  "grosseMise": 0.15,
+  "grosseMise": 0.075,
   "repliques": {
     "arrivee": ["Rou-rou !", "J'ai trouvé des miettes de billets."],
     "attente": ["Rou ?", "Ça picore pas vite ici."],
     "depart": ["Rou-rouuu…", "Plus une miette."],
     "jackpot": ["Pour une fois, c’est moi qui plume !", "Roucou-YES !"],
     "grossePerte": ["Plumé. Encore.", "Je savais que c’était un piège. J’y vais quand même."],
-    "jackpotVoisin": ["Roucou… j'étais à deux sièges !", "Le prochain jackpot sera pour moi. Roucou."]
+    "jackpotVoisin": ["Roucou… j'étais à deux sièges !", "Le prochain jackpot sera pour moi. Roucou."],
+    "sortie": ["Plumé jusqu'à la dernière plume.", "Je retourne picorer sur la place."]
   },
   "apparence": { "tete": "pigeon", "peau": "#8a90a8", "coiffure": "chauve", "haut": "#c8a060", "bas": "#4a4a5a" }
 }

@@ -18,7 +18,8 @@
     "depart": ["La moustache se décolle, je file !", "On ne m'a jamais vu ici."],
     "jackpot": ["Gagné honnêtement ! Si si.", "Pas besoin de tricher, aujourd’hui."],
     "grossePerte": ["Même en trichant, j’ai perdu ?!", "Ma moustache se décolle de honte."],
-    "jackpotVoisin": ["Comment il a fait ?! Il triche, c'est sûr.", "Je… je n'ai rien vu."]
+    "jackpotVoisin": ["Comment il a fait ?! Il triche, c'est sûr.", "Je… je n'ai rien vu."],
+    "sortie": ["Même ma moustache est ruinée.", "Je reviendrai. Déguisé."]
   },
   "apparence": {
     "tete": "humain",

@@ -2,7 +2,7 @@
 // Tout ce qui survit au déménagement est dans `s.meta` (et la collection `s.seen`).
 import { checkObjectives, createGame, fill, hireFree, venueOf } from './game.ts';
 import { modsOf } from './mods.ts';
-import { random } from './rng.ts';
+import { drawWeighted } from './cards.ts';
 import type { Content, GameState, NoeudDef, SimEvent, VenueDef } from './types.ts';
 
 type Result = { ok: true } | { ok: false; reason: string };
@@ -44,9 +44,8 @@ export function moveStatus(s: GameState, c: Content): MoveStatus {
 /** Prépare (une seule fois) les 3 traits de patron proposés pour le prochain déménagement. */
 export function traitOffer(s: GameState, c: Content): string[] {
   if (s.meta.offreTraits) return s.meta.offreTraits;
-  const pool = Object.keys(c.traits).filter((id) => !s.meta.traits.includes(id));
-  const out: string[] = [];
-  while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(random(s) * pool.length), 1)[0]!);
+  const pool = Object.values(c.traits).filter((t) => !s.meta.traits.includes(t.id));
+  const out = drawWeighted(s, c, pool, 3).map((t) => t.id);
   s.meta.offreTraits = out;
   return out;
 }

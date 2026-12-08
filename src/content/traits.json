@@ -1,110 +1,15 @@
 [
-  {
-    "id": "bavard",
-    "nom": "Bavard",
-    "effet": "Patience des clients +15 %",
-    "description": "Il raconte sa vie. Les clients restent pour connaître la fin.",
-    "effets": [
-      {"code": "patience", "mult": 1.15}
-    ]
-  },
-  {
-    "id": "radin",
-    "nom": "Radin",
-    "effet": "Équipements −10 %",
-    "description": "Négocie même le prix des bonbons à la menthe.",
-    "effets": [
-      {"code": "prix", "mult": 0.9}
-    ]
-  },
-  {
-    "id": "main-verte",
-    "nom": "Main verte",
-    "effet": "Effets de la décoration ×1,5",
-    "description": "Même les plantes en plastique poussent chez lui.",
-    "effets": [
-      {"code": "deco", "mult": 1.5}
-    ]
-  },
-  {
-    "id": "leve-tot",
-    "nom": "Lève-tôt",
-    "effet": "Employés +20 % de vitesse",
-    "description": "Debout à 5 h. Ses employés aussi, du coup.",
-    "effets": [
-      {"code": "vitesse-employes", "mult": 1.2}
-    ]
-  },
-  {
-    "id": "flambeur",
-    "nom": "Flambeur",
-    "effet": "Une carte bonus de plus à chaque choix",
-    "description": "Il aime avoir le choix. Et le dernier mot.",
-    "effets": [
-      {"code": "choix-cartes", "plus": 1}
-    ]
-  },
-  {
-    "id": "ami-des-machines",
-    "nom": "Ami des machines",
-    "effet": "Machines à sous +20 %",
-    "description": "Il leur parle. Elles l'écoutent.",
-    "effets": [
-      {"code": "revenu", "cible": "machine", "mult": 1.2}
-    ]
-  },
-  {
-    "id": "ancien-croupier",
-    "nom": "Ancien croupier",
-    "effet": "Tables +20 %",
-    "description": "Il a des doigts de fée et une mémoire d'éléphant.",
-    "effets": [
-      {"code": "revenu", "cible": "table", "mult": 1.2}
-    ]
-  },
-  {
-    "id": "insomniaque",
-    "nom": "Insomniaque",
-    "effet": "Gains hors ligne +30 %",
-    "description": "Il ne dort jamais, il surveille de loin.",
-    "effets": [
-      {"code": "hors-ligne", "mult": 1.3}
-    ]
-  },
-  {
-    "id": "aimant-a-clients",
-    "nom": "Aimant à clients",
-    "effet": "Arrivées de clients +15 %",
-    "description": "Il a une tête qui inspire confiance. Personne ne sait pourquoi.",
-    "effets": [
-      {"code": "arrivees", "mult": 1.15}
-    ]
-  },
-  {
-    "id": "poigne-de-fer",
-    "nom": "Poigne de fer",
-    "effet": "Expulser un tricheur rapporte 20 s de revenus",
-    "description": "Une poignée de main, et le tricheur vide ses poches.",
-    "effets": [
-      {"code": "expulsion", "secondes": 20}
-    ]
-  },
-  {
-    "id": "beau-parleur",
-    "nom": "Beau parleur",
-    "effet": "Générosité des clients +10 %",
-    "description": "« Vous reprendrez bien une petite partie ? »",
-    "effets": [
-      {"code": "generosite", "mult": 1.1}
-    ]
-  },
-  {
-    "id": "heritier",
-    "nom": "Héritier",
-    "effet": "+400 $ au départ de chaque lieu (× multiplicateur du lieu)",
-    "description": "Tonton a laissé un petit quelque chose. Sous le matelas.",
-    "effets": [
-      {"code": "argent-depart", "montant": 400}
-    ]
-  }
+  {"id": "bavard", "nom": "Bavard", "effet": "Patience des clients +15 %", "description": "Il raconte sa vie. Les clients restent pour connaître la fin.", "rarete": "commun", "illustration": "client:papy-turbo", "effets": [{"code": "patience", "mult": 1.15}]},
+  {"id": "radin", "nom": "Radin", "effet": "Équipements −10 %", "description": "Négocie même le prix des bonbons à la menthe.", "rarete": "commun", "illustration": "fx:pile_1", "effets": [{"code": "prix", "mult": 0.9}]},
+  {"id": "main-verte", "nom": "Main verte", "effet": "Effets de la décoration ×1,5", "description": "Même les plantes en plastique poussent chez lui.", "rarete": "rare", "illustration": "jeu:plante", "effets": [{"code": "deco", "mult": 1.5}]},
+  {"id": "leve-tot", "nom": "Lève-tôt", "effet": "Employés +20 % de vitesse", "description": "Debout à 5 h. Ses employés aussi, du coup.", "rarete": "commun", "illustration": "perso:caissier", "effets": [{"code": "vitesse-employes", "mult": 1.2}]},
+  {"id": "flambeur", "nom": "Flambeur", "effet": "Une carte bonus de plus à chaque choix", "description": "Il aime avoir le choix. Et le dernier mot.", "rarete": "legendaire", "illustration": "jeu:roulette", "effets": [{"code": "choix-cartes", "plus": 1}]},
+  {"id": "ami-des-machines", "nom": "Ami des machines", "effet": "Machines à sous +20 %", "description": "Il leur parle. Elles l'écoutent.", "rarete": "rare", "illustration": "jeu:machine-a-sous", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.2}]},
+  {"id": "ancien-croupier", "nom": "Ancien croupier", "effet": "Tables +20 %", "description": "Il a des doigts de fée et une mémoire d'éléphant.", "rarete": "rare", "illustration": "perso:croupier", "effets": [{"code": "revenu", "cible": "table", "mult": 1.2}]},
+  {"id": "insomniaque", "nom": "Insomniaque", "effet": "Gains hors ligne +30 %", "description": "Il ne dort jamais, il surveille de loin.", "rarete": "rare", "illustration": "client:vampire-insomniaque", "effets": [{"code": "hors-ligne", "mult": 1.3}]},
+  {"id": "aimant-a-clients", "nom": "Aimant à clients", "effet": "Arrivées de clients +15 %", "description": "Il a une tête qui inspire confiance. Personne ne sait pourquoi.", "rarete": "commun", "illustration": "client:la-bande-du-samedi-soir", "effets": [{"code": "arrivees", "mult": 1.15}]},
+  {"id": "poigne-de-fer", "nom": "Poigne de fer", "effet": "Expulser un tricheur rapporte 20 s de revenus", "description": "Une poignée de main, et le tricheur vide ses poches.", "rarete": "commun", "illustration": "perso:videur", "effets": [{"code": "expulsion", "secondes": 20}]},
+  {"id": "beau-parleur", "nom": "Beau parleur", "effet": "Générosité des clients +10 %", "description": "« Vous reprendrez bien une petite partie ? »", "rarete": "commun", "illustration": "client:la-baleine", "effets": [{"code": "generosite", "mult": 1.1}]},
+  {"id": "heritier", "nom": "Héritier", "effet": "+400 $ au départ de chaque lieu (× multiplicateur du lieu)", "description": "Tonton a laissé un petit quelque chose. Sous le matelas.", "rarete": "epique", "illustration": "fx:pile_3", "effets": [{"code": "argent-depart", "montant": 400}]},
+  {"id": "chanceux", "nom": "Né sous une bonne étoile", "effet": "Cartes et traits rares, épiques et légendaires ×1,5", "description": "Il a gagné un poisson rouge à la fête foraine. Deux fois.", "rarete": "epique", "illustration": "fx:coin", "effets": [{"code": "chance", "mult": 1.5}]}
 ]

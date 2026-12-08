@@ -112,13 +112,14 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       if (!has('videur')) for (const cl of [...s.clients]) if (isCheating(cl)) expel(s, c, cl, 'patron', ev);
     }
     if (i % 20 !== 0) continue; // décisions une fois par seconde
+    s.patronKO = false; // évanoui après un jackpot : le joueur le fait bouger aussitôt
 
     // Cartes bonus : selon la stratégie (ou au hasard).
     while (s.offreCartes) {
       const offre = s.offreCartes;
       let id = offre[Math.floor(random(hasard) * offre.length)]!;
       if (o.strategie !== 'hasard') {
-        const rang = { legendaire: 3, rare: 2, commun: 1 } as const;
+        const rang = { legendaire: 4, epique: 3, rare: 2, commun: 1 } as const;
         const score = (k: string) => {
           const d = c.cartes[k]!;
           return (p.familles.includes(d.famille) ? 10 : 0) + rang[d.rarete];
