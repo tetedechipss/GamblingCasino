@@ -41,8 +41,8 @@ describe('gérant', () => {
 
   it('garde l’argent du bail une fois la salle assez remplie', () => {
     const s = ville();
-    s.money = 1e9;
     for (let n = 0; n < 300 && fill(s, c) < venueOf(s, c).remplissageDemenagement; n++) {
+      s.money = 1e30;
       const spot = packedPlacement(c, roomOf(s, c), s.equipment, 'machine-terroir');
       if (!spot) {
         for (const z of venueOf(s, c).zones) if (!s.zones.includes(z.id)) s.zones.push(z.id);

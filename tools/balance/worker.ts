@@ -6,13 +6,17 @@ import { loadContentFromDisk } from './content.ts';
 
 export type Tache =
   | { id: number; type: 'rythme'; strategie: Strategie; graine: number; duree: number }
-  | { id: number; type: 'carte'; strategie: Strategie; graine: number; duree: number; carte: string | null };
+  | { id: number; type: 'carte'; strategie: Strategie; graine: number; duree: number; carte: string | null }
+  | { id: number; type: 'voyage'; strategie: Strategie; graine: number; duree: number };
 
 const c = loadContentFromDisk();
 
 parentPort?.on('message', (t: Tache) => {
   const s = createGame(c, t.graine);
-  if (t.type === 'rythme') {
+  if (t.type === 'voyage') {
+    const r = jouer(s, c, { strategie: t.strategie, duree: t.duree });
+    parentPort!.postMessage({ id: t.id, jalons: r.jalons });
+  } else if (t.type === 'rythme') {
     const r = jouer(s, c, { strategie: t.strategie, duree: t.duree, stopApresDemenagement: true });
     parentPort!.postMessage({ id: t.id, jalons: r.jalons });
   } else {

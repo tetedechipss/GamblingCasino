@@ -100,6 +100,7 @@
     "description": "Derrière le comptoir du Bar des Amis. Le patron du bar ne pose pas de questions tant qu'on lui laisse les cacahuètes.",
     "qualiteMax": 2,
     "multiplicateur": 3,
+    "multPrix": 8,
     "largeur": 24,
     "hauteur": 14,
     "entree": 11,
@@ -123,7 +124,7 @@
         "y": 6,
         "largeur": 6,
         "hauteur": 8,
-        "prix": 1500
+        "prix": 4000
       },
       {
         "id": "cuisine",
@@ -133,7 +134,7 @@
         "y": 6,
         "largeur": 6,
         "hauteur": 8,
-        "prix": 3000
+        "prix": 8000
       },
       {
         "id": "billard",
@@ -143,7 +144,7 @@
         "y": 0,
         "largeur": 12,
         "hauteur": 6,
-        "prix": 6000
+        "prix": 16000
       },
       {
         "id": "cour",
@@ -153,7 +154,7 @@
         "y": 0,
         "largeur": 6,
         "hauteur": 6,
-        "prix": 10000
+        "prix": 26000
       },
       {
         "id": "bureau",
@@ -163,10 +164,10 @@
         "y": 0,
         "largeur": 6,
         "hauteur": 6,
-        "prix": 15000
+        "prix": 40000
       }
     ],
-    "argentDepart": 150,
+    "argentDepart": 1500,
     "equipementsDepart": [{"id": "blackjack", "x": 20, "y": 17, "rot": 0}],
     "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 8},
     "paliersCartes": [800, 6000, 20000, 55000],
@@ -194,7 +195,7 @@
     "description": "Le maire te loue la salle polyvalente le soir, entre le club de tricot et le loto. Interdiction de marcher sur les lignes du terrain de basket.",
     "qualiteMax": 3,
     "multiplicateur": 10,
-    "multPrix": 6,
+    "multPrix": 180,
     "largeur": 28,
     "hauteur": 16,
     "entree": 14,
@@ -218,7 +219,7 @@
         "y": 7,
         "largeur": 7,
         "hauteur": 9,
-        "prix": 15000
+        "prix": 100000
       },
       {
         "id": "buvette",
@@ -228,7 +229,7 @@
         "y": 7,
         "largeur": 7,
         "hauteur": 9,
-        "prix": 30000
+        "prix": 200000
       },
       {
         "id": "scene",
@@ -238,7 +239,7 @@
         "y": 0,
         "largeur": 14,
         "hauteur": 7,
-        "prix": 60000
+        "prix": 400000
       },
       {
         "id": "cuisine",
@@ -248,7 +249,7 @@
         "y": 0,
         "largeur": 7,
         "hauteur": 7,
-        "prix": 100000
+        "prix": 700000
       },
       {
         "id": "bureau-maire",
@@ -258,14 +259,14 @@
         "y": 0,
         "largeur": 7,
         "hauteur": 7,
-        "prix": 160000
+        "prix": 1100000
       }
     ],
-    "argentDepart": 1000,
+    "argentDepart": 190000,
     "equipementsDepart": [{"id": "blackjack", "x": 25, "y": 19, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 10},
     "paliersCartes": [8000, 60000, 200000, 550000],
-    "bail": 90000,
+    "bail": 800000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#0c1214", "lumiere": "#e8fff4"},
     "decor": {"sols": ["gym_floor_0", "gym_floor_1", "gym_floor_2"], "mur": "gym_wall", "tuyaux": false, "lampe": "neon_tube"},
@@ -312,7 +313,7 @@
     "description": "Ton premier vrai casino, dans une ville portuaire où tout le monde s'appelle « cousin ». La moquette est rouge, les lustres brillent, et le parrain passe « juste dire bonjour ».",
     "qualiteMax": 4,
     "multiplicateur": 35,
-    "multPrix": 20,
+    "multPrix": 1400,
     "largeur": 32,
     "hauteur": 18,
     "entree": 16,
@@ -336,7 +337,7 @@
         "y": 8,
         "largeur": 9,
         "hauteur": 10,
-        "prix": 60000
+        "prix": 840000
       },
       {
         "id": "cigares",
@@ -346,7 +347,7 @@
         "y": 8,
         "largeur": 9,
         "hauteur": 10,
-        "prix": 120000
+        "prix": 1700000
       },
       {
         "id": "coffres",
@@ -356,7 +357,7 @@
         "y": 0,
         "largeur": 14,
         "hauteur": 8,
-        "prix": 250000
+        "prix": 3400000
       },
       {
         "id": "cuisine",
@@ -366,7 +367,7 @@
         "y": 0,
         "largeur": 9,
         "hauteur": 8,
-        "prix": 450000
+        "prix": 6200000
       },
       {
         "id": "bureau-parrain",
@@ -376,14 +377,14 @@
         "y": 0,
         "largeur": 9,
         "hauteur": 8,
-        "prix": 800000
+        "prix": 11000000
       }
     ],
-    "argentDepart": 5000,
+    "argentDepart": 1500000,
     "equipementsDepart": [{"id": "blackjack", "x": 29, "y": 24, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 12},
     "paliersCartes": [40000, 250000, 900000, 2500000],
-    "bail": 400000,
+    "bail": 16000000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#120a0e", "lumiere": "#ffe8c8"},
     "decor": {"sols": ["velvet_floor_0", "velvet_floor_1", "velvet_floor_2"], "mur": "velvet_wall", "tuyaux": false, "lampe": "lustre"},
@@ -551,7 +552,7 @@
     "description": "Un casino au pied des tours de bureaux. Le jour, tout est calme. Mais à l'heure de pointe, toute la ville sort du métro et vient « jouer une seule partie avant le train ».",
     "qualiteMax": 4,
     "multiplicateur": 120,
-    "multPrix": 70,
+    "multPrix": 10000,
     "largeur": 36,
     "hauteur": 20,
     "entree": 18,
@@ -575,7 +576,7 @@
         "y": 9,
         "largeur": 10,
         "hauteur": 11,
-        "prix": 300000
+        "prix": 6000000
       },
       {
         "id": "vip",
@@ -585,7 +586,7 @@
         "y": 9,
         "largeur": 10,
         "hauteur": 11,
-        "prix": 600000
+        "prix": 12000000
       },
       {
         "id": "mezzanine",
@@ -595,7 +596,7 @@
         "y": 0,
         "largeur": 16,
         "hauteur": 9,
-        "prix": 1200000
+        "prix": 24000000
       },
       {
         "id": "open-space",
@@ -605,7 +606,7 @@
         "y": 0,
         "largeur": 10,
         "hauteur": 9,
-        "prix": 2200000
+        "prix": 44000000
       },
       {
         "id": "conference",
@@ -615,14 +616,14 @@
         "y": 0,
         "largeur": 10,
         "hauteur": 9,
-        "prix": 4000000
+        "prix": 80000000
       }
     ],
-    "argentDepart": 25000,
+    "argentDepart": 10000000,
     "equipementsDepart": [{"id": "blackjack", "x": 33, "y": 30, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 14},
     "paliersCartes": [200000, 1200000, 4500000, 12000000],
-    "bail": 2000000,
+    "bail": 140000000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#0a0e1a", "lumiere": "#f0f4ff"},
     "decor": {"sols": ["marble_floor_0", "marble_floor_1", "marble_floor_2"], "mur": "city_wall", "tuyaux": false, "lampe": "spot"},
@@ -669,7 +670,7 @@
     "description": "Le bout du voyage : un casino sur le Strip, avec des fontaines, des paillettes et une scène. Ici, même les toilettes ont un lustre.",
     "qualiteMax": 5,
     "multiplicateur": 500,
-    "multPrix": 300,
+    "multPrix": 36000,
     "largeur": 40,
     "hauteur": 22,
     "entree": 20,
@@ -693,7 +694,7 @@
         "y": 10,
         "largeur": 11,
         "hauteur": 12,
-        "prix": 1500000
+        "prix": 27000000
       },
       {
         "id": "piscine",
@@ -703,7 +704,7 @@
         "y": 10,
         "largeur": 11,
         "hauteur": 12,
-        "prix": 3000000
+        "prix": 54000000
       },
       {
         "id": "scene",
@@ -713,7 +714,7 @@
         "y": 0,
         "largeur": 18,
         "hauteur": 10,
-        "prix": 6000000
+        "prix": 110000000
       },
       {
         "id": "suite",
@@ -723,7 +724,7 @@
         "y": 0,
         "largeur": 11,
         "hauteur": 10,
-        "prix": 11000000
+        "prix": 200000000
       },
       {
         "id": "toit",
@@ -733,14 +734,14 @@
         "y": 0,
         "largeur": 11,
         "hauteur": 10,
-        "prix": 20000000
+        "prix": 360000000
       }
     ],
-    "argentDepart": 120000,
+    "argentDepart": 38000000,
     "equipementsDepart": [{"id": "blackjack", "x": 37, "y": 33, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 16},
     "paliersCartes": [1000000, 6000000, 20000000, 60000000],
-    "bail": 0,
+    "bail": 1000000000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#0c0418", "lumiere": "#fff0ff"},
     "decor": {"sols": ["vegas_floor_0", "vegas_floor_1", "vegas_floor_2"], "mur": "vegas_wall", "tuyaux": false, "lampe": "disco"},

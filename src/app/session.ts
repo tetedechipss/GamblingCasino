@@ -558,6 +558,18 @@ export class Session {
     this.notify();
   }
 
+  /** Fait monter d'un niveau tous les exemplaires d'un jeu (Boutique). */
+  upgradeType(defId: string): void {
+    const r = G.upgradeType(this.state, this.content, defId);
+    if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
+    else {
+      const d = this.content.equipment[defId];
+      this.toast(`${d?.nomCourt ?? d?.nom ?? 'Jeu'} : niveau ${G.typeLevel(this.state, defId)} !`, 'succes');
+      this.saveNow();
+    }
+    this.notify();
+  }
+
   upgradeStaff(id: string): void {
     const r = G.upgradeStaff(this.state, this.content, id);
     if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');

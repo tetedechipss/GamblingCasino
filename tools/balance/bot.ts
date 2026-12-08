@@ -7,6 +7,7 @@ import {
   buy,
   buyZone,
   collect,
+  countOwned,
   dealerSpot,
   expel,
   fill,
@@ -14,6 +15,7 @@ import {
   hirePrice,
   isCheating,
   isThirsty,
+  levelMult,
   priceOf,
   repair,
   roomOf,
@@ -23,16 +25,21 @@ import {
   staffUpgradePrice,
   step,
   tables,
+  typeLevel,
+  typeUpgradePrice,
   upgradeStaff,
+  upgradeType,
   venueOf,
   zoneAvailable,
   zoneOwned,
   DT,
 } from '../../src/sim/game.ts';
-import { demenager, moveStatus, traitOffer } from '../../src/sim/progression.ts';
+import { answerDemande, demandeDef, launchSpectacle, spectacleBlocked, spectaclePrice } from '../../src/sim/mecaniques.ts';
+import { buyNode, demenager, moveStatus, nodeState, traitOffer } from '../../src/sim/progression.ts';
 import { random } from '../../src/sim/rng.ts';
 import type { Content, EquipmentDef, FamilleCarte, GameState, SimEvent } from '../../src/sim/types.ts';
 import { packedPlacement } from './packing.ts';
+import { staffAvailable } from '../../src/sim/game.ts';
 
 export type Strategie = 'equilibre' | 'machines' | 'tables' | 'deco' | 'hasard';
 
@@ -67,6 +74,26 @@ export interface Jalons {
   demenagement?: number;
   /** Cartes choisies, dans l'ordre. */
   cartes: string[];
+  /** Pour chaque lieu (par numéro) : arrivée, automatisation, prêt à partir, départ (secondes de jeu depuis le début). */
+  lieux: Record<number, JalonsLieu>;
+  /** Fin du voyage (dernier objectif) atteinte. */
+  fin?: number;
+}
+
+export interface JalonsLieu {
+  arrivee: number;
+  automatise?: number;
+  gerant?: number;
+  /** Salle assez remplie pour déménager (il ne manque plus que l'argent du bail). */
+  rempli?: number;
+  /** Revenu ($/s) à ce moment-là. */
+  revenuRempli?: number;
+  pret?: number;
+  depart?: number;
+  /** Plus long moment sans rien de payable à acheter ni de choix à faire (secondes). */
+  attenteMax: number;
+  /** Revenu ($/s) au moment du départ (ou à la fin). */
+  revenu?: number;
 }
 
 export interface Options {
@@ -79,6 +106,27 @@ export interface Options {
   stopApresDemenagement?: boolean;
   /** Ne jamais déménager (mesure des cartes). */
   sansDemenager?: boolean;
+  /** S'arrêter en arrivant dans ce lieu (numéro), ou à la fin du voyage. */
+  jusquA?: number;
+  /** Appelé toutes les 10 minutes de jeu (suivi d'une longue partie). */
+  suivi?: (s: GameState) => void;
+}
+
+/** Y a-t-il quelque chose de payable à acheter, ou un choix à faire ? (pour mesurer les moments creux) */
+function quelqueChoseAFaire(s: GameState, c: Content): boolean {
+  if (s.demande || s.offreCartes) return true;
+  const v = venueOf(s, c);
+  for (const d of Object.values(c.equipment)) if (d.lieux.includes(v.id) && priceOf(s, c, d.id) <= s.money) return true;
+  for (const d of Object.values(c.staff)) {
+    if (!staffAvailable(s, c, d)) continue;
+    if (staffCount(s, d.id) < staffMax(s, c, d) && hirePrice(s, c, d.id) <= s.money) return true;
+    if (staffCount(s, d.id) && staffUpgradePrice(s, c, d.id) <= s.money) return true;
+  }
+  for (const z of v.zones) if (!zoneOwned(s, z) && zoneAvailable(s, c, z) && z.prix <= s.money) return true;
+  for (const id of new Set(s.equipment.map((e) => e.defId))) if (typeUpgradePrice(s, c, id) <= s.money) return true;
+  const m = v.mecanique;
+  if (m?.type === 'spectacle' && !spectacleBlocked(s, c) && m.spectacles.some((sp) => spectaclePrice(s, c, sp) <= s.money)) return true;
+  return false;
 }
 
 const AUTOMATION = ['caissier', 'bricoleur', 'serveur', 'videur'];
@@ -91,7 +139,8 @@ function isTable(def: EquipmentDef): boolean {
 export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; state: GameState } {
   const p = PROFILS[o.strategie];
   const ronde = o.ronde ?? 15;
-  const j: Jalons = { cartes: [] };
+  const j: Jalons = { cartes: [], lieux: { [venueOf(s, c).numero]: { arrivee: s.time, attenteMax: 0 } } };
+  let creux = 0;
   let nextRonde = ronde;
   const noSpot = new Set<string>();
   const startVenue = s.venueId;
@@ -112,7 +161,34 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       if (!has('videur')) for (const cl of [...s.clients]) if (isCheating(cl)) expel(s, c, cl, 'patron', ev);
     }
     if (i % 20 !== 0) continue; // décisions une fois par seconde
+    if (o.suivi && i % 12000 === 0) o.suivi(s);
     s.patronKO = false; // évanoui après un jackpot : le joueur le fait bouger aussitôt
+    const lieu = j.lieux[venueOf(s, c).numero]!;
+    if (s.meta.fin && j.fin === undefined) {
+      j.fin = s.meta.fin.temps;
+      lieu.revenu = s.stats.incomeRate;
+      if (!o.sansDemenager) break;
+    }
+    // moments creux : rien de payable, rien à choisir
+    if (quelqueChoseAFaire(s, c)) creux = 0;
+    else lieu.attenteMax = Math.max(lieu.attenteMax, ++creux);
+
+    // Demandes (événements, faveurs du parrain) : il répond comme un joueur, un peu au hasard.
+    const dem = demandeDef(s, c);
+    if (dem && s.demande) {
+      let k = Math.floor(random(hasard) * dem.choix.length);
+      if (s.demande.source === 'parrain') {
+        const f = dem.choix.findIndex((ch) => ch.faveur);
+        k = random(hasard) < 0.7 && f >= 0 ? f : dem.defaut;
+      }
+      answerDemande(s, c, k, ev);
+    }
+    // Spectacles (Las Vegas) : le moins cher, quand il est à l'aise.
+    const meca = venueOf(s, c).mecanique;
+    if (meca?.type === 'spectacle' && !spectacleBlocked(s, c)) {
+      const sp = [...meca.spectacles].sort((a, b) => spectaclePrice(s, c, a) - spectaclePrice(s, c, b))[Math.floor(random(hasard) * 2)];
+      if (sp && s.money >= spectaclePrice(s, c, sp) * 2) launchSpectacle(s, c, sp.id, ev);
+    }
 
     // Cartes bonus : selon la stratégie (ou au hasard).
     while (s.offreCartes) {
@@ -132,17 +208,36 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
 
     // Déménagement.
     const v = venueOf(s, c);
-    if (s.venueId === startVenue) {
-      if (j.cavePleine === undefined && fill(s, c) >= v.remplissageDemenagement) j.cavePleine = t;
+    {
+      const premier = s.venueId === startVenue;
+      if (premier && j.cavePleine === undefined && fill(s, c) >= v.remplissageDemenagement) j.cavePleine = t;
       const st = moveStatus(s, c);
-      if (st.ok && j.pretADemenager === undefined) j.pretADemenager = t;
+      if (st.ok && premier && j.pretADemenager === undefined) j.pretADemenager = t;
+      if (st.ok) lieu.pret ??= t;
+      if (lieu.rempli === undefined && fill(s, c) >= v.remplissageDemenagement) {
+        lieu.rempli = t;
+        lieu.revenuRempli = s.stats.incomeRate;
+      }
       if (st.ok && !o.sansDemenager) {
         const offre = traitOffer(s, c);
+        const revenu = s.stats.incomeRate;
         const r = demenager(s, c, offre[0] ?? null);
         if (r.ok) {
-          j.demenagement = t;
+          if (premier) j.demenagement = t;
+          lieu.depart = t;
+          lieu.revenu = revenu;
           s = r.state;
-          if (o.stopApresDemenagement) break;
+          const n = venueOf(s, c).numero;
+          j.lieux[n] = { arrivee: s.time, attenteMax: 0 };
+          creux = 0;
+          // Réputation : les cases les moins chères d'abord
+          for (let k = 0; k < 20; k++) {
+            const n2 = Object.values(c.arbre)
+              .filter((q) => nodeState(s, q) === 'achetable')
+              .sort((a, b) => a.cout - b.cout)[0];
+            if (!n2 || !buyNode(s, c, n2.id).ok) break;
+          }
+          if (o.stopApresDemenagement || (o.jusquA !== undefined && n >= o.jusquA)) break;
           continue;
         }
       }
@@ -164,25 +259,23 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       if (id === 'caissier') j.premierCaissier ??= t;
       return true;
     };
-    const machines = s.equipment.filter((e) => e.defId === 'machine-a-sous').length;
+    const machines = s.equipment.filter((e) => c.equipment[e.defId]?.panneApres).length;
     if (croupiers < tbl.length && s.equipment.length >= 3) tryHire('croupier');
     if (!has('caissier') && s.equipment.length >= 4) tryHire('caissier');
     if (has('caissier') && !has('bricoleur') && machines >= 3) tryHire('bricoleur');
     if (has('caissier') && !has('serveur') && s.equipment.length >= 6) tryHire('serveur');
     if (has('caissier') && !has('videur') && (s.seen['tricheur-a-fausse-moustache'] ?? 0) > 0) tryHire('videur');
-    if (
-      j.automatise === undefined &&
-      s.venueId === startVenue &&
-      AUTOMATION.every(has) &&
-      staffCount(s, 'croupier') >= tables(s, c).length
-    )
-      j.automatise = t;
-    for (const id of ['caissier', 'croupier', 'bricoleur', 'serveur'])
+    const auto = AUTOMATION.every(has) && staffCount(s, 'croupier') >= tables(s, c).length;
+    if (j.automatise === undefined && s.venueId === startVenue && auto) j.automatise = t;
+    if (auto) lieu.automatise ??= t;
+    // le gérant, dès qu'il est là et qu'on est à l'aise
+    if (auto && c.staff['gerant'] && !has('gerant') && s.money >= hirePrice(s, c, 'gerant') * 2 && tryHire('gerant')) lieu.gerant ??= t;
+    for (const id of ['caissier', 'croupier', 'bricoleur', 'serveur', 'gerant'])
       if (has(id) && s.money >= staffUpgradePrice(s, c, id) * 4) upgradeStaff(s, c, id);
 
-    // Une fois la salle assez remplie : on économise pour le bail.
+    // Une fois la salle assez remplie : on économise pour le bail, sauf achats vite remboursés.
     const st = moveStatus(s, c);
-    if (st.next && st.fillOk) continue;
+    const epargne = !!(st.next && st.fillOk);
     // Économise pour le premier employé une fois quelques machines posées.
     if (!s.staff.length && s.equipment.length >= 3) continue;
 
@@ -200,20 +293,44 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       j.premierAchat ??= t;
       return true;
     };
-    const jeux = Object.values(c.equipment)
+    const bonus = c.regles.niveaux.bonusParNiveau;
+    const jeux: { def: EquipmentDef; prix: number; valeur: number; gain: number; niveau: boolean }[] = Object.values(c.equipment)
       .filter((def) => def.lieux.includes(s.venueId) && def.categorie !== 'deco')
       // une table de plus ne rapporte que si quelqu'un peut la tenir
       .filter((def) => !isTable(def) || croupiers + 1 >= tbl.length)
       .map((def) => {
         const cout = priceOf(s, c, def.id) + (isTable(def) && tbl.length > 0 ? hirePrice(s, c, 'croupier') : 0);
         const poids = isTable(def) ? p.table : p.machine;
-        return { def, prix: priceOf(s, c, def.id), valeur: (def.revenuParPlace * def.places.length * poids) / cout };
-      })
-      .sort((a, b) => b.valeur - a.valeur);
+        const gain = def.revenuParPlace * def.places.length * levelMult(c, typeLevel(s, def.id));
+        return { def, prix: priceOf(s, c, def.id), valeur: (gain * poids) / cout, gain, niveau: false };
+      });
+    // Améliorer un type de jeu déjà posé (tous ses exemplaires gagnent un niveau).
+    for (const id of new Set(s.equipment.map((e) => e.defId))) {
+      const def = c.equipment[id]!;
+      const prix = typeUpgradePrice(s, c, id);
+      if (!Number.isFinite(prix) || (isTable(def) && croupiers < tbl.length)) continue;
+      const poids = isTable(def) ? p.table : p.machine;
+      const gain = def.revenuParPlace * def.places.length * countOwned(s, id) * bonus;
+      jeux.push({ def, prix, valeur: (gain * poids) / prix, gain, niveau: true });
+    }
+    jeux.sort((a, b) => b.valeur - a.valeur);
+    // Pendant l'épargne : seulement ce qui se rembourse avant le moment où le bail serait payé.
+    const total = s.equipment.reduce((a, e) => {
+      const d = c.equipment[e.defId];
+      return a + (d && d.categorie !== 'deco' ? d.revenuParPlace * d.places.length * levelMult(c, e.level) : 0);
+    }, 0);
+    const rembourse = (g: { prix: number; gain: number }) => {
+      if (!epargne) return true;
+      const revenu = Math.max(1e-9, s.stats.incomeRate);
+      const gainParSeconde = (revenu * g.gain) / Math.max(1e-9, total);
+      const resteAvantBail = Math.max(0, st.bail - (s.money - g.prix)) / revenu;
+      return g.prix / gainParSeconde < resteAvantBail;
+    };
     let bought = false;
     let blocked = true;
     const meilleure = jeux[0]?.valeur ?? 0;
     for (const g of jeux) {
+      if (!rembourse(g)) continue;
       if (s.money < g.prix) {
         blocked = false; // trop cher pour l'instant
         // on économise pour lui, sauf si un jeu moins cher rapporte presque autant
@@ -221,19 +338,19 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
         continue;
       }
       if (g.valeur < meilleure * 0.5 && !blocked) break;
-      if (tryBuy(g.def.id)) {
+      if (g.niveau ? upgradeType(s, c, g.def.id).ok : tryBuy(g.def.id)) {
         bought = true;
         blocked = false;
         break;
       }
     }
-    if (bought) continue;
+    if (bought || epargne) continue;
 
     // Plus de place : une cave voisine, ou boucher les trous avec des plantes pour atteindre le remplissage.
     if (blocked) {
       const owned = v.zones.filter((z) => z.prix > 0 && zoneOwned(s, z)).length;
       const z = v.zones.filter((q) => !zoneOwned(s, q) && zoneAvailable(s, c, q)).sort((a, b) => a.prix - b.prix)[0];
-      if (z && owned < p.zones) {
+      if (z && owned < p.zones + (v.numero >= 3 ? 1 : 0)) {
         if (s.money >= z.prix) buyZone(s, c, z.id);
         continue;
       }

@@ -249,6 +249,8 @@ function Shop({ session }: { session: Session }) {
         const price = session.priceOf(d.id);
         const owned = G.countOwned(s, d.id);
         const can = s.money >= price;
+        const lvl = G.typeLevel(s, d.id);
+        const up = G.typeUpgradePrice(s, c, d.id);
         return (
           <article class="card" key={d.id}>
             <EquipmentThumb def={d} />
@@ -267,6 +269,12 @@ function Shop({ session }: { session: Session }) {
                   {d.groupe && <> · {d.groupe.min} côte à côte : +{Math.round(d.groupe.revenu * 100)} %</>}
                   {d.panneApres && ' · tombe parfois en panne'}
                   {owned > 0 && <> · possédé : {owned}</>}
+                  {lvl > 1 && (
+                    <>
+                      {' '}
+                      · <b>niveau {lvl}</b> : +{Math.round((G.levelMult(c, lvl) - 1) * 100)} % de gains
+                    </>
+                  )}
                 </p>
               )}
               {d.jackpot && (
@@ -276,9 +284,28 @@ function Shop({ session }: { session: Session }) {
                 </p>
               )}
             </div>
-            <button class={`buy ${can ? '' : 'disabled'}`} onClick={() => session.startPlacing(d.id)} data-testid={`buy-${d.id}`}>
-              {formatMoney(price)}
-            </button>
+            <div class="buttons">
+              <button class={`buy ${can ? '' : 'disabled'}`} onClick={() => session.startPlacing(d.id)} data-testid={`buy-${d.id}`}>
+                {formatMoney(price)}
+              </button>
+              {d.categorie !== 'deco' && owned > 0 && (
+                <button
+                  class={`buy ${Number.isFinite(up) && s.money >= up ? '' : 'disabled'}`}
+                  onClick={() => Number.isFinite(up) && session.upgradeType(d.id)}
+                  title={`Tous tes ${d.nomCourt ?? d.nom} passent au niveau ${lvl + 1} : +${Math.round(c.regles.niveaux.bonusParNiveau * 100)} % de gains`}
+                  data-testid={`niveau-${d.id}`}
+                >
+                  {Number.isFinite(up) ? (
+                    <>
+                      Améliorer (niv. {lvl + 1})<br />
+                      {formatMoney(up)}
+                    </>
+                  ) : (
+                    'Niveau max'
+                  )}
+                </button>
+              )}
+            </div>
           </article>
         );
   };

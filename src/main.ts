@@ -45,5 +45,6 @@ installRipple();
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
 
-startGame(document.getElementById('game')!, session);
+const game = startGame(document.getElementById('game')!, session);
+if (import.meta.env.DEV) (window as unknown as { __game: unknown }).__game = game;
 render(h(App, { session }), document.getElementById('ui')!);

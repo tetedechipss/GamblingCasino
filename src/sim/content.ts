@@ -41,6 +41,7 @@ export const REGLES_PAR_DEFAUT: Regles = {
   jackpot: { apresGains: 150, ramassage: 3, voisinsQuiParlent: 3, rayonCurieux: 3, regardeCurieux: 1, course: 7, rayonCourse: 2, criPatron: 7, koPatron: 3 },
   grosseMise: { multBudget: 6, apres: [3, 10], duree: 7, ko: 3, attenteSol: 30, vitesseSortie: 0.5, courseePatron: 7, vitessePatron: 7.2 },
   horsLigne: { part: 0.5, heuresMax: 8, arrierePlanMinutes: 5, lissage: 120 },
+  niveaux: { niveauMax: 6, prix: 2.5, multPrix: 2.2, bonusParNiveau: 0.5 },
   evenements: { premierApres: 300, intervalle: [210, 300], delaiReponse: 30, afficheResultat: 7 },
 };
 

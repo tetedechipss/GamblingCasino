@@ -25,6 +25,8 @@ const PLAYER_SPEED = 3.6; // cases par seconde
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 /** Nombre de cases visibles en hauteur (plus petit = plus zoomé). */
 const TILES_VISIBLE = 7;
+/** Clients dessinés au plus (performance, téléphone compris) : les autres restent simulés sans être affichés. */
+const MAX_CLIENTS_VISIBLES = 60;
 
 type CharMode = 'single' | 'sheet';
 
@@ -723,7 +725,14 @@ export class RoomScene extends Phaser.Scene {
       const ry = v.py + (v.y - v.py) * Math.min(1, alpha);
       this.poseChar(v, rx, ry, facing, pose, now);
     };
+    // ceux déjà affichés le restent (pas de clignotement), les nouveaux tant qu'il reste de la place
+    let visibles = 0;
+    for (const cl of s.state.clients) if (this.chars.has(`c${cl.id}`)) visibles++;
     for (const cl of s.state.clients) {
+      if (!this.chars.has(`c${cl.id}`)) {
+        if (visibles >= MAX_CLIENTS_VISIBLES) continue;
+        visibles++;
+      }
       const seat = cl.seat;
       const depth = seat && cl.sit > 0 ? this.sitterDepth(seat.uid, (_def, e) => seatPointsOf(s.state, s.content, e)[seat.index] ?? null, seat.index) : undefined;
       update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, {

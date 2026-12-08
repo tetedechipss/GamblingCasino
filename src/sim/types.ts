@@ -527,6 +527,16 @@ export interface Regles {
     courseePatron: number;
     vitessePatron: number;
   };
+  niveaux: {
+    /** Niveau maximum d'un type de jeu (Boutique, « Améliorer »). */
+    niveauMax: number;
+    /** Prix du niveau 2, pour chaque exemplaire posé, en multiple du prix de base du jeu. */
+    prix: number;
+    /** Chaque niveau suivant coûte autant de fois plus cher. */
+    multPrix: number;
+    /** Gains en plus par niveau au-delà du premier (0,5 = +50 %). */
+    bonusParNiveau: number;
+  };
   evenements: {
     /** Premier événement après tant de secondes dans un lieu, puis un tous les « intervalle » (entre min et max). */
     premierApres: number;

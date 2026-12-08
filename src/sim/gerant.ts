@@ -19,7 +19,10 @@ import {
   staffUpgradePrice,
   staffWorkSpeed,
   tables,
+  typeLevel,
+  typeUpgradePrice,
   upgradeStaff,
+  upgradeType,
   venueOf,
   zoneAvailable,
   zoneOwned,
@@ -36,7 +39,7 @@ export const GERANT_ATTENTE = 45;
 /** Noms affichés des priorités (menu Employés). */
 export const NOMS_PRIORITES: Record<string, { nom: string; icone: string; aide: string }> = {
   embaucher: { nom: 'Embaucher', icone: '🧑‍💼', aide: 'Croupiers pour les tables sans croupier, puis caissier, bricoleur, serveurs, videur.' },
-  ameliorer: { nom: 'Former les employés', icone: '📈', aide: "L'amélioration la moins chère parmi les employés déjà là." },
+  ameliorer: { nom: 'Améliorer', icone: '📈', aide: "L'amélioration la moins chère : un employé déjà là, ou un type de jeu (Boutique)." },
   jeux: { nom: 'Acheter des jeux', icone: '🎰', aide: 'Le jeu le plus rentable, bien rangé contre les murs.' },
   emplacements: { nom: 'Agrandir la salle', icone: '🧱', aide: 'La salle voisine la moins chère.' },
   deco: { nom: 'Décorer', icone: '🪴', aide: 'De la décoration, tant que les étoiles peuvent monter.' },
@@ -77,7 +80,32 @@ function achatAmelioration(s: GameState, c: Content): Achat | null {
     const nom = c.staff[id]?.nom.toLowerCase() ?? id;
     best = { prix, texte: `forme le ${nom} (niveau ${staffLevel(s, id) + 1})`, faire: () => upgradeStaff(s, c, id).ok };
   }
+  for (const id of new Set(s.equipment.map((e) => e.defId))) {
+    const prix = typeUpgradePrice(s, c, id);
+    if (!Number.isFinite(prix) || (best && prix >= best.prix)) continue;
+    const d = c.equipment[id]!;
+    best = { prix, texte: `améliore : ${d.nomCourt ?? d.nom} (niveau ${typeLevel(s, id) + 1})`, faire: () => upgradeType(s, c, id).ok };
+  }
   return best;
+}
+
+/** Objets qui ne rentrent plus, tant que la salle ne change pas (évite de chercher une place pour rien). */
+const sansPlace = new WeakMap<GameState, { sig: string; ids: Set<string> }>();
+
+function salleSig(s: GameState): string {
+  let h = 0;
+  for (const e of s.equipment) h = (h * 31 + e.uid * 7 + e.x * 131 + e.y * 17 + e.rot) | 0;
+  return `${s.venueId}|${s.zones.length}|${s.equipment.length}|${h}`;
+}
+
+function placePour(s: GameState, c: Content, defId: string) {
+  const sig = salleSig(s);
+  let m = sansPlace.get(s);
+  if (!m || m.sig !== sig) sansPlace.set(s, (m = { sig, ids: new Set() }));
+  if (m.ids.has(defId)) return null;
+  const spot = packedPlacement(c, roomOf(s, c), s.equipment, defId);
+  if (!spot) m.ids.add(defId);
+  return spot;
 }
 
 /** Équipement à poser (jeu ou décoration) : le plus intéressant qui a une place libre. */
@@ -101,7 +129,7 @@ function achatEquipement(s: GameState, c: Content, deco: boolean): Achat | null 
     .filter((o) => o.valeur > 0)
     .sort((a, b) => b.valeur - a.valeur);
   for (const o of options.slice(0, 3)) {
-    const spot = packedPlacement(c, roomOf(s, c), s.equipment, o.d.id);
+    const spot = placePour(s, c, o.d.id);
     if (!spot) continue;
     return { prix: o.prix, texte: `achète : ${o.d.nomCourt ?? o.d.nom}`, faire: () => buy(s, c, spot).ok };
   }

@@ -158,7 +158,8 @@ export function buyNode(s: GameState, c: Content, id: string): Result {
       return { ok: false, reason: 'Pas assez de Réputation' };
     case 'achetable':
       s.meta.reputation -= n.cout;
-      s.meta.arbre[id] = nodeLevel(s, id) + 1;
+      // nouvel objet (pas de modification sur place) : les effets en cache voient le changement (mods.ts)
+      s.meta.arbre = { ...s.meta.arbre, [id]: nodeLevel(s, id) + 1 };
       // un employé offert arrive tout de suite dans le lieu actuel aussi
       for (const e of n.effets) if (e.code === 'employe-offert') hireFree(s, c, e.employe);
       return { ok: true };

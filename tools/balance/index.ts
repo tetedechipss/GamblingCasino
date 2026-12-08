@@ -2,11 +2,13 @@
 // puis affiche le temps de chaque étape face aux objectifs (section 10 du cahier des charges)
 // et repère les cartes bonus trop fortes ou inutiles.
 // Options : --parties=N (par stratégie, 8 par défaut), --rapide (moins de parties), --cartes=0 (sans l'étude des cartes)
+// --voyage=0 (sans le voyage complet), --voyage-seul (seulement le voyage complet, de la cave à la fin à Las Vegas)
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import type { Content } from '../../src/sim/types.ts';
 import { PROFILS, type Jalons, type Strategie } from './bot.ts';
 import { loadContentFromDisk } from './content.ts';
+import { formatMoney } from '../../src/sim/format.ts';
 import type { Tache } from './worker.ts';
 
 /** Joue toutes les tâches sur plusieurs fils de calcul. */
@@ -39,7 +41,9 @@ const arg = (name: string, d: number) => {
 };
 const rapide = process.argv.includes('--rapide');
 const PARTIES = arg('parties', rapide ? 3 : 8);
-const ETUDE_CARTES = arg('cartes', 1) !== 0;
+const VOYAGE_SEUL = process.argv.includes('--voyage-seul');
+const ETUDE_CARTES = arg('cartes', 1) !== 0 && !VOYAGE_SEUL;
+const VOYAGE = arg('voyage', 1) !== 0;
 
 const c: Content = loadContentFromDisk();
 if (c.warnings.length) console.log(`(${c.warnings.length} avertissement(s) dans le contenu, voir le jeu en mode dev)`);
@@ -75,7 +79,7 @@ const DUREE = 60 * 60; // une heure de jeu au plus
 const strategies = Object.keys(PROFILS) as Strategie[];
 const t0 = Date.now();
 const resultats = new Map<Strategie, Jalons[]>();
-{
+if (!VOYAGE_SEUL) {
   const taches = strategies.flatMap((strategie) =>
     Array.from({ length: PARTIES }, (_, k) => ({ type: 'rythme' as const, strategie, graine: 1000 + k * 7919, duree: DUREE })),
   );
@@ -83,8 +87,9 @@ const resultats = new Map<Strategie, Jalons[]>();
   strategies.forEach((st, i) => resultats.set(st, res.slice(i * PARTIES, (i + 1) * PARTIES).map((r) => r.jalons)));
 }
 
-console.log(`\nRYTHME — ${PARTIES} parties par stratégie (médiane, et [plus rapide – plus lente])\n`);
+if (!VOYAGE_SEUL) console.log(`\nRYTHME — ${PARTIES} parties par stratégie (médiane, et [plus rapide – plus lente])\n`);
 const largeur = 22;
+if (!VOYAGE_SEUL) {
 let entete = 'Étape'.padEnd(largeur) + 'Objectif'.padEnd(13);
 for (const st of strategies) entete += st.padEnd(32);
 console.log(entete);
@@ -112,6 +117,7 @@ for (const o of OBJECTIFS) {
 }
 console.log('\nToutes stratégies confondues (médiane) :');
 for (const v of verdicts) console.log('  ' + v);
+}
 
 // ---------- 2. Cartes : trop fortes ou inutiles ? ----------
 
@@ -165,6 +171,51 @@ if (ETUDE_CARTES) {
             : '';
     console.log(`  ${l.nom.padEnd(26)} ${RARETE[rarete].padEnd(11)} ${pct.padStart(7)}  ${note}`);
   }
+}
+
+// ---------- 3. Le voyage complet : de la cave à la fin à Las Vegas ----------
+
+if (VOYAGE) {
+  const N = arg('voyages', rapide ? 4 : 8);
+  const STRATS: Strategie[] = ['equilibre', 'machines', 'tables', 'deco'];
+  const taches = Array.from({ length: N }, (_, k) => ({ type: 'voyage' as const, strategie: STRATS[k % STRATS.length]!, graine: 5000 + k * 7919, duree: 16 * 3600 }));
+  const res = await executer<{ jalons: Jalons }>(taches);
+  const hm = (t: number | undefined) => (t === undefined ? '—' : `${Math.floor(t / 3600)} h ${String(Math.round((t % 3600) / 60)).padStart(2, '0')}`);
+  const mn = (t: number | undefined) => (t === undefined ? '—' : `${Math.round(t / 60)} min`);
+  console.log(`\nVOYAGE COMPLET — ${N} parties (stratégies ${STRATS.join(', ')}), médianes\n`);
+  console.log('Lieu'.padEnd(26) + 'Arrivée'.padEnd(10) + 'Durée'.padEnd(10) + 'Automatisé'.padEnd(12) + 'Gérant'.padEnd(10) + 'Prêt à partir'.padEnd(15) + 'Creux max'.padEnd(11) + 'Revenu au départ');
+  const venues = Object.values(c.venues).sort((a, b) => a.numero - b.numero);
+  let autoPrec = Infinity;
+  const verdictsV: string[] = [];
+  for (const v of venues) {
+    const ls = res.map((r) => r.jalons.lieux[v.numero]).filter((l) => l !== undefined);
+    const med = (f: (l: (typeof ls)[number]) => number | undefined) => median(ls.map(f).filter((x): x is number => x !== undefined));
+    const arrivee = med((l) => l.arrivee);
+    const duree = med((l) => (l.depart !== undefined ? l.depart - l.arrivee : undefined));
+    const auto = med((l) => (l.automatise !== undefined ? l.automatise - l.arrivee : undefined));
+    const creux = med((l) => l.attenteMax);
+    console.log(
+      `${v.numero}. ${v.nom.slice(0, 22)}`.padEnd(26) +
+        hm(arrivee).padEnd(10) +
+        mn(duree).padEnd(10) +
+        mn(auto).padEnd(12) +
+        mn(med((l) => (l.gerant !== undefined ? l.gerant - l.arrivee : undefined))).padEnd(10) +
+        mn(med((l) => (l.pret !== undefined ? l.pret - l.arrivee : undefined))).padEnd(15) +
+        `${Math.round(creux ?? 0)} s`.padEnd(11) +
+        `${formatMoney(med((l) => l.revenu) ?? 0)}/s` +
+        (ls.length < N ? `  (${N - ls.length} partie(s) jamais arrivée(s))` : ''),
+    );
+    if (auto !== undefined) {
+      verdictsV.push(`${auto < autoPrec ? '✔' : '✘'} ${v.nom} : automatisé en ${mn(auto)}${autoPrec < Infinity ? ` (lieu précédent : ${mn(autoPrec)})` : ''}`);
+      autoPrec = auto;
+    }
+    if (creux !== undefined && creux > 120) verdictsV.push(`✘ ${v.nom} : ${Math.round(creux)} s d'affilée sans rien à acheter ni à choisir`);
+  }
+  const vegas = median(res.map((r) => r.jalons.lieux[6]?.arrivee).filter((x): x is number => x !== undefined));
+  const fin = median(res.map((r) => r.jalons.fin).filter((x): x is number => x !== undefined));
+  verdictsV.unshift(`${vegas !== undefined && vegas >= 8 * 3600 && vegas <= 12 * 3600 ? '✔' : '✘'} Arrivée à Las Vegas : ${hm(vegas)} (objectif 8 à 12 h)`);
+  console.log(`\nFin du voyage (dernier objectif) : ${hm(fin)}`);
+  for (const v of verdictsV) console.log('  ' + v);
 }
 
 console.log(`\n(${((Date.now() - t0) / 1000).toFixed(0)} s de calcul)`);

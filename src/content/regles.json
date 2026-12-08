@@ -69,6 +69,13 @@
     "arrierePlanMinutes": 5,
     "lissage": 120
   },
+  "niveaux": {
+    "_aide": "Améliorer un type de jeu (Boutique) : tous ses exemplaires montent d'un niveau. Prix du niveau 2 = prix de base × prix × nombre posé, puis × multPrix à chaque niveau. Gains : +bonusParNiveau par niveau.",
+    "niveauMax": 6,
+    "prix": 2.5,
+    "multPrix": 2.2,
+    "bonusParNiveau": 0.5
+  },
   "evenements": {
     "premierApres": 900,
     "intervalle": [210, 300],

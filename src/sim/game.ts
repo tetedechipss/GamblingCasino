@@ -104,7 +104,42 @@ export function priceOf(s: GameState, c: Content, defId: string): number {
 
 export function pileCap(s: GameState, c: Content, e: PlacedEquipment): number {
   const def = c.equipment[e.defId];
-  return def ? def.plafond * e.level * venueOf(s, c).multiplicateur : 0;
+  return def ? def.plafond * levelMult(c, e.level) * venueOf(s, c).multiplicateur : 0;
+}
+
+// ---------- Niveaux des jeux (Boutique, « Améliorer ») ----------
+
+/** Gains d'un jeu selon son niveau (1 au niveau 1). */
+export function levelMult(c: Content, level: number): number {
+  return 1 + c.regles.niveaux.bonusParNiveau * (Math.max(1, level) - 1);
+}
+
+/** Niveau d'un type de jeu : tous ses exemplaires l'ont (les nouveaux aussi). */
+export function typeLevel(s: GameState, defId: string): number {
+  let l = 1;
+  for (const e of s.equipment) if (e.defId === defId && e.level > l) l = e.level;
+  return l;
+}
+
+/** Prix pour faire monter d'un niveau tous les exemplaires posés de ce jeu (Infinity : impossible). */
+export function typeUpgradePrice(s: GameState, c: Content, defId: string): number {
+  const def = c.equipment[defId];
+  const r = c.regles.niveaux;
+  if (!def || def.categorie === 'deco' || !def.lieux.includes(s.venueId)) return Infinity;
+  const n = countOwned(s, defId);
+  const l = typeLevel(s, defId);
+  if (!n || l >= r.niveauMax) return Infinity;
+  return Math.round(def.prix * multPrix(s, c) * r.prix * r.multPrix ** (l - 1) * n * modsOf(s, c).prix);
+}
+
+export function upgradeType(s: GameState, c: Content, defId: string): Result {
+  const price = typeUpgradePrice(s, c, defId);
+  if (!Number.isFinite(price)) return { ok: false, reason: 'Niveau maximum' };
+  if (s.money < price) return { ok: false, reason: 'Pas assez d’argent' };
+  s.money = Math.max(0, s.money - price);
+  const l = typeLevel(s, defId) + 1;
+  for (const e of s.equipment) if (e.defId === defId) e.level = l;
+  return { ok: true };
 }
 
 export function totalSeats(s: GameState, c: Content): number {
@@ -350,7 +385,7 @@ export function equipmentMult(s: GameState, c: Content, e: PlacedEquipment): num
   const cat = def.categorie;
   const m = modsOf(s, c);
   const k = cached(s, c);
-  let mult = m.revenu[cat] * layoutBonus(s, c, e.uid).revenu;
+  let mult = m.revenu[cat] * layoutBonus(s, c, e.uid).revenu * levelMult(c, e.level);
   for (const v of m.voisins) if (v.cible === cat) mult *= 1 + v.parVoisin * (k.touching[cat] ?? 0);
   for (const q of m.seuils) if (q.cible === cat && (k.count[cat] ?? 0) >= q.min) mult *= q.mult;
   for (const q of m.peu) if (q.cible === cat && (k.count[cat] ?? 0) < q.max) mult *= q.mult;
@@ -375,7 +410,7 @@ export function seatRate(s: GameState, c: Content, e: PlacedEquipment, npcId: st
   }
   const m = modsOf(s, c);
   const part = standing ? m.debout : 1;
-  return def.revenuParPlace * e.level * npc.generosite * venueOf(s, c).multiplicateur * bonus * equipmentMult(s, c, e) * richesse(s, c) * m.generosite * part;
+  return def.revenuParPlace * npc.generosite * venueOf(s, c).multiplicateur * bonus * equipmentMult(s, c, e) * richesse(s, c) * m.generosite * part;
 }
 
 /**
@@ -385,6 +420,7 @@ export function seatRate(s: GameState, c: Content, e: PlacedEquipment, npcId: st
 export function takeMult(s: GameState, c: Content, e: PlacedEquipment): number {
   return equipmentMult(s, c, e) * richesse(s, c) * modsOf(s, c).generosite;
 }
+
 
 // ---------- Zones (caves voisines) ----------
 
@@ -534,7 +570,8 @@ export function buy(s: GameState, c: Content, cand: Candidate, ev: SimEvent[] = 
   const check = canPlace(c, roomOf(s, c), s.equipment, cand);
   if (!check.ok) return check;
   s.money = Math.max(0, s.money - price);
-  s.equipment.push(newEquipment(s.nextUid++, cand.defId, cand.x, cand.y, cand.rot, price));
+  const level = typeLevel(s, cand.defId);
+  s.equipment.push({ ...newEquipment(s.nextUid++, cand.defId, cand.x, cand.y, cand.rot, price), level });
   layoutChanged(s, c, ev, 0);
   return { ok: true };
 }

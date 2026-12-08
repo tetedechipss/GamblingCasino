@@ -228,40 +228,66 @@ export const CODES_EFFETS = [
 // ---------- Effets actifs d'une partie ----------
 
 
-const modsCache = new WeakMap<GameState, { sig: string; mods: Mods }>();
+/**
+ * Mémo par partie : de quoi voir très vite si une source d'effets a changé (carte choisie, trait, case de l'arbre,
+ * effet temporaire qui commence ou finit), sans fabriquer de texte à chaque appel (modsOf est appelé très souvent).
+ * Règle : `s.meta.arbre` est remplacé, jamais modifié sur place.
+ */
+interface Memo {
+  cartes: number;
+  derniereCarte: string | undefined;
+  traits: number;
+  arbre: Record<string, number>;
+  effets: number;
+  premierEffet: string | undefined;
+  dernierEffet: string | undefined;
+  sig: string;
+  mods: Mods | null;
+}
+const memos = new WeakMap<GameState, Memo>();
+
+function memoOf(s: GameState): Memo {
+  const e = s.effets ?? [];
+  // l'arbre n'est jamais modifié sur place (buyNode en crée un nouveau) : comparer l'objet suffit
+  const arbre = s.meta.arbre;
+  const m = memos.get(s);
+  const derniereCarte = s.cartes[s.cartes.length - 1];
+  const premierEffet = e[0]?.id;
+  const dernierEffet = e[e.length - 1]?.id;
+  if (
+    m &&
+    m.cartes === s.cartes.length &&
+    m.derniereCarte === derniereCarte &&
+    m.traits === s.meta.traits.length &&
+    m.arbre === arbre &&
+    m.effets === e.length &&
+    m.premierEffet === premierEffet &&
+    m.dernierEffet === dernierEffet
+  )
+    return m;
+  const sig = `${s.cartes.join(',')}|${s.meta.traits.join(',')}|${Object.entries(s.meta.arbre)
+    .map(([id, n]) => `${id}${n}`)
+    .join(',')}|${e.map((q) => q.id).join(',')}`;
+  // même signature qu'avant (ex. tableau recopié) : on garde les effets déjà calculés
+  const next: Memo = { cartes: s.cartes.length, derniereCarte, traits: s.meta.traits.length, arbre, effets: e.length, premierEffet, dernierEffet, sig, mods: m && m.sig === sig ? m.mods : null };
+  memos.set(s, next);
+  return next;
+}
 
 /** Signature des sources d'effets (change quand on choisit une carte, qu'un effet temporaire commence ou finit, etc.). */
 export function modsSig(s: GameState): string {
-  // calculée souvent : on évite de refabriquer le texte quand rien n'a changé
-  const k = sigKey(s);
-  const hit = sigCache.get(s);
-  if (hit && hit.k === k) return hit.sig;
-  const sig = `${s.cartes.join(',')}|${s.meta.traits.join(',')}|${Object.entries(s.meta.arbre)
-    .map(([id, n]) => `${id}${n}`)
-    .join(',')}|${(s.effets ?? []).map((e) => e.id).join(',')}`;
-  sigCache.set(s, { k, sig });
-  return sig;
-}
-
-const sigCache = new WeakMap<GameState, { k: string; sig: string }>();
-/** Clé rapide : longueurs et derniers éléments (assez pour voir qu'une source a changé). */
-function sigKey(s: GameState): string {
-  const e = s.effets ?? [];
-  let arbre = 0;
-  for (const id in s.meta.arbre) arbre += (s.meta.arbre[id] ?? 0) * (id.length + 1);
-  return `${s.cartes.length}:${s.cartes[s.cartes.length - 1] ?? ''}:${s.meta.traits.length}:${arbre}:${e.length}:${e[e.length - 1]?.id ?? ''}:${e[0]?.id ?? ''}`;
+  return memoOf(s).sig;
 }
 
 /** Tous les effets actifs de la partie : cartes du lieu, traits de patron, arbre de Réputation. */
 export function modsOf(s: GameState, c: Content): Mods {
-  const sig = modsSig(s);
-  const hit = modsCache.get(s);
-  if (hit && hit.sig === sig) return hit.mods;
+  const memo = memoOf(s);
+  if (memo.mods) return memo.mods;
   const m = emptyMods();
   for (const id of s.cartes) for (const e of c.cartes[id]?.effets ?? []) applyEffet(m, e, `carte:${id}`);
   for (const id of s.meta.traits) for (const e of c.traits[id]?.effets ?? []) applyEffet(m, e, `trait:${id}`);
   for (const [id, n] of Object.entries(s.meta.arbre)) for (const e of c.arbre[id]?.effets ?? []) applyEffet(m, e, `arbre:${id}`, n);
   for (const t of s.effets ?? []) for (const e of t.effets) applyEffet(m, e, `temp:${t.id}`);
-  modsCache.set(s, { sig, mods: m });
+  memo.mods = m;
   return m;
 }
