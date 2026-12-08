@@ -8,7 +8,7 @@ import type { Client, Content, GameState, PlacedEquipment, Rot, SimEvent } from 
 import { vraiContenu as c } from './helpers.ts';
 
 /** Les lieux refaits par ce lot. */
-const LIEUX = ['petite-ville'];
+const LIEUX = ['petite-ville', 'ville-mafieuse'];
 
 const ROTATIONS: Rot[] = [0, 1, 2, 3];
 const du = (lieu: string) => Object.values(c.equipment).filter((d) => d.lieux.includes(lieu));
@@ -179,6 +179,15 @@ describe('sauvegardes d’avant le lot 3', () => {
     const encore = charger(serialize(r.state, 0));
     expect(encore.notice).toBeUndefined();
     expect(encore.state.money).toBe(r.state.money);
+  });
+  it('Trèfle Noir : les tables et la machine de base deviennent les nouveaux modèles', () => {
+    const r = charger(ancienne('ville-mafieuse', [['blackjack', 0], ['machine-a-sous', 100, 2], ['tableau', 200], ['piano', 900], ['baccara', 5000]]));
+    expect(r.state.equipment.map((e) => [e.defId, e.prixPaye, e.level])).toEqual([
+      ['blackjack-trefle', 0, 1],
+      ['machine-borsalino', 100, 2],
+      ['peinture-classe', 200, 1],
+    ]);
+    expect(r.state.money).toBe(1000 + 900 + 5000);
   });
   it('on peut continuer à jouer après la conversion', () => {
     const r = charger(ancienne('petite-ville', [['blackjack', 0], ['craps', 100]]));

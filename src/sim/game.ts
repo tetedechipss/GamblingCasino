@@ -30,7 +30,7 @@ import { pick, pickWeighted, random, randRange } from './rng.ts';
 import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
 import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 13;
+export const STATE_VERSION = 14;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */

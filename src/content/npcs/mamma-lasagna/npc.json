@@ -9,7 +9,7 @@
   "generosite": 1.3,
   "patience": 150,
   "vitesse": 0.8,
-  "jeuxPreferes": ["machine-coffre", "roulette"],
+  "jeuxPreferes": ["machine-a-sous", "roulette"],
   "jeuxExclusifs": false,
   "comportement": "attire-foule",
   "grosseMise": 0.06,

@@ -20,8 +20,8 @@
   {
     "id": "nocturne",
     "nom": "Nocturne",
-    "description": "Ne vient que si la salle est sombre : pas plus de « lumiereMax » points de lumière dans la décoration (un néon = 1).",
-    "joueur": "Ne vient que si la salle est sombre. Trop de néons, et il reste chez lui.",
+    "description": "Ne vient que si la salle est sombre : pas plus de « lumiereMax » points de lumière dans la décoration (un lustre = 1).",
+    "joueur": "Ne vient que si la salle est sombre. Trop de lumière, et il reste chez lui.",
     "actif": true,
     "lumiereMax": 1
   },

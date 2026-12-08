@@ -141,12 +141,28 @@ const SALLE_DES_FETES: Conversion = {
   rembourses: ['craps', 'roue-kermesse', 'neon', 'toilettes', 'canape'],
 };
 
+const TREFLE_NOIR: Conversion = {
+  lieu: 'ville-mafieuse',
+  nom: 'Le Trèfle Noir',
+  remplacants: {
+    blackjack: 'blackjack-trefle',
+    roulette: 'roulette-trefle',
+    poker: 'poker-trefle',
+    craps: 'craps',
+    'machine-coffre': 'machine-coffre',
+    'machine-a-sous': 'machine-borsalino',
+    tableau: 'peinture-classe',
+  },
+  rembourses: ['machine-terroir', 'plante', 'neon', 'toilettes', 'canape', 'roue-kermesse', 'barbe-a-papa', 'baccara', 'piano'],
+};
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
   // les objectifs ont été retirés du jeu
   11: ({ objectiveIndex: _, ...s }) => s,
   12: convertir(SALLE_DES_FETES),
+  13: convertir(TREFLE_NOIR),
 };
 
 export function serialize(s: GameState, now: number): string {

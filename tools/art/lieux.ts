@@ -302,19 +302,6 @@ export function baccara(): Pix {
   return p;
 }
 
-const coffreFort: SlotTheme = {
-  body: '#5a6068',
-  gold: '#c9a04a',
-  symboles: ['#2a8a4a', '#8a5a2a', '#c4373b'],
-  fronton: (p, x, y) => {
-    // cadran de coffre-fort
-    p.ellipse(x, y, 3, 2.5, hex('#2a2a30'));
-    p.ellipse(x, y, 1.5, 1.2, hex('#c8ccd4'));
-    p.set(x, y - 2, hex('#ffffff'));
-  },
-};
-export const machineCoffre = (): [Pix, Pix, Pix, Pix] => slotSet(coffreFort);
-
 /** Piano à queue noir, vu de face (4×2 cases). */
 export function pianoFront(): Pix {
   const p = new Pix(64, 48);

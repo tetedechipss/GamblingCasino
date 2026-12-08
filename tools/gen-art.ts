@@ -12,6 +12,7 @@ import * as L from './art/lieux.ts';
 import * as C from './art/caves.ts';
 import * as T from './art/tables.ts';
 import * as F from './art/fetes.ts';
+import * as M from './art/mafia.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const force = process.argv.includes('--force');
@@ -88,7 +89,6 @@ for (const v of [0, 1, 2]) out(`${A}/tiles/velvet_floor_${v}.png`, () => L.velve
 out(`${A}/tiles/velvet_wall.png`, L.velvetWall);
 out(`${A}/tiles/lustre.png`, L.lustre);
 out(`${A}/equipment/baccara.png`, L.baccara);
-outSet('machine-coffre', L.machineCoffre);
 out(`${A}/equipment/piano_0.png`, L.pianoFront);
 out(`${A}/equipment/piano_1.png`, L.pianoSide);
 out(`${A}/equipment/sic-bo.png`, L.sicBo);
@@ -137,6 +137,23 @@ out(`${A}/equipment/tables-chaises.png`, F.tableChaises);
 out(`${A}/equipment/pots-fleurs_0.png`, F.potsFleurs);
 out(`${A}/equipment/barbe-a-papa_0.png`, F.barbeAPapa);
 out(`${A}/equipment/tableau-douteux_0.png`, F.tableauDouteux);
+
+// Lieu 4 : le Trèfle Noir
+out(`${A}/equipment/fauteuil-trefle.png`, T.fauteuilTrefle);
+out(`${A}/equipment/blackjack-trefle.png`, () => T.blackjack(T.TREFLE));
+out(`${A}/equipment/roulette-trefle.png`, () => T.roulette(T.TREFLE));
+out(`${A}/equipment/poker-trefle.png`, () => T.poker(T.TREFLE));
+out(`${A}/equipment/craps-trefle.png`, () => T.craps(T.TREFLE));
+outSet('machine-borsalino', M.machineBorsalino);
+outSet('machine-coffre', M.machineCoffre);
+outSet('machine-dolce', M.machineDolce);
+out(`${A}/equipment/peinture-classe_0.png`, M.peintureClasse);
+out(`${A}/equipment/lustre-suspendu.png`, M.lustre);
+out(`${A}/equipment/coin-fumeur-h.png`, M.coinFumeurH);
+out(`${A}/equipment/coin-fumeur-v.png`, M.coinFumeurV);
+out(`${A}/equipment/coin-fumeur-sol.png`, M.coinFumeurSol);
+out(`${A}/equipment/tapis-bordeaux.png`, M.tapisBordeaux);
+out(`${A}/equipment/tapis-ours.png`, M.tapisOurs);
 
 // Argent
 out(`${A}/fx/coin.png`, P.coin);
