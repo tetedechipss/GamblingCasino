@@ -210,3 +210,12 @@ Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, géran
 - [x] Options : **Sons** et **Musique** se coupent séparément (réglage gardé sur l'appareil)
 - [x] Nouveaux petits sons : fête / heure de pointe / spectacle, arrivée du parrain, demande, achat du gérant, panne, tricheur attrapé, objectif réussi, boisson servie, fin du voyage. Les sons fréquents ne se répètent pas trop vite
 - [x] Vérifié dans Chromium : la musique produit des notes dans chaque lieu, plus rien quand elle est coupée (je ne peux pas l'écouter moi-même : à juger à l'oreille)
+
+## Étape 6 — La fin à Las Vegas
+
+- [x] Dernier objectif : « gagne 5 milliards au Mirage Doré » (type `fin` dans `objectives.json`, réglé à l'équilibrage)
+- [x] **Écran de fin** drôle (`src/content/fin.json`) : titre, ton titre honorifique selon ta façon de jouer (Roi de l'Évanouissement, Meilleur Ami de la Famille, Terreur des Fausses Moustaches…), et les statistiques de **tout le voyage** (temps, argent gagné, clients, collection, jackpots, tricheurs, fêtes, faveurs, heures de pointe, spectacles, imprévus, achats du gérant…). Une ligne à 0 n'est pas affichée
+- [x] Bouton **« Continuer à jouer »** : la partie continue normalement à Las Vegas ; l'écran ne revient pas tout seul, mais on peut le revoir dans Options
+- [x] Les statistiques des lieux quittés sont additionnées à chaque déménagement (`meta.totaux`)
+- [x] Pas de « nouvelle partie + » (phase 5)
+- [x] Menu de test : « Voir l'écran de fin »

@@ -574,8 +574,12 @@ export interface Content {
 export interface FinDef {
   titre: string;
   sousTitre: string;
-  /** Une phrase par statistique : « {n} » est remplacé par le nombre. */
-  lignes: { stat: string; texte: string }[];
+  /**
+   * Une phrase par statistique : « {n} » est remplacé par le nombre, « {autre} » par une autre statistique.
+   * Statistiques en plus de celles de la partie : temps (secondes), collection, cartes, traits, reputation.
+   * Une ligne dont la statistique vaut 0 n'est pas affichée.
+   */
+  lignes: { stat: string; texte: string; format?: 'argent' | 'duree' | 'nombre' }[];
   conclusion: string[];
   /** Titres honorifiques selon le style de jeu (le premier dont la condition est remplie). */
   titres: { si: string; min: number; texte: string }[];

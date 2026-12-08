@@ -8,6 +8,7 @@ import { nextMilestone } from '../sim/cards.ts';
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
 import type { CarteDef, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, RareteCarte, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
+import { FinScreen } from './Fin.tsx';
 import { DemandeCard, GerantPriorites, Spectacles, StatusColumn } from './Lieux.tsx';
 
 export function App({ session }: { session: Session }) {
@@ -31,6 +32,7 @@ export function App({ session }: { session: Session }) {
       {import.meta.env.DEV && panel === 'test' && <DevTestMenu session={session} />}
       <AbsenceModal session={session} />
       <PopupWindow session={session} />
+      <FinScreen session={session} />
       <Toasts session={session} />
       <div class="rotate-hint">
         <div class="rotate-phone">📱</div>
@@ -815,7 +817,7 @@ function Move({ session }: { session: Session }) {
         </div>
         {tab === 'demenager' ? (
           !st.next ? (
-            <p class="hint">Tu es dans le plus beau lieu disponible pour l'instant. La suite arrive bientôt !</p>
+            <p class="hint">Las Vegas, c'est le bout du voyage : il n'y a pas plus prestigieux ! Profite du Mirage Doré.</p>
           ) : (
             <>
               <p class="hint">
@@ -1053,6 +1055,11 @@ function Options({ session }: { session: Session }) {
         <input type="checkbox" checked={settings.vibrations} onChange={(e) => session.setSettings({ vibrations: e.currentTarget.checked })} />
         Vibrations
       </label>
+      {session.state.meta.fin && (
+        <button onClick={() => (session.panel.set('none'), session.fin.set(true))} data-testid="btn-revoir-fin">
+          🏆 Revoir l'écran de fin du voyage
+        </button>
+      )}
       <h3>Sauvegarde</h3>
       <p class="hint">La partie se sauvegarde toute seule. Pour la transférer sur un autre appareil, copie ce code puis colle-le là-bas.</p>
       <div class="row">

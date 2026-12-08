@@ -255,4 +255,35 @@ describe('lieux 3 à 6', () => {
     expect(s.demande).toBeNull();
     expect(s.stats.evenements).toBe(1);
   });
+
+  it('la fin à Las Vegas : dernier objectif, écran de fin une fois, puis on continue', () => {
+    const s = arriverDirectement(newGame(), c, 'las-vegas');
+    const i = c.objectives.findIndex((o) => o.type === 'fin');
+    expect(i).toBeGreaterThan(0);
+    expect(c.objectives[i + 1]?.type).toBe('jamais'); // après la fin, le jeu continue
+    s.objectiveIndex = i;
+    const cible = (c.objectives[i] as { cible: number }).cible;
+    s.stats.totalEarned = cible;
+    const ev = advance(s, c, 1);
+    expect(ev.some((e) => e.type === 'fin')).toBe(true);
+    expect(s.meta.fin).toEqual({ temps: expect.any(Number), vue: false });
+    expect(s.objectiveIndex).toBe(i + 1);
+    // une seule fois
+    expect(advance(s, c, 5).some((e) => e.type === 'fin')).toBe(false);
+    const r = deserialize(serialize(s, 0), c);
+    expect(r.ok && r.state.meta.fin?.vue).toBe(false);
+    advance(s, c, 60);
+    expect(s.money).toBeGreaterThan(0);
+  });
+
+  it('les textes de fin parlent de vraies statistiques', () => {
+    const s = newGame();
+    const connues = new Set([...Object.keys(s.stats), 'temps', 'collection', 'cartes', 'traits', 'reputation']);
+    for (const l of c.fin.lignes) {
+      expect(connues.has(l.stat), l.stat).toBe(true);
+      for (const [, k] of l.texte.matchAll(/\{(\w+)\}/g)) if (k !== 'n') expect(connues.has(k!), k).toBe(true);
+    }
+    for (const t of c.fin.titres) expect(connues.has(t.si), t.si).toBe(true);
+    expect(c.fin.titres.at(-1)?.min).toBe(0); // toujours un titre
+  });
 });

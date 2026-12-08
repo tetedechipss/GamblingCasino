@@ -162,6 +162,16 @@ export default function TestMenu({ session }: { session: Session }) {
                   Remplir la salle
                 </button>
                 <button onClick={() => (session.speed = session.speed >= 10 ? 1 : 10)}>Vitesse ×10 / ×1</button>
+                <button
+                  onClick={() => {
+                    session.state.meta.fin ??= { temps: session.state.time, vue: false };
+                    close();
+                    session.fin.set(true);
+                  }}
+                  data-testid="test-fin"
+                >
+                  Voir l'écran de fin
+                </button>
               </div>
               <button class="danger" onClick={() => location.assign(urlTest(false))} data-testid="test-quitter">
                 Quitter le mode test (retour à ta vraie partie)

@@ -46,5 +46,6 @@
   {"id": "spectacles", "texte": "Lance 3 spectacles (bouton 🎤 à gauche)", "type": "stat", "stat": "spectacles", "cible": 3},
   {"id": "roue-million", "texte": "Achète la Roue du Million", "type": "posseder", "equipement": "roue-million", "cible": 1},
   {"id": "cinq-etoiles", "texte": "Atteins 5 étoiles : chapelle, flamants roses, Roue du Million…", "type": "etoiles", "cible": 5},
-  {"id": "suite-vegas", "texte": "Tu es à Las Vegas ! La fin du voyage arrive bientôt.", "type": "jamais"}
+  {"id": "fin", "texte": "Dernier défi : gagne 5 milliards au Mirage Doré", "type": "fin", "cible": 5000000000},
+  {"id": "apres-fin", "texte": "Le voyage est fini… mais le casino ne ferme jamais ! Continue autant que tu veux.", "type": "jamais"}
 ]

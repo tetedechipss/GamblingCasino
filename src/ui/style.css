@@ -2044,3 +2044,94 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   font-size: 12px;
   opacity: 0.8;
 }
+
+/* ---------- Écran de fin du voyage ---------- */
+
+.fin-backdrop {
+  background: radial-gradient(circle at 50% 30%, rgba(90, 30, 120, 0.85), rgba(8, 4, 16, 0.95));
+}
+
+.panel.fin {
+  position: relative;
+  overflow: hidden auto;
+  width: min(900px, 96vw);
+  max-width: min(900px, 96vw);
+  height: auto;
+  max-height: 94vh;
+  text-align: center;
+  border: 3px solid #e8c84a;
+  border-radius: 16px;
+}
+
+.panel.fin > :not(.fin-confettis) {
+  position: relative;
+  z-index: 1;
+}
+
+.fin-confettis {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.fin h2 {
+  font-size: 30px;
+  color: #ffe070;
+  margin: 8px 0 4px;
+  text-shadow: 0 0 12px rgba(255, 200, 80, 0.6);
+}
+
+.fin-sous-titre {
+  margin: 0 0 8px;
+}
+
+.fin-titre-honneur {
+  font-size: 18px;
+  color: #ff9ae0;
+}
+
+.fin-stats {
+  text-align: left;
+  margin: 8px auto;
+  padding-left: 22px;
+  line-height: 1.4;
+  columns: 2;
+  column-gap: 28px;
+}
+
+.fin-stats li {
+  break-inside: avoid;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 700px) {
+  .fin-stats {
+    columns: 1;
+  }
+}
+
+.fin-confettis span {
+  position: absolute;
+  top: -30px;
+  font-size: 22px;
+  animation: fin-chute 4s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes fin-chute {
+  to {
+    transform: translateY(110vh) rotate(360deg);
+  }
+}
+
+@media (max-height: 500px) {
+  .fin h2 {
+    font-size: 22px;
+  }
+  .fin-stats {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+}

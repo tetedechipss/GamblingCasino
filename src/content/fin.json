@@ -1,1 +1,34 @@
-{}
+{
+  "titre": "De la cave à Vegas !",
+  "sousTitre": "Tu es parti d'une cave avec une table bancale. Te voilà patron du Mirage Doré, sur le Strip. Ta mère ne te croira jamais.",
+  "lignes": [
+    {"stat": "temps", "texte": "{n} de voyage, de la cave jusqu'au Strip", "format": "duree"},
+    {"stat": "totalEarned", "texte": "{n} gagnés en tout. De quoi racheter la cave… et la ville autour", "format": "argent"},
+    {"stat": "clientsServed", "texte": "{n} clients repartis contents (et un peu plus pauvres)"},
+    {"stat": "collection", "texte": "{n} clients différents dans ta collection, du pigeon au cow-boy"},
+    {"stat": "nbJackpots", "texte": "{n} jackpots payés : à chaque fois, tu t'es évanoui"},
+    {"stat": "nbGrossesMises", "texte": "{n} grosses mises perdues par des clients trop sûrs d'eux"},
+    {"stat": "expulsions", "texte": "{n} tricheurs mis dehors, moustaches comprises"},
+    {"stat": "boissons", "texte": "{n} boissons servies. Personne n'a jamais su ce qu'il y avait dedans"},
+    {"stat": "reparations", "texte": "{n} machines réparées, souvent d'un bon coup de pied"},
+    {"stat": "fetes", "texte": "{n} fêtes au village. Le tuba est toujours coincé dans la porte"},
+    {"stat": "faveurs", "texte": "{n} faveurs rendues au parrain (et {refus} refusées : il ne t'en veut presque plus)"},
+    {"stat": "pointes", "texte": "{n} heures de pointe survécues sans perdre un seul trader"},
+    {"stat": "spectacles", "texte": "{n} spectacles lancés, dont au moins un réussi"},
+    {"stat": "evenements", "texte": "{n} imprévus gérés : pigeons, fantômes, inspecteurs…"},
+    {"stat": "achatsGerant", "texte": "{n} achats faits par ton gérant pendant que tu regardais ailleurs"}
+  ],
+  "conclusion": [
+    "Le patron du Bar des Amis raconte à qui veut l'entendre qu'il t'a « lancé ».",
+    "Le casino ne ferme jamais : tu peux continuer à jouer ici autant que tu veux."
+  ],
+  "titres": [
+    {"si": "nbJackpots", "min": 60, "texte": "Le Roi de l'Évanouissement"},
+    {"si": "faveurs", "min": 15, "texte": "Le Meilleur Ami de la Famille"},
+    {"si": "expulsions", "min": 150, "texte": "La Terreur des Fausses Moustaches"},
+    {"si": "achatsGerant", "min": 400, "texte": "Le Patron qui Délègue"},
+    {"si": "spectacles", "min": 10, "texte": "La Star du Strip"},
+    {"si": "evenements", "min": 30, "texte": "Le Spécialiste de l'Imprévu"},
+    {"si": "temps", "min": 0, "texte": "Le Magnat de la Cave"}
+  ]
+}
