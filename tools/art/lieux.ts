@@ -238,3 +238,157 @@ export function barbeAPapa(): Pix {
   p.outline(OUT);
   return p;
 }
+
+// ---------- Lieu 4 : premier casino d'une ville mafieuse ----------
+
+/** Moquette de velours bordeaux à losanges dorés ; variantes : trace de cigare, pièce perdue. */
+export function velvetFloor(variant: number): Pix {
+  seed = 1201 + variant * 13;
+  const p = new Pix(32, 32);
+  const base = hex('#6a1a26');
+  p.rect(0, 0, 32, 32, base);
+  for (let i = 0; i < 40; i++) p.set(Math.floor(rnd() * 32), Math.floor(rnd() * 32), shade(base, rnd() < 0.5 ? -0.12 : 0.08));
+  const gold = hex('#b08a3a');
+  // losange doré centré, coins en quarts de losange : le motif se raccorde d'une case à l'autre
+  for (let k = 0; k < 8; k++) {
+    p.set(16 - k, 8 + k, gold);
+    p.set(16 + k, 8 + k, gold);
+    p.set(16 - k, 24 - k, gold);
+    p.set(16 + k, 24 - k, gold);
+  }
+  p.rect(15, 15, 3, 3, shade(gold, 0.3));
+  for (const [x, y] of [[0, 0], [31, 0], [0, 31], [31, 31]] as const) p.set(x, y, gold);
+  if (variant === 1) {
+    p.rect(5, 26, 5, 2, hex('#2a2422'));
+    p.rect(10, 26, 1, 2, hex('#e85a2a'));
+  }
+  if (variant === 2) {
+    p.ellipse(26, 6, 2, 1.5, hex('#e8c84a'));
+    p.set(26, 5, hex('#fff2b0'));
+  }
+  return p;
+}
+
+/** Boiseries sombres, papier peint vert à motifs, applique dorée. */
+export function velvetWall(): Pix {
+  const p = new Pix(32, 32);
+  const paper = hex('#1e3a2e');
+  p.rect(0, 0, 32, 32, paper);
+  for (let y = 3; y < 17; y += 6)
+    for (let x = (y / 6) % 2 ? 0 : 4; x < 32; x += 8) {
+      p.set(x + 2, y, shade(paper, 0.25));
+      p.set(x + 1, y + 1, shade(paper, 0.25));
+      p.set(x + 3, y + 1, shade(paper, 0.25));
+      p.set(x + 2, y + 2, shade(paper, 0.25));
+    }
+  const wood = hex('#4a2a1a');
+  p.rect(0, 17, 32, 15, wood);
+  p.rect(0, 17, 32, 2, shade(wood, 0.25));
+  p.rect(3, 21, 11, 9, shade(wood, -0.15));
+  p.rect(18, 21, 11, 9, shade(wood, -0.15));
+  p.rect(3, 21, 11, 1, shade(wood, 0.15));
+  p.rect(18, 21, 11, 1, shade(wood, 0.15));
+  return p;
+}
+
+/** Petit lustre en cristal. */
+export function lustre(): Pix {
+  const p = new Pix(18, 12);
+  p.rect(8, 0, 2, 3, hex('#8a6a2a'));
+  p.ellipse(9, 5, 7, 2, hex('#c9a04a'));
+  for (const x of [3, 6, 9, 12, 15]) {
+    p.rect(x, 6, 1, 3, hex('#d8f0ff'));
+    p.set(x, 9, hex('#ffffff'));
+  }
+  p.rect(6, 3, 6, 1, hex('#fff2b0'));
+  return p;
+}
+
+/** Table de baccara : grande table ovale en acajou, tapis vert sombre, cases dorées « Banque » et « Joueur ». 10×5 cases. */
+export function baccara(): Pix {
+  const p = tableBase(160, 80, hex('#5a2218'), hex('#1a4a32'), true);
+  const gold = hex('#d8b04a');
+  // demi-cercles des places
+  for (let i = 0; i < 6; i++) {
+    const x = 24 + i * 22;
+    p.ellipse(x, 56, 8, 5, shade(hex('#1a4a32'), 0.12));
+    p.rect(x - 6, 56, 12, 1, gold);
+  }
+  // grandes cases au centre
+  p.rect(40, 30, 34, 12, shade(hex('#1a4a32'), -0.15));
+  p.rect(86, 30, 34, 12, shade(hex('#1a4a32'), -0.15));
+  for (const x of [40, 86]) {
+    p.rect(x, 30, 34, 1, gold);
+    p.rect(x, 41, 34, 1, gold);
+    p.rect(x, 30, 1, 12, gold);
+    p.rect(x + 33, 30, 1, 12, gold);
+  }
+  // deux cartes retournées par case (décoratives : aucune carte n'est tirée)
+  for (const x of [48, 58, 94, 104]) {
+    p.rect(x, 32, 7, 9, hex('#f4f0e6'));
+    p.rect(x + 1, 33, 5, 7, hex('#8a1a2a'));
+  }
+  // sabot et piles de jetons près du croupier
+  p.rect(72, 14, 16, 8, hex('#3a2418'));
+  p.rect(73, 15, 14, 3, hex('#f4f0e6'));
+  for (let i = 0; i < 4; i++) {
+    const c = hex(['#e84a4a', '#4a8ae8', '#2a2a2a', '#f0d040'][i]!);
+    p.rect(50 + i * 7, 16, 5, 4, c);
+    p.rect(50 + i * 7, 16, 5, 1, shade(c, 0.4));
+  }
+  p.outline(OUT);
+  return p;
+}
+
+const coffreFort: SlotTheme = {
+  body: '#5a6068',
+  gold: '#c9a04a',
+  symboles: ['#2a8a4a', '#8a5a2a', '#c4373b'],
+  fronton: (p, x, y) => {
+    // cadran de coffre-fort
+    p.ellipse(x, y, 3, 2.5, hex('#2a2a30'));
+    p.ellipse(x, y, 1.5, 1.2, hex('#c8ccd4'));
+    p.set(x, y - 2, hex('#ffffff'));
+  },
+};
+export const machineCoffre = (): [Pix, Pix, Pix, Pix] => slotSet(coffreFort);
+
+/** Piano à queue noir, vu de face (4×2 cases). */
+export function pianoFront(): Pix {
+  const p = new Pix(64, 48);
+  groundShadow(p, 32, 44, 29);
+  const lac = hex('#16141a');
+  // caisse et couvercle ouvert
+  p.ellipse(34, 20, 26, 12, lac);
+  p.rect(8, 18, 52, 14, lac);
+  p.line(14, 18, 40, 2, hex('#2a2830'));
+  p.line(15, 18, 41, 2, hex('#2a2830'));
+  p.rect(10, 22, 48, 1, shade(lac, 0.3));
+  // clavier
+  p.rect(10, 30, 44, 6, hex('#f4f0e6'));
+  for (let x = 12; x < 52; x += 4) p.rect(x, 30, 2, 3, hex('#1a1a1a'));
+  // pieds et partition
+  for (const x of [12, 50]) p.rect(x, 36, 3, 8, lac);
+  p.rect(26, 24, 12, 6, hex('#e8e0c8'));
+  for (let y = 25; y < 30; y += 2) p.rect(27, y, 10, 1, hex('#5a5a5a'));
+  // une rose sur le piano
+  p.rect(50, 14, 1, 6, hex('#3a7a3a'));
+  p.ellipse(50, 13, 2, 2, hex('#c4373b'));
+  p.outline(OUT);
+  return p;
+}
+
+/** Piano à queue vu de côté (2×4 cases). */
+export function pianoSide(): Pix {
+  const p = new Pix(32, 76);
+  groundShadow(p, 16, 72, 14);
+  const lac = hex('#16141a');
+  p.ellipse(16, 22, 13, 20, lac);
+  p.rect(3, 22, 26, 40, lac);
+  p.rect(5, 24, 22, 1, shade(lac, 0.3));
+  p.rect(3, 58, 26, 6, hex('#f4f0e6'));
+  for (let x = 5; x < 28; x += 4) p.rect(x, 58, 2, 3, hex('#1a1a1a'));
+  for (const x of [5, 25]) p.rect(x, 64, 3, 8, lac);
+  p.outline(OUT);
+  return p;
+}

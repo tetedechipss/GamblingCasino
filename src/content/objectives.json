@@ -1,7 +1,13 @@
 [
   {"id": "faire-croupier", "texte": "Va derrière la table (tapis vert) pour distribuer", "type": "croupier-patron", "cible": 3},
   {"id": "premier-ramassage", "texte": "Reste près de la table pour ramasser l'argent", "type": "ramasser", "cible": 5},
-  {"id": "premiere-machine", "texte": "Achète une machine à sous (pas besoin de croupier)", "type": "posseder", "equipement": "machine-a-sous", "cible": 1},
+  {
+    "id": "premiere-machine",
+    "texte": "Achète une machine à sous (pas besoin de croupier)",
+    "type": "posseder",
+    "equipement": "machine-a-sous",
+    "cible": 1
+  },
   {"id": "premier-croupier", "texte": "Embauche un croupier pour distribuer à ta place", "type": "employe", "employe": "croupier"},
   {"id": "trois-machines", "texte": "Possède 3 machines à sous", "type": "posseder", "equipement": "machine-a-sous", "cible": 3},
   {"id": "caissier", "texte": "Embauche un caissier", "type": "employe", "employe": "caissier"},
@@ -21,5 +27,9 @@
   {"id": "roue", "texte": "Achète une roue de la kermesse (elle monte les étoiles)", "type": "posseder", "equipement": "roue-kermesse", "cible": 1},
   {"id": "fete", "texte": "Fais la fête au village : 30 clients repartis contents", "type": "stat", "stat": "fetes", "cible": 1},
   {"id": "trois-etoiles", "texte": "Atteins 3 étoiles : jeux prestigieux et décoration", "type": "etoiles", "cible": 3},
-  {"id": "suite-ville", "texte": "Saint-Glinglin t'adore ! La suite du voyage arrive bientôt.", "type": "jamais"}
+  {"id": "demenager-mafia", "texte": "Déménage au Trèfle Noir, à Porto Bastone", "type": "lieu", "cible": 4},
+  {"id": "baccara", "texte": "Achète une table de baccara", "type": "posseder", "equipement": "baccara", "cible": 1},
+  {"id": "faveurs", "texte": "Rends 3 faveurs au parrain (refuser n'est jamais grave)", "type": "stat", "stat": "faveurs", "cible": 3},
+  {"id": "quatre-etoiles", "texte": "Atteins 4 étoiles : baccara, piano, lustres…", "type": "etoiles", "cible": 4},
+  {"id": "suite-mafia", "texte": "Porto Bastone te respecte ! La suite du voyage arrive bientôt.", "type": "jamais"}
 ]

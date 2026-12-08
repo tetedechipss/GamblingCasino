@@ -76,6 +76,10 @@ export function StatusColumn({ session }: { session: Session }) {
   );
 }
 
+function guillemets(t: string): string {
+  return t.startsWith('«') ? t : `« ${t} »`;
+}
+
 /** Carte en bas à droite : un événement ou une faveur du parrain, avec ses choix. Le jeu continue pendant ce temps. */
 export function DemandeCard({ session }: { session: Session }) {
   useStore(session.version);
@@ -99,7 +103,7 @@ export function DemandeCard({ session }: { session: Session }) {
       <div class="demande-temps">
         <span style={{ width: `${Math.round((d.reste / d.duree) * 100)}%` }} />
       </div>
-      <p class="dim-text">Sans réponse dans {Math.ceil(d.reste)} s : « {def.choix[def.defaut]?.texte} ».</p>
+      <p class="dim-text">Sans réponse dans {Math.ceil(d.reste)} s : {guillemets(def.choix[def.defaut]?.texte ?? '')}</p>
     </section>
   );
 }

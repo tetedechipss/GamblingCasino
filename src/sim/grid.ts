@@ -69,16 +69,35 @@ export function rotatePoint(p: Pt, w: number, h: number, rot: Rot): Pt {
 
 export type CellKind = 'T' | 'D' | 'P';
 
-export function shapeCells(def: EquipmentDef, x: number, y: number, rot: Rot): { cell: Cell; kind: CellKind }[] {
-  const out: { cell: Cell; kind: CellKind }[] = [];
+/** Forme et places d'un objet posé en (0, 0), calculées une fois par objet et par rotation (tout se décale ensuite). */
+interface RelShape {
+  cells: { cell: Cell; kind: CellKind }[];
+  needs: { kind: 'place' | 'croupier'; cells: Cell[] }[];
+}
+const relShapes = new WeakMap<EquipmentDef, RelShape[]>();
+
+function relShape(def: EquipmentDef, rot: Rot): RelShape {
+  let arr = relShapes.get(def);
+  if (!arr) relShapes.set(def, (arr = []));
+  const hit = arr[rot];
+  if (hit) return hit;
+  const cells: RelShape['cells'] = [];
   def.forme.forEach((row, j) =>
     [...row].forEach((ch, i) => {
       if (ch === '.') return;
-      const [rx, ry] = rotateCell([i, j], def.largeur, def.hauteur, rot);
-      out.push({ cell: [x + rx, y + ry], kind: ch as CellKind });
+      cells.push({ cell: rotateCell([i, j], def.largeur, def.hauteur, rot), kind: ch as CellKind });
     }),
   );
-  return out;
+  const r: RelShape = { cells, needs: [] };
+  arr[rot] = r;
+  r.needs = seatPoints(def, 0, 0, rot).map((p) => ({ kind: 'place' as const, cells: approachCells(def, 0, 0, rot, p) }));
+  const d = dealerPoint(def, 0, 0, rot);
+  if (d) r.needs.push({ kind: 'croupier', cells: approachCells(def, 0, 0, rot, d) });
+  return r;
+}
+
+export function shapeCells(def: EquipmentDef, x: number, y: number, rot: Rot): { cell: Cell; kind: CellKind }[] {
+  return relShape(def, rot).cells.map(({ cell, kind }) => ({ cell: [x + cell[0], y + cell[1]] as Cell, kind }));
 }
 
 /** Toutes les petites cases occupées par l'objet. */
@@ -179,10 +198,7 @@ export function ownedMask(room: Room): Uint8Array {
 }
 
 function needsOf(def: EquipmentDef, uid: number, x: number, y: number, rot: Rot): Need[] {
-  const out: Need[] = seatPoints(def, x, y, rot).map((p) => ({ uid, kind: 'place' as const, cells: approachCells(def, x, y, rot, p) }));
-  const d = dealerPoint(def, x, y, rot);
-  if (d) out.push({ uid, kind: 'croupier', cells: approachCells(def, x, y, rot, d) });
-  return out;
+  return relShape(def, rot).needs.map((n) => ({ uid, kind: n.kind, cells: n.cells.map(([a, b]) => [x + a, y + b] as Cell) }));
 }
 
 function stamp(l: Layout, def: EquipmentDef, uid: number, x: number, y: number, rot: Rot): void {
@@ -269,18 +285,26 @@ export interface Candidate {
 
 /** Vérifie si un équipement peut être posé là (ignoreUid : l'objet qu'on déplace). */
 export function canPlace(content: Content, room: Room, equipment: readonly PlacedEquipment[], cand: Candidate, ignoreUid = 0): PlacementCheck {
+  const others = ignoreUid ? equipment.filter((e) => e.uid !== ignoreUid) : equipment;
+  return canPlaceOn(buildLayout(room, content, others), content, cand);
+}
+
+/**
+ * Même vérification que canPlace, sur un plan déjà construit (qui n'est pas modifié) :
+ * bien plus rapide quand on essaie beaucoup de places de suite.
+ */
+export function canPlaceOn(base: Layout, content: Content, cand: Candidate): PlacementCheck {
   const def = content.equipment[cand.defId];
   if (!def) return { ok: false, reason: 'Équipement inconnu' };
-  const others = equipment.filter((e) => e.uid !== ignoreUid);
-  const l = buildLayout(room, content, others);
   const cells = footprintCells(def, cand.x, cand.y, cand.rot);
-  for (const [x, y] of cells) if (!isOwned(l, x, y)) return { ok: false, reason: 'Ça dépasse de la salle' };
+  for (const [x, y] of cells) if (!isOwned(base, x, y)) return { ok: false, reason: 'Ça dépasse de la salle' };
   for (const [x, y] of cells) {
-    const i = y * l.w + x;
-    if (l.aisle[i]) return { ok: false, reason: "Ça tomberait dans l'allée de l'entrée" };
-    if (l.blocked[i]) return { ok: false, reason: 'Ça serait sur un autre équipement' };
+    const i = y * base.w + x;
+    if (base.aisle[i]) return { ok: false, reason: "Ça tomberait dans l'allée de l'entrée" };
+    if (base.blocked[i]) return { ok: false, reason: 'Ça serait sur un autre équipement' };
   }
-  // On pose l'objet, puis on vérifie que chaque place reste atteignable depuis l'entrée.
+  // On pose l'objet (sur une copie), puis on vérifie que chaque place reste atteignable depuis l'entrée.
+  const l: Layout = { ...base, blocked: base.blocked.slice(), dealer: base.dealer.slice(), needs: base.needs.slice() };
   const before = l.needs.length;
   stamp(l, def, -1, cand.x, cand.y, cand.rot);
   const reach = reachableFrom(l, l.entrance);

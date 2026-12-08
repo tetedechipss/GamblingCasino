@@ -83,6 +83,13 @@ out(`${A}/tiles/neon_tube.png`, L.neonTube);
 out(`${A}/equipment/roue-kermesse.png`, L.roueKermesse);
 outSet('machine-terroir', L.machineTerroir);
 out(`${A}/equipment/barbe-a-papa_0.png`, L.barbeAPapa);
+for (const v of [0, 1, 2]) out(`${A}/tiles/velvet_floor_${v}.png`, () => L.velvetFloor(v));
+out(`${A}/tiles/velvet_wall.png`, L.velvetWall);
+out(`${A}/tiles/lustre.png`, L.lustre);
+out(`${A}/equipment/baccara.png`, L.baccara);
+outSet('machine-coffre', L.machineCoffre);
+out(`${A}/equipment/piano_0.png`, L.pianoFront);
+out(`${A}/equipment/piano_1.png`, L.pianoSide);
 
 // Argent
 out(`${A}/fx/coin.png`, P.coin);

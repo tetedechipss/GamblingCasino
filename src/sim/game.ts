@@ -990,6 +990,23 @@ function plumberPass(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void
   if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
 }
 
+/** Intimide : un tricheur assis à moins de « rayon » cases prend peur et s'enfuit tout seul (sans rien voler de plus). */
+function intimidate(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void {
+  const def = c.comportements['intimide'];
+  if (!def?.actif) return;
+  const r = def.rayon ?? 3;
+  for (const q of s.clients) {
+    if (!q.triche || q.phase === 'depart' || q.phase === 'leve' || q.phase === 'traine') continue;
+    if (Math.hypot(q.x - cl.x, q.y - cl.y) > r) continue;
+    q.triche = false;
+    q.expulsion = 0;
+    s.stats.expulsions++;
+    const line = pick(s, def.textes ?? []);
+    if (line) ev.push({ type: 'say', clientId: q.id, text: line, mood: 'colere' });
+    leave(s, c, q);
+  }
+}
+
 /** Délai (secondes) avant l'arrivée d'un client amené par un autre. */
 export const FRIEND_DELAY = 1.2;
 
@@ -1042,6 +1059,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   const speed = WALK * (npc?.vitesse ?? 1) * modsOf(s, c).vitesseClients;
   const standing = !!cl.seat && cl.seat.index >= STANDING;
   if (npc?.comportement === 'plombier') plumberPass(s, c, cl, ev);
+  if (npc?.comportement === 'intimide' && cl.phase === 'joue') intimidate(s, c, cl, ev);
   if (cl.phase === 'flane') {
     if (npc) updateStroller(s, c, cl, npc, dt, ev);
     else leave(s, c, cl);

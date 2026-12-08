@@ -1,0 +1,38 @@
+{
+  "id": "maitre-alibi",
+  "nom": "Maître Alibi",
+  "description": "L'avocat de la famille. Il fuit la lumière, les questions et les huissiers. Ne vient que si la salle est tamisée.",
+  "lieux": [4, 5],
+  "qualiteMin": 3,
+  "poids": 3,
+  "budget": 260,
+  "generosite": 1.8,
+  "patience": 120,
+  "vitesse": 1.1,
+  "jeuxPreferes": ["baccara", "poker"],
+  "jeuxExclusifs": false,
+  "comportement": "nocturne",
+  "grosseMise": 0.1,
+  "repliques": {
+    "arrivee": ["Je n'étais pas là ce soir.", "Mon client n'a rien à déclarer. Moi non plus.", "Éteignez un peu, j'ai mal aux yeux. Et à la conscience."],
+    "attente": ["Je facture l'attente à l'heure.", "Objection ! Il faut un croupier.", "Je plaide la lenteur du service."],
+    "depart": ["Pas de commentaire.", "Vous ne m'avez jamais vu."],
+    "jackpot": ["Ce jackpot est parfaitement légal. Je le jure sur ma mallette.", "Affaire classée !"],
+    "grossePerte": ["Je fais appel !", "Vice de procédure ! Vice de roulette !"],
+    "jackpotVoisin": ["Je peux vous représenter pour cette somme ?", "Gardez le reçu. Ou ne le gardez surtout pas."],
+    "sortie": ["Je connais mes droits ! Enfin, en partie.", "On se reverra au tribunal. Ou au buffet."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0d0b0",
+    "cheveux": "#2a2018",
+    "coiffure": "gomina",
+    "habit": "costume",
+    "haut": "#4a4a54",
+    "bas": "#4a4a54",
+    "motif": "fines-rayures",
+    "cravate": "#6a1a26",
+    "lunettes": "rondes",
+    "accessoire": "mallette"
+  }
+}

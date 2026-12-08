@@ -155,3 +155,12 @@ Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, géran
 - [x] Clients : **Monsieur le Maire** (pourboire quand il repart content), **Ginette du Comité des Fêtes** (met l'ambiance : voisins plus patients), **Le Facteur Curieux** (amène des amis)
 - [x] Mécanique : **Fête au village** — tous les 30 clients contents, 1 minute de fête (×2,5 arrivées, clients plus patients et plus généreux, 6 villageois d'un coup)
 - [x] Objectifs : déménager à Saint-Glinglin, acheter la roue, organiser une fête, 3 étoiles
+
+## Lieu 4 — Le Trèfle Noir, à Porto Bastone (ville mafieuse)
+
+- [x] 32 × 18 cases, moquette de velours rouge à losanges dorés, boiseries et papier peint vert, lustres ; 5 salles voisines (salon privé, bar à cigares, salle des coffres, cuisine de Mamma, bureau du parrain)
+- [x] Équipements : **Table de baccara** (grande table ovale), **Machine « Coffre-fort »** (machine à sous), **Piano à queue** (décoration, clients plus patients autour)
+- [x] Clients : **Mamma Lasagna** (attire la foule : toute la famille suit), **Bruno la Muraille** (nouveau comportement « intimidant » : les tricheurs près de lui s'enfuient), **Maître Alibi** (avocat nocturne : ne vient que si la salle est tamisée)
+- [x] Mécanique : **les faveurs du parrain** — Don Cannelloni vient en personne demander un service (6 faveurs différentes). Accepter coûte un peu (une petite somme limitée, ou un petit malus) ; toutes les 3 faveurs, la famille offre une enveloppe et un paquet de cartes. **Refuser n'est jamais grave** : un petit malus de 1 à 2 minutes. Sans réponse en 30 s, c'est un refus poli.
+- [x] Objectifs : déménager à Porto Bastone, acheter un baccara, rendre 3 faveurs, 4 étoiles
+- [x] Rangement automatique (simulateur, menu de test) 20 fois plus rapide dans les grandes salles, mêmes résultats

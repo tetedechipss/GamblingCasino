@@ -129,4 +129,58 @@ describe('lieux 3 à 6', () => {
     const again = deserialize(serialize(r.state, 0), c);
     expect(again.ok).toBe(true);
   });
+
+  it('ville mafieuse : le parrain vient demander une faveur ; 3 faveurs = un cadeau', () => {
+    const s = arriverDirectement(newGame(), c, 'ville-mafieuse');
+    const m = venueOf(s, c).mecanique;
+    expect(m?.type).toBe('parrain');
+    if (m?.type !== 'parrain') return;
+    advance(s, c, m.premierApres + 1);
+    expect(s.demande?.source).toBe('parrain');
+    expect(s.clients.some((q) => q.npcId === m.client) || s.fileArrivees.includes(m.client)).toBe(true);
+    s.money = 1e6;
+    let ev: SimEvent[] = [];
+    for (let k = 0; k < m.faveursPourCadeau; k++) {
+      if (!s.demande) {
+        s.meca.timer = 0.01;
+        s.demande = null;
+        advance(s, c, 0.1);
+      }
+      const def = m.faveurs.find((f) => f.id === s.demande!.id)!;
+      ev = [];
+      answerDemande(s, c, def.choix.findIndex((ch) => ch.faveur), ev);
+    }
+    expect(s.stats.faveurs).toBe(m.faveursPourCadeau);
+    expect(ev.some((e) => e.type === 'meca' && e.quoi === 'cadeau')).toBe(true);
+    expect(s.meca.faveurs).toBe(0);
+  });
+
+  it('refuser une faveur ne ruine jamais : effets courts, pertes limitées', () => {
+    const m = c.venues['ville-mafieuse']!.mecanique;
+    if (m?.type !== 'parrain') throw new Error('pas de parrain');
+    for (const f of m.faveurs) {
+      // le choix par défaut (sans réponse) est un refus
+      expect(f.choix[f.defaut]?.faveur, f.id).toBeFalsy();
+      for (const ch of f.choix) {
+        expect(ch.duree ?? 0, f.id).toBeLessThanOrEqual(180);
+        for (const a of ch.actions ?? []) if (a.code === 'perte') expect(a.part, f.id).toBeLessThanOrEqual(0.25);
+      }
+    }
+  });
+
+  it('Bruno la Muraille fait fuir les tricheurs autour de lui', () => {
+    const s = arriverDirectement(newGame(), c, 'ville-mafieuse');
+    const ev: SimEvent[] = [];
+    const tricheur = Object.values(c.npcs).find((n) => n.comportement === 'tricheur')!;
+    const t = spawnClient(s, c, ev, tricheur.id)!;
+    const b = spawnClient(s, c, ev, 'bruno-la-muraille')!;
+    t.triche = true;
+    t.phase = 'joue';
+    b.phase = 'joue';
+    b.x = t.x + 1;
+    b.y = t.y;
+    advance(s, c, 0.1);
+    expect(t.triche).toBe(false);
+    expect(['leve', 'depart']).toContain(t.phase);
+  });
 });

@@ -74,5 +74,19 @@
     "joueur": "Attire la foule : plus de clients arrivent tant qu'il est là.",
     "actif": true,
     "arrivees": 0.25
+  },
+  {
+    "id": "intimide",
+    "nom": "Intimidant",
+    "description": "Tant qu'il joue, un tricheur à moins de « rayon » cases prend peur et s'enfuit tout seul.",
+    "joueur": "Les tricheurs autour de lui s'enfuient en courant.",
+    "actif": true,
+    "rayon": 3.5,
+    "textes": [
+      "Je… je viens de me souvenir que j'ai laissé le gaz allumé !",
+      "Pardon monsieur ! Je partais, monsieur !",
+      "Ma moustache et moi, on s'en va.",
+      "Je n'ai rien vu, rien triché, rien de rien !"
+    ]
   }
 ]

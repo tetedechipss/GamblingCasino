@@ -1,0 +1,37 @@
+{
+  "id": "bruno-la-muraille",
+  "nom": "Bruno la Muraille",
+  "description": "Garde du corps à la retraite. Quand il entre, les tricheurs se souviennent soudain d'un rendez-vous ailleurs.",
+  "lieux": [4, 5, 6],
+  "qualiteMin": 3,
+  "poids": 4,
+  "budget": 140,
+  "generosite": 1.1,
+  "patience": 130,
+  "vitesse": 0.7,
+  "jeuxPreferes": ["baccara", "blackjack"],
+  "jeuxExclusifs": false,
+  "comportement": "intimide",
+  "grosseMise": 0.05,
+  "repliques": {
+    "arrivee": ["…", "Je surveille.", "Bonsoir. Personne ne bouge."],
+    "attente": ["Je compte jusqu'à dix. Je sais compter jusqu'à dix.", "J'attends. Je suis très doué pour attendre.", "Hm."],
+    "depart": ["Je pars. Mais je reste dans le coin.", "Fin de service."],
+    "jackpot": ["… Content.", "Je souris. Si si. À l'intérieur."],
+    "grossePerte": ["Quelqu'un va avoir des ennuis. Moi, sans doute.", "Hm. HM."],
+    "jackpotVoisin": ["Bien joué. Ne bouge pas, je te protège.", "Je garde un œil sur tes gains."],
+    "sortie": ["Je m'escorte moi-même, merci.", "C'est la première fois qu'on me raccompagne."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#b07850",
+    "cheveux": "#1a1a1a",
+    "coiffure": "chauve",
+    "habit": "costume",
+    "haut": "#141418",
+    "bas": "#141418",
+    "cravate": "#141418",
+    "lunettes": "soleil",
+    "accessoire": "telephone"
+  }
+}

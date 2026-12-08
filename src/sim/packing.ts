@@ -1,4 +1,4 @@
-import { buildLayout, canPlace, footprintCells, rotatedSize, type Candidate, type Room } from './grid.ts';
+import { buildLayout, canPlaceOn, footprintCells, rotatedSize, type Candidate, type Room } from './grid.ts';
 import type { Content, PlacedEquipment, Rot } from './types.ts';
 
 /**
@@ -14,8 +14,9 @@ export function packedPlacement(c: Content, room: Room, equipment: readonly Plac
     const i = y * l.w + x;
     return !l.owned[i] || l.blocked[i]! !== 0;
   };
-  let best: Candidate | null = null;
-  let bestScore = -Infinity;
+  // toutes les places libres avec leur score, puis la vérification complète (chemins) dans l'ordre :
+  // même résultat qu'en vérifiant chaque place, mais bien plus rapide dans les grandes salles
+  const list: { cand: Candidate; score: number; order: number }[] = [];
   for (const rot of [0, 1, 2, 3] as Rot[]) {
     const [w, h] = rotatedSize(def, rot);
     for (let y = 0; y <= l.h - h; y++)
@@ -28,12 +29,10 @@ export function packedPlacement(c: Content, room: Room, equipment: readonly Plac
           for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
             if (!mine.has((a + dx) * 1000 + b + dy) && used(a + dx, b + dy)) score++;
         score -= (x + y) * 0.01;
-        if (score <= bestScore) continue;
-        const cand: Candidate = { defId, x, y, rot };
-        if (!canPlace(c, room, equipment, cand).ok) continue;
-        best = cand;
-        bestScore = score;
+        list.push({ cand: { defId, x, y, rot }, score, order: list.length });
       }
   }
-  return best;
+  list.sort((p, q) => q.score - p.score || p.order - q.order);
+  for (const { cand } of list) if (canPlaceOn(l, c, cand).ok) return cand;
+  return null;
 }

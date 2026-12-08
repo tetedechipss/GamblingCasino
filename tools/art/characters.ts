@@ -52,7 +52,9 @@ export interface CharSpec {
     | 'yeux-caches'
     | 'bouquet'
     | 'cafe'
-    | 'baguette';
+    | 'baguette'
+    | 'cuillere'
+    | 'cigare';
   pointInterrogation?: boolean;
 }
 
@@ -121,6 +123,8 @@ export const CHOIX = {
     bouquet: 'Bouquet de fleurs',
     cafe: 'Gobelet de café',
     baguette: 'Baguette magique',
+    cuillere: 'Cuillère en bois',
+    cigare: 'Gros cigare',
   },
 } as const;
 
@@ -401,6 +405,17 @@ function drawBody(p: Pix, s: CharSpec, pose: Pose): void {
       p.set(24, y0, hex('#f8f0a0'));
       p.set(25, y0 + 1, hex('#f8f0a0'));
       p.set(23, y0 - 1, hex('#ffffff'));
+      break;
+    case 'cuillere':
+      p.line(21, y0 + 7, 23, y0 + 1, hex('#b07a3a'));
+      p.ellipse(23.5, y0, 1.5, 2, hex('#c88a4a'));
+      p.set(22, y0 - 1, hex('#e84a3a'));
+      break;
+    case 'cigare':
+      p.rect(20, y0 + 2, 5, 2, hex('#6a3a1a'));
+      p.rect(24, y0 + 2, 1, 2, hex('#e85a2a'));
+      p.set(25, y0, hex('#c8c8c8', 160));
+      p.set(26, y0 - 2, hex('#c8c8c8', 120));
       break;
     case 'yeux-caches': {
       // un deuxième raton jette un œil entre deux boutons
