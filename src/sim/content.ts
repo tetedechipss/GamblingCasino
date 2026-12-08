@@ -286,6 +286,12 @@ export function buildContent(raw: RawContent): Content {
     if (m?.type === 'parrain') for (const f of m.faveurs) checkDemande(`Faveur « ${f.id} » (${v.id})`, f);
     if (m && (m.type === 'fete' || m.type === 'pointe')) checkEffets(`Mécanique de « ${v.id} »`, m.effets);
     if (m?.type === 'spectacle') for (const sp of m.spectacles) checkEffets(`Spectacle « ${sp.id} »`, sp.effets);
+    const mu = v.musique;
+    if (mu) {
+      const timbres = ['sine', 'triangle', 'square', 'sawtooth'];
+      if (!(mu.tempo > 0) || !mu.gamme?.length || !mu.accords?.length || !timbres.includes(mu.basse) || !timbres.includes(mu.melodie))
+        warnings.push(`Musique de « ${v.id} » : il faut un tempo, une gamme, des accords et des timbres parmi ${timbres.join(', ')}.`);
+    }
   }
   for (const n of Object.values(content.arbre)) {
     checkEffets(`Réputation « ${n.id} »`, n.effets);

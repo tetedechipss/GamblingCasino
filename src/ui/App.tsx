@@ -1043,7 +1043,11 @@ function Options({ session }: { session: Session }) {
     <Panel title="Options" onClose={() => session.panel.set('none')}>
       <label class="toggle">
         <input type="checkbox" checked={settings.son} onChange={(e) => session.setSettings({ son: e.currentTarget.checked })} />
-        Son
+        Sons
+      </label>
+      <label class="toggle">
+        <input type="checkbox" checked={settings.musique} onChange={(e) => session.setSettings({ musique: e.currentTarget.checked })} data-testid="opt-musique" />
+        Musique (une petite mélodie par lieu)
       </label>
       <label class="toggle">
         <input type="checkbox" checked={settings.vibrations} onChange={(e) => session.setSettings({ vibrations: e.currentTarget.checked })} />

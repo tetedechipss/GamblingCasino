@@ -202,3 +202,11 @@ Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, géran
 - [x] Option « garder l'argent du déménagement » : dès que la salle est assez remplie, il ne touche plus au bail
 - [x] Les priorités sont gardées d'un lieu à l'autre ; journal des 8 derniers achats dans le menu Employés ; petit « ✔ » au-dessus de lui à chaque achat
 - [x] Objectif à Saint-Glinglin : embaucher un gérant
+
+## Étape 5 — Sons et musique
+
+- [x] **Musique de fond par lieu**, générée par le code (aucun fichier audio, donc aucun problème de droits) : jazz feutré dans la cave, blues au bar, musette à la salle des fêtes, tarentelle chez le parrain, lounge en ville, disco à Las Vegas. Très discrète (son feutré, volume bas), fondu à chaque changement de lieu
+- [x] Réglable dans `venues.json` → `musique` (tempo, gamme, accords, timbres, densité de la mélodie, swing, batterie « balais » ou « disco », volume)
+- [x] Options : **Sons** et **Musique** se coupent séparément (réglage gardé sur l'appareil)
+- [x] Nouveaux petits sons : fête / heure de pointe / spectacle, arrivée du parrain, demande, achat du gérant, panne, tricheur attrapé, objectif réussi, boisson servie, fin du voyage. Les sons fréquents ne se répètent pas trop vite
+- [x] Vérifié dans Chromium : la musique produit des notes dans chaque lieu, plus rien quand elle est coupée (je ne peux pas l'écouter moi-même : à juger à l'oreille)

@@ -79,7 +79,19 @@
     "paliersCartes": [100, 900, 3000, 7000],
     "bail": 0,
     "remplissageDemenagement": 0.6,
-    "decor": {"sols": ["floor_0", "floor_1", "floor_2"], "mur": "wall_brick", "tuyaux": true}
+    "decor": {"sols": ["floor_0", "floor_1", "floor_2"], "mur": "wall_brick", "tuyaux": true},
+    "musique": {
+      "tempo": 80,
+      "tonique": 57,
+      "gamme": [0, 2, 3, 5, 7, 9, 10],
+      "accords": [0, 3, 0, 4],
+      "basse": "triangle",
+      "melodie": "triangle",
+      "densite": 0.3,
+      "swing": 0.22,
+      "batterie": "balais",
+      "volume": 0.8
+    }
   },
   {
     "id": "arriere-salle",
@@ -161,7 +173,19 @@
     "bail": 9000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#160e0a", "lumiere": "#ffc070"},
-    "decor": {"sols": ["bar_floor_0", "bar_floor_1", "bar_floor_2"], "mur": "bar_wall", "tuyaux": false}
+    "decor": {"sols": ["bar_floor_0", "bar_floor_1", "bar_floor_2"], "mur": "bar_wall", "tuyaux": false},
+    "musique": {
+      "tempo": 96,
+      "tonique": 55,
+      "gamme": [0, 2, 4, 5, 7, 9, 10],
+      "accords": [0, 3, 0, 4, 3, 3, 0, 4],
+      "basse": "triangle",
+      "melodie": "triangle",
+      "densite": 0.42,
+      "swing": 0.25,
+      "batterie": "balais",
+      "volume": 0.8
+    }
   },
   {
     "id": "petite-ville",
@@ -267,6 +291,18 @@
         "Fin de la fête. Quelqu'un a gagné le jambon de la tombola, personne ne sait qui.",
         "Le village rentre se coucher. Il reste des confettis jusque dans les machines."
       ]
+    },
+    "musique": {
+      "tempo": 126,
+      "tonique": 60,
+      "gamme": [0, 2, 4, 5, 7, 9, 11],
+      "accords": [0, 3, 4, 0],
+      "basse": "triangle",
+      "melodie": "square",
+      "densite": 0.55,
+      "swing": 0,
+      "batterie": "balais",
+      "volume": 0.75
     }
   },
   {
@@ -494,6 +530,18 @@
           "defaut": 1
         }
       ]
+    },
+    "musique": {
+      "tempo": 112,
+      "tonique": 57,
+      "gamme": [0, 2, 3, 5, 7, 8, 11],
+      "accords": [0, 3, 4, 0, 5, 3, 4, 4],
+      "basse": "triangle",
+      "melodie": "sawtooth",
+      "densite": 0.5,
+      "swing": 0.08,
+      "batterie": "balais",
+      "volume": 0.7
     }
   },
   {
@@ -600,6 +648,18 @@
         "Fin de l'heure de pointe. Un comptable a oublié sa mallette sur la roulette.",
         "Les clients repartent en courant. Ils ont tous raté leur train."
       ]
+    },
+    "musique": {
+      "tempo": 118,
+      "tonique": 62,
+      "gamme": [0, 2, 3, 5, 7, 8, 10],
+      "accords": [0, 5, 2, 6],
+      "basse": "square",
+      "melodie": "sine",
+      "densite": 0.38,
+      "swing": 0,
+      "batterie": "disco",
+      "volume": 0.75
     }
   },
   {
@@ -750,6 +810,18 @@
           ]
         }
       ]
+    },
+    "musique": {
+      "tempo": 124,
+      "tonique": 60,
+      "gamme": [0, 2, 4, 5, 7, 9, 11],
+      "accords": [0, 5, 3, 4],
+      "basse": "sawtooth",
+      "melodie": "square",
+      "densite": 0.6,
+      "swing": 0.12,
+      "batterie": "disco",
+      "volume": 0.75
     }
   }
 ]

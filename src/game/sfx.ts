@@ -21,6 +21,20 @@ export function initSfx(s: Session): void {
   window.addEventListener('keydown', unlock);
 }
 
+/** Le contexte audio (créé au premier appui), partagé avec la musique. */
+export function audioCtx(): AudioContext | null {
+  return ctx;
+}
+
+/** Un son fréquent (pannes…) ne se répète pas plus d'une fois par `ms`. */
+const lastPlayed: Record<string, number> = {};
+function throttle(key: string, ms: number): boolean {
+  const now = performance.now();
+  if ((lastPlayed[key] ?? -Infinity) > now - ms) return false;
+  lastPlayed[key] = now;
+  return true;
+}
+
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, delay = 0, slideTo?: number): void {
   if (!ctx || !session?.settings.get().son || ctx.state !== 'running') return;
   const t = ctx.currentTime + delay;
@@ -109,6 +123,28 @@ export const sfx = {
   gerant(): void {
     tone(1760, 0.05, 'square', 0.025);
     tone(2349, 0.08, 'square', 0.02, 0.05);
+  },
+  /** Une machine tombe en panne : « bzzt-clonk ». */
+  panne(): void {
+    if (!throttle('panne', 1500)) return;
+    tone(90, 0.12, 'sawtooth', 0.04, 0, 60);
+    tone(70, 0.1, 'square', 0.03, 0.12);
+  },
+  /** Un tricheur est attrapé : petit sifflet. */
+  sifflet(): void {
+    if (!throttle('sifflet', 800)) return;
+    tone(2093, 0.08, 'sine', 0.05);
+    tone(2093, 0.18, 'sine', 0.05, 0.12);
+  },
+  /** Objectif réussi : petit arpège joyeux. */
+  objectif(): void {
+    [659, 831, 988, 1319].forEach((f, i) => tone(f, 0.12, 'triangle', 0.06, i * 0.07));
+  },
+  /** Boisson servie : « glouglou ». */
+  boisson(): void {
+    if (!throttle('boisson', 600)) return;
+    tone(500, 0.06, 'sine', 0.035, 0, 700);
+    tone(600, 0.06, 'sine', 0.03, 0.07, 800);
   },
   /** Carte choisie. */
   card(): void {

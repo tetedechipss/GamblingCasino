@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { Controls } from './controls.ts';
 import { RoomScene } from './RoomScene.ts';
+import { initMusic } from './music.ts';
 import { initSfx } from './sfx.ts';
 
 export function dpr(): number {
@@ -13,6 +14,7 @@ export function dpr(): number {
 export function startGame(parent: HTMLElement, session: Session): Phaser.Game {
   const controls = new Controls(session, parent);
   initSfx(session);
+  initMusic(session);
   const ratio = dpr();
   const game = new Phaser.Game({
     type: Phaser.AUTO,

@@ -923,6 +923,7 @@ export class RoomScene extends Phaser.Scene {
       case 'panne': {
         const v = this.eqs.get(e.uid);
         if (v) this.floatText('Panne !', v.sprite.x, v.sprite.y - v.sprite.displayHeight * v.sprite.originY - 18, '#ffb84a');
+        sfx.panne();
         break;
       }
       case 'repare': {
@@ -934,6 +935,7 @@ export class RoomScene extends Phaser.Scene {
       case 'servi': {
         const v = this.chars.get(`c${e.clientId}`);
         if (v) this.floatText('Santé !', v.sprite.x, v.sprite.y - 32, '#9ad8f0');
+        sfx.boisson();
         break;
       }
       case 'vol': {
@@ -974,6 +976,7 @@ export class RoomScene extends Phaser.Scene {
       case 'expulse': {
         const v = this.chars.get(`c${e.clientId}`);
         if (v) this.floatText('Attrapé !', v.sprite.x, v.sprite.y - 32, '#ff8a8a');
+        sfx.sifflet();
         if (e.by === 'patron') vibrate(20);
         break;
       }

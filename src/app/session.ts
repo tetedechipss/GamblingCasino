@@ -19,6 +19,8 @@ const SETTINGS_KEY = 'cave-a-vegas/options';
 
 export interface Settings {
   son: boolean;
+  /** Musique de fond (une par lieu, générée par le code). */
+  musique: boolean;
   vibrations: boolean;
 }
 
@@ -155,6 +157,7 @@ export class Session {
       if (e.type === 'objective') {
         const o = this.content.objectives[e.index];
         if (o) this.toast(`Nouvel objectif : ${o.texte}`, 'succes');
+        if (e.index > 0) sfx.objectif();
       } else if (e.type === 'nouveau-client') {
         const npc = this.content.npcs[e.npcId];
         if (npc) this.toast(`Nouveau client : ${npc.nom} ! Il rejoint ta collection (menu Clients).`, 'succes');
@@ -651,7 +654,7 @@ export class Session {
   }
 
   private loadSettings(): Settings {
-    const def: Settings = { son: true, vibrations: true };
+    const def: Settings = { son: true, musique: true, vibrations: true };
     try {
       return { ...def, ...JSON.parse(this.safeGet(SETTINGS_KEY) ?? '{}') };
     } catch {
