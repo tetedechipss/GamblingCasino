@@ -1001,6 +1001,7 @@ button.bonus-card:focus-visible {
   flex-direction: column;
   align-items: center;
   min-height: 250px;
+  padding-top: 16px;
   justify-content: center;
 }
 
@@ -1210,4 +1211,30 @@ button.bonus-card:focus-visible {
 
 .stats.gain {
   color: #8af0a8;
+}
+
+/* garde-robe du patron */
+.bonus-card.tenue .thumb-char {
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  flex: none;
+}
+
+.bonus-card.tenue.locked {
+  opacity: 0.55;
+}
+
+.bonus-card.tenue.worn {
+  border-color: var(--gold);
+  box-shadow: 0 0 10px rgba(255, 215, 94, 0.4);
+}
+
+/* Écran étroit (téléphone) : le bouton du paquet passe sous la barre du haut, pour ne pas glisser sous les menus. */
+@media (max-width: 1100px) {
+  .hud-card-offer {
+    position: absolute;
+    top: 52px;
+    left: 0;
+  }
 }

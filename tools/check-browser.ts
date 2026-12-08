@@ -20,7 +20,7 @@ interface Win {
       staff: { id: string }[];
       clients: unknown[];
       player: { x: number; y: number };
-      stats: { totalEarned: number; manualCollected: number; patronDealTime: number };
+      stats: { totalEarned: number; manualCollected: number; patronDealTime: number; vole: number; jackpots: number };
       seen: Record<string, number>;
     };
     speed: number;
@@ -106,6 +106,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await tap('[data-testid=btn-boutique]');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${name}-3-boutique.png` });
+  if (!(await page.$('[data-testid=jackpot-machine-a-sous]'))) errors.push('[test] risque de jackpot absent de la boutique');
   await tap('[data-testid=buy-machine-a-sous]');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${name}-4-placement.png` });
@@ -162,16 +163,17 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   const before = await page.evaluate(() => {
     const s = (window as unknown as Win).__session;
     s.saveNow();
-    return { eq: s.state.equipment.map((e) => e.defId).sort().join(','), staff: s.state.staff.length, zones: s.state.zones.join(','), money: Math.floor(s.state.money) };
+    return { eq: s.state.equipment.map((e) => e.defId).sort().join(','), staff: s.state.staff.length, zones: s.state.zones.join(','), money: Math.floor(s.state.money), pertes: s.state.stats.vole + s.state.stats.jackpots };
   });
   await page.reload();
   await page.waitForSelector('[data-testid=money]');
   await page.waitForTimeout(800);
   const after = await page.evaluate(() => {
     const s = (window as unknown as Win).__session;
-    return { eq: s.state.equipment.map((e) => e.defId).sort().join(','), staff: s.state.staff.length, zones: s.state.zones.join(','), money: Math.floor(s.state.money) };
+    return { eq: s.state.equipment.map((e) => e.defId).sort().join(','), staff: s.state.staff.length, zones: s.state.zones.join(','), money: Math.floor(s.state.money), pertes: s.state.stats.vole + s.state.stats.jackpots };
   });
-  if (before.eq !== after.eq || before.staff !== after.staff || before.zones !== after.zones || after.money < before.money - 1)
+  // (après rechargement, le jeu tourne : un tricheur peut voler, un jackpot tomber)
+  if (before.eq !== after.eq || before.staff !== after.staff || before.zones !== after.zones || after.money + after.pertes - before.pertes < before.money - 1)
     errors.push(`[test] sauvegarde : avant ${JSON.stringify(before)} / après ${JSON.stringify(after)}`);
   await page.screenshot({ path: `${OUT}/${name}-9-rechargement.png` });
   console.log(`${name} : avant ${JSON.stringify(before)} / après rechargement ${JSON.stringify(after)}`);
@@ -254,6 +256,29 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(300);
   if (!(await page.$('[data-testid=buy-poker]'))) errors.push('[test] poker absent de la boutique de l’arrière-salle');
   await page.screenshot({ path: `${OUT}/${name}-16-boutique-arriere-salle.png` });
+  await page.keyboard.press('Escape');
+
+  // Jackpot : le casino paie (jamais sous 0), le patron hurle ; puis la garde-robe (nouvelle tenue après le déménagement)
+  const jp = await page.evaluate(async () => {
+    const url = '/src/sim/game.ts'; // module servi par Vite (variable : TypeScript ne le résout pas)
+    const G = await import(/* @vite-ignore */ url);
+    const s = (window as unknown as Any).__session;
+    const cl = s.state.clients.find((q: { phase: string; seat: unknown }) => q.phase === 'joue' && q.seat);
+    if (!cl) return 'aucun client assis';
+    const e = s.state.equipment.find((q: { uid: number }) => q.uid === cl.seat.uid);
+    const ev: unknown[] = [];
+    s.state.money = 10;
+    G.jackpot(s.state, s.content, cl, e, s.content.npcs[cl.npcId], ev);
+    s['emit'](ev);
+    return s.state.money === 0 && ev.length > 0 ? 'ok' : `argent après jackpot : ${s.state.money}`;
+  });
+  if (jp !== 'ok') errors.push(`[test] jackpot : ${jp}`);
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${OUT}/${name}-17-jackpot.png` });
+  await page.evaluate(() => (window as unknown as Any).__session.panel.set('cartes'));
+  await page.waitForTimeout(300);
+  if (!(await page.$('[data-testid=tenue-chemise].worn'))) errors.push('[test] garde-robe : la tenue « chemise » devrait être portée dans l’arrière-salle');
+  await page.screenshot({ path: `${OUT}/${name}-18-garde-robe.png` });
   await page.keyboard.press('Escape');
 
   // Fluidité (images par seconde)

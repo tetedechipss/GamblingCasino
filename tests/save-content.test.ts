@@ -148,6 +148,17 @@ describe('contenu', () => {
       expect(n.lieux.length, n.id).toBeGreaterThan(0);
     }
   });
+  it('chaque salle a une tenue de patron, avec son image (128×96)', () => {
+    expect(c.tenues.map((t) => t.salle)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const t of c.tenues) {
+      const png = readFileSync(`public/assets/characters/patron/${t.id}.png`);
+      expect(pngSize(png), t.id).toEqual({ w: 128, h: 96 });
+    }
+  });
+  it('chaque jeu a son jackpot ; chaque client a sa chance de grosse mise', () => {
+    for (const d of Object.values(c.equipment)) if (d.categorie !== 'deco') expect(d.jackpot, d.id).toBeDefined();
+    for (const n of Object.values(c.npcs)) expect(n.grosseMise, n.id).toBeGreaterThanOrEqual(0);
+  });
   it('chaque sprite.png fait 32×32 ou 128×96, et correspond à son apparence', () => {
     for (const id of Object.keys(c.npcs)) {
       const dir = new URL(`../src/content/npcs/${id}/`, import.meta.url);

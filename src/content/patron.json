@@ -1,0 +1,47 @@
+{
+  "_aide": "Tenues du patron : il porte la dernière tenue dont la « salle » est atteinte (numéros de salles.json). L'image est créée par npm run art dans public/assets/characters/patron/<id>.png depuis « apparence » (mêmes choix que l'atelier PNJ). Remplacer l'image = remplacer le fichier.",
+  "tenues": [
+    {
+      "id": "debutant",
+      "salle": 1,
+      "nom": "Jean troué et t-shirt",
+      "description": "Le t-shirt a une tache. Elle a une histoire.",
+      "apparence": {"peau": "#f0c8a0", "cheveux": "#1a1418", "coiffure": "herisse", "habit": "normal", "haut": "#e8e4dc", "bas": "#3a5a8a"}
+    },
+    {
+      "id": "chemise",
+      "salle": 2,
+      "nom": "Chemise à carreaux du dimanche",
+      "description": "Sa plus belle chemise. Sa seule chemise. Premier pot de gel.",
+      "apparence": {"peau": "#f0c8a0", "cheveux": "#1a1418", "coiffure": "gomina", "habit": "normal", "haut": "#b8343a", "motif": "carreaux", "bas": "#3a5a8a"}
+    },
+    {
+      "id": "costard",
+      "salle": 3,
+      "nom": "Costard d'occasion",
+      "description": "Deux tailles trop grand. Les manches servent de gants.",
+      "apparence": {"peau": "#f0c8a0", "cheveux": "#1a1418", "coiffure": "gomina", "habit": "costume", "haut": "#6a5a48", "bas": "#5a4a3a", "cravate": "#a82a3a"}
+    },
+    {
+      "id": "feutre",
+      "salle": 4,
+      "nom": "Costume rayé et chapeau",
+      "description": "Il a vu un film de gangsters. Il en a gardé le chapeau et les lunettes.",
+      "apparence": {"peau": "#f0c8a0", "cheveux": "#1a1418", "coiffure": "gomina", "habit": "costume", "haut": "#1e2440", "bas": "#1e2440", "motif": "fines-rayures", "chapeau": "feutre", "chapeauCouleur": "#2a2a30", "cravate": "#d8d8e0", "lunettes": "soleil"}
+    },
+    {
+      "id": "cigare",
+      "salle": 5,
+      "nom": "Smoking, haut-de-forme et cigare",
+      "description": "Le cigare est éteint. Il ne sait pas l'allumer, mais il le mâchouille avec classe.",
+      "apparence": {"peau": "#f0c8a0", "cheveux": "#1a1418", "coiffure": "gomina", "habit": "costume", "haut": "#16161c", "bas": "#16161c", "chapeau": "haut-de-forme", "chapeauCouleur": "#16161c", "cravate": "#111111", "moustache": "#1a1418", "cigare": true, "collier": "#f8d870", "lunettes": "soleil"}
+    },
+    {
+      "id": "vegas",
+      "salle": 6,
+      "nom": "Fourrure, haut-de-forme doré et dent en or",
+      "description": "Un manteau en fourrure blanche, un chapeau en or, une dent en or. Le bon goût est resté dans la cave.",
+      "apparence": {"peau": "#f0c8a0", "cheveux": "#1a1418", "coiffure": "gomina", "habit": "fourrure", "haut": "#f0ece0", "bas": "#1a1a22", "chapeau": "haut-de-forme", "chapeauCouleur": "#d8a838", "moustache": "#1a1418", "cigare": true, "dentOr": true, "collier": "#f8d870", "lunettes": "soleil"}
+    }
+  ]
+}

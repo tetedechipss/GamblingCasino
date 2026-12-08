@@ -382,6 +382,7 @@ export class Session {
   demenager(traitId: string | null): boolean {
     const ev: SimEvent[] = [];
     const from = G.venueOf(this.state, this.content).nom;
+    const tenueAvant = G.tenueOf(this.state, this.content)?.id;
     const r = demenager(this.state, this.content, traitId, ev);
     if (!r.ok) {
       this.toast(r.reason, 'erreur');
@@ -394,6 +395,8 @@ export class Session {
     this.saveNow();
     this.emit([{ type: 'layout' }, ...ev]);
     this.toast(`Adieu ${from} ! Bienvenue : ${G.venueOf(this.state, this.content).nom}.`, 'succes');
+    const tenue = G.tenueOf(this.state, this.content);
+    if (tenue && tenue.id !== tenueAvant) this.toast(`Nouvelle tenue pour le patron : ${tenue.nom} !`, 'succes');
     this.notify();
     return true;
   }

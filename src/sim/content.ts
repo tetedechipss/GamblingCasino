@@ -1,7 +1,7 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
 import { CODES_EFFETS } from './mods.ts';
-import type { CarteDef, ComportementDef, Content, Effet, EquipmentDef, NoeudDef, NpcDef, ObjectiveDef, Rarete, Regles, StaffDef, Texts, TraitDef, VenueDef } from './types.ts';
+import type { CarteDef, ComportementDef, Content, Effet, EquipmentDef, NoeudDef, NpcDef, ObjectiveDef, Rarete, Regles, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -22,6 +22,7 @@ export interface RawContent {
   cartes?: unknown;
   traits?: unknown;
   arbre?: unknown;
+  patron?: unknown;
   npcs: RawNpc[];
 }
 
@@ -46,6 +47,21 @@ function mergeRegles(raw: unknown): Regles {
       out[k] = isObj(v) ? { ...(out[k] ?? {}), ...v } : (v as Record<string, unknown>);
     }
   return out as unknown as Regles;
+}
+
+/** Tenues de patron.json, triées par salle. */
+function tenuesOf(raw: unknown): TenueDef[] {
+  const list = isObj(raw) && Array.isArray(raw['tenues']) ? (raw['tenues'] as unknown[]) : [];
+  return list
+    .filter(isObj)
+    .map((t) => ({
+      id: String(t['id'] ?? ''),
+      salle: typeof t['salle'] === 'number' ? t['salle'] : 1,
+      nom: String(t['nom'] ?? ''),
+      description: String(t['description'] ?? ''),
+    }))
+    .filter((t) => t.id)
+    .sort((a, b) => a.salle - b.salle);
 }
 
 export const RARETES: Rarete[] = ['commun', 'rare', 'legendaire'];
@@ -229,6 +245,7 @@ export function buildContent(raw: RawContent): Content {
     cartes: byId<CarteDef>(raw.cartes ?? [], 'cards.json'),
     traits: byId<TraitDef>(raw.traits ?? [], 'traits.json'),
     arbre: byId<NoeudDef>(raw.arbre ?? [], 'reputation.json'),
+    tenues: tenuesOf(raw.patron),
     warnings,
   };
   const checkEffets = (what: string, effets: Effet[] | undefined) => {

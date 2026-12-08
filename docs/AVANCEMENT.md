@@ -93,4 +93,11 @@ Liste à suivre (cocher au fur et à mesure). Règles 1 et 2 modifiées à sa de
 - [x] 7. Onglet Cartes en plein écran : toutes les cartes + les améliorations gardées en déménageant (traits, arbre)
 - [x] 8. Jackpots différents selon le jeu, taux visible ; le casino perd une somme (jamais sous 0, jamais hors ligne) ; animation (pluie de pièces sur une machine, montagne de pièces à une table), le client ramasse 3 s ; le patron s'arrache les cheveux et crie, sa tête grossit vers le haut ; les autres clients regardent et disent une phrase (réglée dans leur fiche)
 - [x] 9. Gros gains : certains clients misent gros plus souvent (papa, cheikh…), d'autres jamais (clochard) ; visible pour le joueur
-- [ ] 10. Nouveau look du patron, mis en valeur parmi les clients ; tenue qui évolue avec les lieux (t-shirt, chemise, costard, chapeau, cigare…)
+- [x] 10. Nouveau look du patron, mis en valeur parmi les clients ; tenue qui évolue avec les lieux (t-shirt, chemise, costard, chapeau, cigare…)
+
+Notes :
+- Paquets de cartes : le paquet se balance, tremble, éclate en lumière ; les 3 cartes sortent et se retournent ; la carte choisie brille, les autres tombent. Fond selon la rareté (ardoise, violet, or). Bouton « Paquet de cartes à ouvrir ! » + pastille sur Cartes ; sur téléphone, le bouton passe sous la barre du haut.
+- Jackpots : `jackpot` dans `equipment.json` (chance par minute de jeu d'un client, montant × multiplicateur du lieu) ; réglages dans `regles.json` (`jackpot`, `grosseMise`). Un seul à la fois, pas avant 150 $ gagnés dans la salle.
+- Grosses mises : `grosseMise` dans chaque `npc.json` (0 à 1, par visite) ; le casino gagne budget × 6. Réplique `jackpotVoisin` (atelier PNJ : « Quand un autre gagne le jackpot »).
+- Patron : 6 tenues dans `src/content/patron.json` (une par salle), images créées par `npm run art` dans `public/assets/characters/patron/`. Anneau doré sous ses pieds et petite flèche au-dessus de la tête. Garde-robe visible dans l'onglet Cartes.
+

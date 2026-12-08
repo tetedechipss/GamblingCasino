@@ -12,6 +12,7 @@ import regles from './regles.json';
 import cartes from './cards.json';
 import traits from './traits.json';
 import arbre from './reputation.json';
+import patron from './patron.json';
 
 // Chargés en texte brut : une faute de frappe dans un npc.json donne un message clair au lieu de tout casser.
 const npcJson = import.meta.glob('./npcs/*/npc.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
@@ -37,7 +38,7 @@ export function loadContent(): Content {
     const spriteUrl = sprites.get(folder);
     npcs.push(spriteUrl ? { folder, json, spriteUrl } : { folder, json });
   }
-  const content = buildContent({ equipment, venues, staff, objectives, texts, comportements, regles, cartes, traits, arbre, npcs });
+  const content = buildContent({ equipment, venues, staff, objectives, texts, comportements, regles, cartes, traits, arbre, patron, npcs });
   content.warnings.unshift(...parseErrors);
   return content;
 }

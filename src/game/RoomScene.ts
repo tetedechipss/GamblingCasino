@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
 import { layoutBonuses, rectOf, type LayoutBonus } from '../sim/bonus.ts';
-import { decoMult, dealtBy, isCheating, isThirsty, layoutBonusMap, patronDeals, pileCap, seatPointsOf, tables } from '../sim/game.ts';
+import { decoMult, dealtBy, isCheating, isThirsty, layoutBonusMap, patronDeals, pileCap, seatPointsOf, tables, tenueOf } from '../sim/game.ts';
 import { bodyRect, dealerPoint, ownedMask, rotatedSize, seatPoints, shapeCells, SUB } from '../sim/grid.ts';
 import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent } from '../sim/types.ts';
 import type { Controls } from './controls.ts';
@@ -112,6 +112,9 @@ export class RoomScene extends Phaser.Scene {
   private bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
   /** Le patron hurle (jackpot) : sa tête grossit vers le haut, il s'arrache les cheveux. */
   private cri: { start: number; until: number; head: Phaser.GameObjects.Sprite; fx: Phaser.GameObjects.Graphics; hairAt: number } | null = null;
+  /** Repères du patron, pour le retrouver dans la foule : anneau doré sous ses pieds, flèche au-dessus de sa tête. */
+  private ring!: Phaser.GameObjects.Image;
+  private arrow!: Phaser.GameObjects.Image;
   /** Le patron saute de joie (grosse mise) jusqu'à cette heure (ms). */
   private joieUntil = 0;
   /** Jeux qui clignotent après un jackpot (uid → fin, ms). */
@@ -134,6 +137,7 @@ export class RoomScene extends Phaser.Scene {
     for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'soif', 'panne']) this.load.image(f, `${BASE}assets/fx/${f}.png`);
     this.load.image('stool', `${BASE}assets/equipment/stool.png`);
     this.load.image('char:patron', `${BASE}assets/characters/patron.png`);
+    for (const t of c.tenues) this.load.image(`char:patron-${t.id}`, `${BASE}assets/characters/patron/${t.id}.png`);
     this.load.image('char:fallback', `${BASE}assets/characters/fallback.png`);
     for (const s of Object.values(c.staff)) this.load.image(`char:${s.id}`, `${BASE}assets/characters/${s.image}`);
     for (const def of Object.values(c.equipment))
@@ -145,10 +149,13 @@ export class RoomScene extends Phaser.Scene {
     this.prepareCharacters();
     this.makeGlowTexture();
     this.makeHandsTexture();
+    this.makePatronMarks();
+    this.ring = this.add.image(0, 0, 'patron-ring');
+    this.arrow = this.add.image(0, 0, 'patron-arrow').setOrigin(0.5, 1).setDepth(9440);
     this.overlay = this.add.graphics().setDepth(9000);
     this.bars = this.add.graphics().setDepth(9700);
     this.ghost = this.add.image(0, 0, 'coin').setVisible(false).setDepth(9001).setAlpha(0.8);
-    this.player = this.makeChar(this.charTex.get('patron')!);
+    this.player = this.makeChar(this.patronTex());
     this.session.onEvents((ev) => this.pendingEvents.push(...ev));
     this.setupPointer();
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layoutCamera());
@@ -160,6 +167,7 @@ export class RoomScene extends Phaser.Scene {
     const c = this.session.content;
     const entries: [string, string, string][] = [
       ['patron', 'char:patron', 'Patron'],
+      ...c.tenues.map((t) => [`patron:${t.id}`, `char:patron-${t.id}`, `Patron (tenue « ${t.nom} »)`] as [string, string, string]),
       ...Object.values(c.staff).map((s) => [s.id, `char:${s.id}`, s.nom] as [string, string, string]),
       ...Object.values(c.npcs).map((n) => [n.id, `npc:${n.id}`, `Client « ${n.id} »`] as [string, string, string]),
     ];
@@ -332,6 +340,27 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** Profondeur d'une personne assise à ce point : devant le meuble, sauf de l'autre côté (au nord). */
+  /** Image du patron : sa tenue selon la salle atteinte (patron.json), sinon l'image de base. */
+  private patronTex(): { key: string; mode: CharMode } {
+    const t = tenueOf(this.session.state, this.session.content);
+    const tex = t && this.charTex.get(`patron:${t.id}`);
+    return tex && tex.key !== 'char:fallback' ? tex : this.charTex.get('patron')!;
+  }
+
+  private makePatronMarks(): void {
+    const g = this.add.graphics();
+    // anneau doré (ellipse au sol)
+    g.lineStyle(3, 0x1a1020, 0.6).strokeEllipse(14, 6, 26, 10);
+    g.lineStyle(1.5, 0xffd75e, 1).strokeEllipse(14, 6, 26, 10);
+    g.generateTexture('patron-ring', 28, 12);
+    g.clear();
+    // petite flèche dorée pointée vers le bas
+    g.fillStyle(0x1a1020, 1).fillTriangle(0, 0, 10, 0, 5, 7);
+    g.fillStyle(0xffd75e, 1).fillTriangle(2, 1, 8, 1, 5, 5);
+    g.generateTexture('patron-arrow', 10, 8);
+    g.destroy();
+  }
+
   /** Deux mains posées à plat (croupier vu de face). */
   private makeHandsTexture(): void {
     const g = this.add.graphics();
@@ -427,6 +456,13 @@ export class RoomScene extends Phaser.Scene {
 
     this.syncEquipment();
     this.syncCharacters(before, stepped, alpha);
+    const tex = this.patronTex();
+    if (tex.key !== this.player.tex) {
+      // nouvelle tenue (déménagement)
+      this.stopCri();
+      this.destroyChar(this.player);
+      this.player = this.makeChar(tex);
+    }
     this.updatePlayer(dir);
     const ev = this.pendingEvents;
     this.pendingEvents = [];
@@ -1014,6 +1050,17 @@ export class RoomScene extends Phaser.Scene {
     const now = this.time.now;
     const s = this.player.sprite;
     if (this.joieUntil > now) s.y -= Math.round(Math.abs(Math.sin(now / 80)) * 4);
+    const sh = this.player.shadow;
+    const pulse = Math.sin(now / 260);
+    this.ring
+      .setVisible(sh.visible && s.visible)
+      .setPosition(sh.x, sh.y)
+      .setScale(1 + pulse * 0.08)
+      .setAlpha(0.75 + pulse * 0.25)
+      .setDepth(sh.depth + 0.1);
+    this.arrow
+      .setVisible(s.visible && !this.player.bubble && !this.cri)
+      .setPosition(s.x, s.y - 34 + Math.round(Math.sin(now / 200) * 1.5));
     const c = this.cri;
     if (!c) return;
     if (now > c.until) {

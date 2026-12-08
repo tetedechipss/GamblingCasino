@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, buyZone, fill, priceOf, roomOf, staffCount, step, venueOf } from '../src/sim/game.ts';
+import { buy, buyZone, fill, priceOf, roomOf, staffCount, step, tenueOf, venueOf } from '../src/sim/game.ts';
 import { modsOf } from '../src/sim/mods.ts';
 import { buyNode, demenager, moveStatus, nextVenue, reputationGain, traitOffer } from '../src/sim/progression.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
@@ -73,6 +73,9 @@ describe('déménagement', () => {
     expect(n.equipment.map((e) => e.defId)).toEqual(['blackjack']);
     expect(n.staff).toEqual([]);
     expect(n.cartes).toEqual(['tracts']);
+    // le patron change de tenue avec la salle
+    expect(tenueOf(s, c)?.id).toBe('debutant');
+    expect(tenueOf(n, c)?.id).toBe('chemise');
     expect(n.seen).toEqual({ 'mamie-jackpot': 3 });
     expect(n.meta.reputation).toBe(gain);
     expect(n.meta.traits).toEqual([offer[0]]);

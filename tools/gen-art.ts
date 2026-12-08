@@ -114,6 +114,10 @@ out(`${A}/characters/serveur.png`, () => drawSheet(serveur));
 out(`${A}/characters/videur.png`, () => drawSheet(videur));
 out(`${A}/characters/fallback.png`, () => drawSingle(fallback));
 
+// Tenues du patron (src/content/patron.json) : une planche par tenue.
+const tenues = (JSON.parse(readFileSync(join(root, 'src/content/patron.json'), 'utf8')) as { tenues: { id: string; apparence?: CharSpec }[] }).tenues;
+for (const t of tenues) if (t.apparence) out(`${A}/characters/patron/${t.id}.png`, () => drawSheet(t.apparence!));
+
 // Clients : chaque npc.json qui a une « apparence » (composée dans l'atelier PNJ) donne son sprite.png.
 // Un client avec une image importée n'a pas d'apparence : son image n'est jamais touchée.
 const N = 'src/content/npcs';

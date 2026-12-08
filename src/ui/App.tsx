@@ -588,6 +588,22 @@ function Cards({ session }: { session: Session }) {
         ) : (
           <p class="hint">Rien encore. En déménageant, tu choisis un trait de patron et tu gagnes de la Réputation (menu Déménager).</p>
         )}
+        <h3>Garde-robe du patron</h3>
+        <p class="hint">Plus ton casino grandit, plus le patron s'habille… à sa façon.</p>
+        <div class="card-grid">
+          {c.tenues.map((t) => {
+            const on = t.salle <= G.venueOf(s, c).numero;
+            const porte = G.tenueOf(s, c)?.id === t.id;
+            return (
+              <div class={`bonus-card small tenue ${on ? '' : 'locked'} ${porte ? 'worn' : ''}`} key={t.id} data-testid={`tenue-${t.id}`}>
+                <CharThumb src={`${BASE}assets/characters/patron/${t.id}.png`} />
+                <b class="card-name">{t.nom}</b>
+                <span class="card-flavor">{on ? t.description : `Débloquée dans la salle ${t.salle}.`}</span>
+                {porte && <span class="rarete">Portée</span>}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

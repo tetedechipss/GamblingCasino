@@ -193,6 +193,14 @@ export interface TraitDef {
   effets: Effet[];
 }
 
+/** Tenue du patron : portée dès qu'il a atteint cette salle (numéro de salles.json). */
+export interface TenueDef {
+  id: string;
+  salle: number;
+  nom: string;
+  description: string;
+}
+
 /** Case de l'arbre de Réputation (achetée avec les points de Réputation, gardée pour toujours). */
 export interface NoeudDef {
   id: string;
@@ -349,6 +357,8 @@ export interface Content {
   cartes: Record<string, CarteDef>;
   traits: Record<string, TraitDef>;
   arbre: Record<string, NoeudDef>;
+  /** Tenues du patron, de la première salle à la dernière (patron.json). */
+  tenues: TenueDef[];
   /** Problèmes détectés au chargement (affichés au créateur, jamais bloquants). */
   warnings: string[];
 }

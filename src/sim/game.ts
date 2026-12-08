@@ -27,7 +27,7 @@ import { computeQuality, decoTotals, layoutBonuses, rectOf, touching, type Layou
 import { checkMilestones } from './cards.ts';
 import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
-import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, VenueDef, ZoneDef } from './types.ts';
+import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
 export const STATE_VERSION = 6;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
@@ -408,6 +408,14 @@ export function buyZone(s: GameState, c: Content, zoneId: string, ev: SimEvent[]
 // ---------- Nouvelle partie ----------
 
 /** Le patron commence au milieu de la dernière allée (case du décor). */
+/** Tenue du patron : la dernière dont la salle est atteinte (il ne déménage que vers l'avant). */
+export function tenueOf(s: GameState, c: Content): TenueDef | undefined {
+  const n = venueOf(s, c).numero;
+  let t: TenueDef | undefined;
+  for (const q of c.tenues) if (q.salle <= n) t = q;
+  return t ?? c.tenues[0];
+}
+
 export function startPosition(v: VenueDef): { x: number; y: number } {
   const a = v.allees[v.allees.length - 1] ?? [v.entree, v.hauteur - 1];
   return { x: a[0] + 0.5, y: a[1] + 0.5 };
