@@ -601,5 +601,155 @@
         "Les clients repartent en courant. Ils ont tous raté leur train."
       ]
     }
+  },
+  {
+    "id": "las-vegas",
+    "numero": 6,
+    "nom": "Le Mirage Doré, à Las Vegas",
+    "description": "Le bout du voyage : un casino sur le Strip, avec des fontaines, des paillettes et une scène. Ici, même les toilettes ont un lustre.",
+    "qualiteMax": 5,
+    "multiplicateur": 500,
+    "multPrix": 300,
+    "largeur": 40,
+    "hauteur": 22,
+    "entree": 20,
+    "allees": [[20, 21], [20, 20]],
+    "zones": [
+      {
+        "id": "salle",
+        "nom": "La salle des mille ampoules",
+        "description": "Il y a exactement 1 000 ampoules. 999 marchent.",
+        "x": 11,
+        "y": 10,
+        "largeur": 18,
+        "hauteur": 12,
+        "prix": 0
+      },
+      {
+        "id": "buffet",
+        "nom": "Le buffet à volonté",
+        "description": "Crevettes, homard, et une fontaine de chocolat où un touriste s'est déjà baigné.",
+        "x": 0,
+        "y": 10,
+        "largeur": 11,
+        "hauteur": 12,
+        "prix": 1500000
+      },
+      {
+        "id": "piscine",
+        "nom": "La piscine intérieure",
+        "description": "Elle est en forme de dé. Le plongeoir aussi.",
+        "x": 29,
+        "y": 10,
+        "largeur": 11,
+        "hauteur": 12,
+        "prix": 3000000
+      },
+      {
+        "id": "scene",
+        "nom": "La grande scène",
+        "description": "Des projecteurs, un rideau de velours et un piano blanc. Une star y a chanté. Ou son sosie.",
+        "x": 11,
+        "y": 0,
+        "largeur": 18,
+        "hauteur": 10,
+        "prix": 6000000
+      },
+      {
+        "id": "suite",
+        "nom": "La suite présidentielle",
+        "description": "Un lit rond, un jacuzzi en or et un tigre en peluche grandeur nature.",
+        "x": 0,
+        "y": 0,
+        "largeur": 11,
+        "hauteur": 10,
+        "prix": 11000000
+      },
+      {
+        "id": "toit",
+        "nom": "Le toit-terrasse",
+        "description": "La vue sur le Strip est incroyable. Les clients jouent en regardant les autres casinos, jaloux.",
+        "x": 29,
+        "y": 0,
+        "largeur": 11,
+        "hauteur": 10,
+        "prix": 20000000
+      }
+    ],
+    "argentDepart": 120000,
+    "equipementsDepart": [{"id": "blackjack", "x": 37, "y": 33, "rot": 0}],
+    "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 16},
+    "paliersCartes": [1000000, 6000000, 20000000, 60000000],
+    "bail": 0,
+    "remplissageDemenagement": 0.6,
+    "palette": {"fond": "#0c0418", "lumiere": "#fff0ff"},
+    "decor": {"sols": ["vegas_floor_0", "vegas_floor_1", "vegas_floor_2"], "mur": "vegas_wall", "tuyaux": false, "lampe": "disco"},
+    "mecanique": {
+      "type": "spectacle",
+      "nom": "Les spectacles du Mirage",
+      "description": "Une scène, une troupe, et toi en maître de cérémonie. Choisis un spectacle et paie la troupe : pendant ce temps, le public afflue et dépense sans compter. La troupe doit se reposer un peu entre deux spectacles.",
+      "recharge": 120,
+      "spectacles": [
+        {
+          "id": "magicien",
+          "nom": "Le magicien qui rate tout",
+          "description": "Il scie une femme en deux. Elle va bien, la scie beaucoup moins. Le public adore : beaucoup plus de clients arrivent.",
+          "icone": "🎩",
+          "prixSecondes": 40,
+          "prixMin": 40,
+          "duree": 90,
+          "effets": [{"code": "arrivees", "mult": 2}],
+          "actions": [{"code": "clients", "nombre": 6}],
+          "textes": [
+            "Et maintenant… la colombe ! C'est un pigeon, mais applaudissez !",
+            "Abracadabra ! … On recommence.",
+            "Un tonnerre d'applaudissements pour le lapin, qui s'est enfui !"
+          ]
+        },
+        {
+          "id": "crooner",
+          "nom": "Le roi du rock en paillettes",
+          "description": "Une banane, une cape, des paillettes. Il chante faux mais avec conviction : les clients restent plus longtemps et jouent plus gros.",
+          "icone": "🕺",
+          "prixSecondes": 50,
+          "prixMin": 50,
+          "duree": 120,
+          "effets": [{"code": "patience", "mult": 1.5}, {"code": "generosite", "mult": 1.3}],
+          "textes": ["Merci, merci beaucoup !", "Le roi a quitté la scène ! … Ah non, il revient.", "Tout le monde chante avec moi ! Non ? Bon."]
+        },
+        {
+          "id": "mamies",
+          "nom": "Le ballet aquatique des mamies",
+          "description": "Douze mamies en bonnet de bain, synchronisées à la seconde près. Les clients les plus rares accourent pour voir ça.",
+          "icone": "🩱",
+          "prixSecondes": 60,
+          "prixMin": 60,
+          "duree": 90,
+          "effets": [{"code": "rares", "mult": 3}, {"code": "arrivees", "mult": 1.5}],
+          "actions": [{"code": "clients", "nombre": 4}],
+          "textes": [
+            "Et une, et deux, et on rame !",
+            "Attention, figure du dauphin… réussie à moitié !",
+            "Une mamie a perdu son dentier dans le bassin. Le spectacle continue !"
+          ]
+        },
+        {
+          "id": "feu",
+          "nom": "Le feu d'artifice géant",
+          "description": "Tiré depuis le toit, il illumine tout le Strip. Toute la ville vient voir : grosse foule, clients généreux, et un paquet de cartes en souvenir.",
+          "icone": "🎆",
+          "prixSecondes": 120,
+          "prixMin": 120,
+          "duree": 60,
+          "effets": [{"code": "arrivees", "mult": 3}, {"code": "generosite", "mult": 1.5}],
+          "actions": [{"code": "clients", "nombre": 10}, {"code": "paquet"}],
+          "textes": [
+            "Ooooh ! Aaaah !",
+            "Le bouquet final ! Ah non, c'était le parking qui a pris feu. Non, c'est bon !",
+            "Bravo à l'artificier, qui a gardé ses sourcils !"
+          ]
+        }
+      ]
+    }
   }
 ]

@@ -1,0 +1,44 @@
+{
+  "id": "maries-express",
+  "nom": "Les Mariés Express",
+  "description": "Ils se sont rencontrés il y a deux heures, mariés il y a vingt minutes. Ils invitent tout le monde à leur fête, y compris des inconnus.",
+  "lieux": [6],
+  "qualiteMin": 3,
+  "poids": 5,
+  "budget": 260,
+  "generosite": 1.6,
+  "patience": 140,
+  "vitesse": 1.1,
+  "jeuxPreferes": ["machine-flamant", "roue-million"],
+  "jeuxExclusifs": false,
+  "comportement": "amene-ami",
+  "grosseMise": 0.1,
+  "repliques": {
+    "arrivee": [
+      "Vive les mariés ! C'est nous !",
+      "On s'est dit oui. Maintenant on dit oui à la roulette !",
+      "Tu veux être notre témoin ? Tu as une tête de témoin."
+    ],
+    "attente": [
+      "Chéri, ça fait déjà dix minutes qu'on est mariés, on s'ennuie.",
+      "Notre lune de miel dure jusqu'à minuit, dépêchez-vous.",
+      "On attend comme à la mairie. En moins long."
+    ],
+    "depart": ["On part en voyage de noces ! Au parking.", "Merci pour tout ! On reviendra pour le divorce."],
+    "jackpot": ["Le plus beau jour de notre vie ! Encore plus beau !", "On va pouvoir payer les alliances en vrai !"],
+    "grossePerte": ["On a misé la pièce montée !", "Pour le meilleur et surtout pour le pire…"],
+    "jackpotVoisin": ["Viens à notre mariage ! Il est fini, mais viens quand même !", "Bravo ! On t'invite à nos noces d'argent, dans 25 ans."],
+    "sortie": ["On se marie, on se ruine, c'est la tradition.", "Notre premier souvenir de couple : le videur."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0c8a8",
+    "cheveux": "#e8c870",
+    "coiffure": "long",
+    "habit": "normal",
+    "haut": "#ffffff",
+    "bas": "#ffffff",
+    "chapeau": "voile",
+    "accessoire": "bouquet"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "id": "cowboy-milliardaire",
+  "nom": "Cow-boy Milliardaire",
+  "description": "Il a trouvé du pétrole en creusant un puits pour son cheval. Il paie en lingots et laisse des pourboires gros comme des bottes.",
+  "lieux": [6],
+  "qualiteMin": 4,
+  "poids": 2,
+  "budget": 900,
+  "generosite": 3,
+  "patience": 150,
+  "vitesse": 0.8,
+  "jeuxPreferes": ["roue-million", "craps"],
+  "jeuxExclusifs": false,
+  "comportement": "pourboire",
+  "grosseMise": 0.2,
+  "repliques": {
+    "arrivee": ["Yee-haw ! Qui veut devenir riche ? Moi d'abord.", "J'ai garé mon cheval à côté de ta limousine.", "Je prends tout le casino. Emballez-le-moi."],
+    "attente": [
+      "Chez moi, on attend le bétail, pas les croupiers !",
+      "Mon cheval est plus rapide que ce service.",
+      "Je pourrais acheter ce casino pour aller plus vite."
+    ],
+    "depart": ["Gardez la monnaie ! Et le cheval, je n'en veux plus.", "À la revoyure, partenaire !"],
+    "jackpot": ["YEE-HAW ! Encore du pétrole !", "Ça, c'est un vrai filon !"],
+    "grossePerte": ["Mon ranch ! J'ai misé mon ranch !", "Il me reste un puits. Et un seau."],
+    "jackpotVoisin": ["Bien joué, cow-boy ! La tournée est pour moi !", "Je te rachète ce jackpot le double !"],
+    "sortie": ["Je retourne creuser. Ça marchera encore.", "Le shérif ne saura rien."]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#d8a078",
+    "cheveux": "#e0e0e0",
+    "coiffure": "court",
+    "habit": "cuir",
+    "haut": "#c8a060",
+    "bas": "#3a4a6a",
+    "chapeau": "feutre",
+    "lunettes": "soleil",
+    "collier": "#e8c84a",
+    "accessoire": "cigare"
+  }
+}

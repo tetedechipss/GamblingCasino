@@ -172,3 +172,11 @@ Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, géran
 - [x] Clients : **Le Trader Pressé** (très rapide, gros pourboire), **Mamie Startup** (ramène des « investisseurs »), **Le Livreur de Bubble Tea** (nouveau comportement « livreur » : sert à boire aux clients assoiffés autour de lui)
 - [x] Mécanique : **l'heure de pointe** — toutes les 4 minutes, pendant 1 minute : 3 fois plus de clients, plus pressés et plus généreux, plus 8 d'un coup à la sortie du métro
 - [x] Objectifs : déménager à Bétonville, acheter un sic bo, survivre à 3 heures de pointe, installer une fontaine
+
+## Lieu 6 — Le Mirage Doré, à Las Vegas
+
+- [x] 40 × 22 cases, moquette violette à arabesques, murs d'enseignes lumineuses, boules à facettes ; 5 salles voisines (buffet à volonté, piscine intérieure, grande scène, suite présidentielle, toit-terrasse)
+- [x] Équipements : **Roue du Million** (la plus grande table, 5 étoiles de prestige), **Machine « Flamant rose »**, **Chapelle de mariage express** (décoration, clients plus patients autour)
+- [x] Clients : **Les Mariés Express** (amènent des invités), **Le Grand Zapatini** (magicien raté qui met l'ambiance), **Cow-boy Milliardaire** (très rare, gros budget, pourboires énormes)
+- [x] Mécanique : **les spectacles** — bouton 🎤 en haut à gauche : 4 spectacles à payer (magicien, roi du rock, ballet des mamies, feu d'artifice), prix selon ton revenu, chacun avec son effet ; 2 minutes de repos pour la troupe entre deux spectacles. Le patron fait l'animateur pendant le spectacle.
+- [x] Objectifs : arriver à Las Vegas, lancer 3 spectacles, acheter la Roue du Million, 5 étoiles (la fin du voyage arrive à l'étape « fin »)

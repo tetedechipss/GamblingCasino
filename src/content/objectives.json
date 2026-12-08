@@ -41,5 +41,9 @@
     "equipement": "fontaine",
     "cible": 1
   },
-  {"id": "suite-metropole", "texte": "Bétonville ne dort plus ! La suite du voyage arrive bientôt.", "type": "jamais"}
+  {"id": "demenager-vegas", "texte": "Déménage au Mirage Doré, à Las Vegas !", "type": "lieu", "cible": 6},
+  {"id": "spectacles", "texte": "Lance 3 spectacles (bouton 🎤 à gauche)", "type": "stat", "stat": "spectacles", "cible": 3},
+  {"id": "roue-million", "texte": "Achète la Roue du Million", "type": "posseder", "equipement": "roue-million", "cible": 1},
+  {"id": "cinq-etoiles", "texte": "Atteins 5 étoiles : chapelle, flamants roses, Roue du Million…", "type": "etoiles", "cible": 5},
+  {"id": "suite-vegas", "texte": "Tu es à Las Vegas ! La fin du voyage arrive bientôt.", "type": "jamais"}
 ]

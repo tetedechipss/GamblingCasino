@@ -542,3 +542,140 @@ export function fontaine(): Pix {
   p.outline(OUT);
   return p;
 }
+
+// ---------- Lieu 6 : Las Vegas ----------
+
+/** Moquette de casino de Las Vegas : violet profond, arabesques turquoise et or ; variantes : jeton perdu, paillettes. */
+export function vegasFloor(variant: number): Pix {
+  seed = 1901 + variant * 31;
+  const p = new Pix(32, 32);
+  const base = hex('#2a1040');
+  p.rect(0, 0, 32, 32, base);
+  for (let i = 0; i < 30; i++) p.set(Math.floor(rnd() * 32), Math.floor(rnd() * 32), shade(base, 0.12));
+  // arabesques : deux arcs qui se raccordent d'une case à l'autre
+  for (let a = 0; a < Math.PI; a += 0.05) {
+    p.set(8 + Math.cos(a) * 8, 16 - Math.sin(a) * 8, hex('#1e5a68'));
+    p.set(24 + Math.cos(a) * 8, 16 + Math.sin(a) * 8, hex('#1e5a68'));
+  }
+  for (const [x, y] of [[8, 16], [24, 16], [0, 16], [16, 16]] as const) p.rect(x, y, 2, 2, hex('#a8802e'));
+  p.rect(15, 3, 2, 2, hex('#7a2a6a'));
+  if (variant === 1) {
+    p.ellipse(22, 26, 3, 2, hex('#e83a3a'));
+    p.ellipse(22, 25, 3, 2, hex('#ff6a6a'));
+    p.rect(21, 25, 3, 1, hex('#ffffff'));
+  }
+  if (variant === 2) for (let i = 0; i < 8; i++) p.set(Math.floor(rnd() * 32), Math.floor(rnd() * 32), hex('#fff2b0'));
+  return p;
+}
+
+/** Mur d'enseignes lumineuses : ampoules dorées, étoile et néons roses. */
+export function vegasWall(): Pix {
+  const p = new Pix(32, 32);
+  p.rect(0, 0, 32, 32, hex('#180a28'));
+  // cadre d'ampoules
+  for (let x = 1; x < 32; x += 4) {
+    p.set(x, 2, hex('#ffe070'));
+    p.set(x + 2, 16, hex('#ffe070'));
+  }
+  // étoile au néon
+  const pink = hex('#ff4ad8');
+  const cx = 9;
+  const cy = 9;
+  for (let k = 0; k < 5; k++) {
+    const a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+    p.line(cx, cy, cx + Math.cos(a) * 5, cy + Math.sin(a) * 5, pink);
+  }
+  // néon turquoise en vague
+  for (let x = 17; x < 31; x++) p.set(x, 9 + Math.round(Math.sin(x / 1.6) * 2), hex('#4af0e8'));
+  // soubassement doré
+  p.rect(0, 18, 32, 14, hex('#4a2a10'));
+  p.rect(0, 18, 32, 2, hex('#e8b84a'));
+  for (let x = 2; x < 32; x += 8) p.rect(x, 22, 4, 8, hex('#5a3418'));
+  return p;
+}
+
+/** Boule à facettes. */
+export function disco(): Pix {
+  const p = new Pix(18, 14);
+  p.rect(8, 0, 2, 4, hex('#5a5a64'));
+  p.ellipse(9, 8, 5, 5, hex('#b8c0cc'));
+  for (let y = 4; y < 13; y += 2)
+    for (let x = 4; x < 15; x += 2) if ((x + y) % 4 === 0 && Math.hypot(x - 9, y - 8) < 5) p.set(x, y, hex('#ffffff'));
+  p.set(6, 6, hex('#ff8ae8'));
+  p.set(12, 10, hex('#8af0ff'));
+  return p;
+}
+
+/** Roue du Million : immense roue lumineuse au fond, comptoir doré devant. 12×5 cases. */
+export function roueMillion(): Pix {
+  const p = tableBase(192, 80, hex('#e8b84a'), hex('#3a0a3a'));
+  const cx = 96;
+  const cy = 30;
+  p.ellipse(cx, cy + 1, 30, 24, hex('#8a6a2a'));
+  const seg = ['#e84a4a', '#f0d040', '#4ab0e8', '#e84ab8', '#7ae84a', '#ffffff', '#f09a3a', '#8a4ae8'];
+  for (let r = 4; r < 24; r++)
+    for (let a = 0; a < Math.PI * 2; a += 0.03) {
+      const k = Math.floor(((a / (Math.PI * 2)) * 16) % 16);
+      p.set(cx + Math.cos(a) * r * 1.2, cy + Math.sin(a) * r * 0.95, hex(seg[k % seg.length]!));
+    }
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) p.ellipse(cx + Math.cos(a) * 28, cy + Math.sin(a) * 22.5, 1.5, 1.5, hex('#fff6c0'));
+  p.ellipse(cx, cy, 6, 5, hex('#e8b84a'));
+  p.rect(cx - 4, cy - 1, 9, 3, hex('#3a0a3a'));
+  p.rect(cx - 3, cy, 7, 1, hex('#ffe070')); // « 1 000 000 » en tout petit
+  p.rect(cx - 1, 4, 3, 5, hex('#ffffff'));
+  // cases de mise dorées sur les côtés
+  for (const x0 of [14, 136])
+    for (let i = 0; i < 3; i++) {
+      p.rect(x0 + i * 14, 40, 12, 10, hex(seg[i * 2 + (x0 > 100 ? 1 : 0)]!));
+      p.rect(x0 + i * 14, 40, 12, 1, hex('#fff2b0'));
+    }
+  p.outline(OUT);
+  return p;
+}
+
+const flamant: SlotTheme = {
+  body: '#e86ab8',
+  gold: '#4af0e8',
+  symboles: ['#ff4ad8', '#ffe070', '#4af0e8'],
+  fronton: (p, x, y) => {
+    // flamant rose au néon : cou en S et tête
+    p.rect(x - 1, y - 2, 1, 4, hex('#ff8ad8'));
+    p.set(x, y - 3, hex('#ff8ad8'));
+    p.set(x + 1, y - 3, hex('#1a1a1a'));
+    p.rect(x - 4, y + 1, 4, 2, hex('#ff8ad8'));
+  },
+};
+export const machineFlamant = (): [Pix, Pix, Pix, Pix] => slotSet(flamant);
+
+/** Chapelle de mariage express (décoration 4×4) : petite chapelle blanche, cœur au néon. */
+export function chapelle(): Pix {
+  const p = new Pix(64, 80);
+  groundShadow(p, 32, 74, 30, 5);
+  const white = hex('#f4f0ec');
+  // corps et toit
+  p.rect(8, 34, 48, 40, white);
+  p.rect(8, 34, 3, 40, shade(white, -0.15));
+  for (let k = 0; k < 18; k++) p.rect(8 + k, 34 - k, 48 - 2 * k, 1, hex('#c8a0d0'));
+  // clocher
+  p.rect(28, 4, 8, 14, white);
+  p.rect(31, 0, 2, 5, hex('#e8b84a'));
+  p.rect(29, 2, 6, 1, hex('#e8b84a'));
+  p.ellipse(32, 11, 2, 2, hex('#e8b84a'));
+  // porte et vitraux
+  p.rect(26, 52, 12, 22, hex('#8a4a2a'));
+  p.ellipse(32, 52, 6, 4, hex('#8a4a2a'));
+  p.rect(32, 54, 1, 20, hex('#5a2a1a'));
+  for (const x of [14, 44]) {
+    p.rect(x, 44, 6, 10, hex('#4ab0e8'));
+    p.rect(x, 48, 6, 1, hex('#e84ab8'));
+  }
+  // cœur au néon
+  p.ellipse(29, 40, 3, 3, hex('#ff4a8a'));
+  p.ellipse(35, 40, 3, 3, hex('#ff4a8a'));
+  for (let k = 0; k < 5; k++) p.rect(26 + k, 42 + k, 12 - 2 * k, 1, hex('#ff4a8a'));
+  // panneau « 24 h/24 »
+  p.rect(46, 62, 14, 7, hex('#1a1a2a'));
+  p.rect(47, 64, 12, 3, hex('#ffe070'));
+  p.outline(OUT);
+  return p;
+}
