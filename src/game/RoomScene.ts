@@ -19,7 +19,7 @@ const FEET = 5;
 /** Bas du tabouret sous le point où l'on s'assoit (pixels). */
 const STOOL_BASE = 11;
 /** Une personne assise est remontée d'autant pour avoir les cuisses sur le coussin du tabouret. */
-const SIT_RAISE = 8;
+const SIT_RAISE = 3;
 const BASE = import.meta.env.BASE_URL;
 const PLAYER_SPEED = 3.6; // cases par seconde
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
@@ -47,6 +47,8 @@ interface CharView {
   /** Petite icône au-dessus de la tête (soif) et étiquette (tricheur). */
   icon: Phaser.GameObjects.Image | null;
   tag: Phaser.GameObjects.Text | null;
+  /** Mains posées sur la table (croupier vu de face). */
+  hands?: Phaser.GameObjects.Image;
 }
 
 /** Comment dessiner un personnage à cette image. */
@@ -58,6 +60,8 @@ interface Pose {
   depth?: number;
   /** Tricheur traîné dehors : penché en arrière, les pieds qui raclent le sol. */
   traine?: boolean;
+  /** Croupier derrière sa table, vu de face : collé à la table (jambes cachées), mains posées dessus. */
+  derriereTable?: { feetY: number; handsY: number; handsDepth: number };
 }
 
 interface EqView {
@@ -132,6 +136,7 @@ export class RoomScene extends Phaser.Scene {
   create(): void {
     this.prepareCharacters();
     this.makeGlowTexture();
+    this.makeHandsTexture();
     this.overlay = this.add.graphics().setDepth(9000);
     this.bars = this.add.graphics().setDepth(9700);
     this.ghost = this.add.image(0, 0, 'coin').setVisible(false).setDepth(9001).setAlpha(0.8);
@@ -319,6 +324,27 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** Profondeur d'une personne assise à ce point : devant le meuble, sauf de l'autre côté (au nord). */
+  /** Deux mains posées à plat (croupier vu de face). */
+  private makeHandsTexture(): void {
+    const g = this.add.graphics();
+    for (const x of [0, 9]) {
+      g.fillStyle(0x140c18).fillRect(x, 0, 6, 5);
+      g.fillStyle(0xe8b890).fillRect(x + 1, 1, 4, 3);
+      g.fillStyle(0xf6d2b0).fillRect(x + 1, 1, 4, 1);
+    }
+    g.generateTexture('mains', 15, 5);
+    g.destroy();
+  }
+
+  /** Croupier (ou patron) à la place du croupier : derrière la table vu de face, il y est collé. */
+  private dealerPose(def: EquipmentDef, e: PlacedEquipment, d: Pt, eqDepth: number): Pick<Pose, 'depth' | 'derriereTable'> {
+    const b = bodyRect(def, e.x, e.y, e.rot);
+    const depth = this.seatDepth(def, e, d, eqDepth);
+    if (d[1] >= b.y + b.h * 0.25) return { depth }; // devant la table (de dos) ou sur le côté : sur son tabouret
+    const top = this.oy + b.y * S;
+    return { depth, derriereTable: { feetY: top + 11, handsY: top + 7, handsDepth: eqDepth + 0.2 } };
+  }
+
   private seatDepth(def: EquipmentDef, e: PlacedEquipment, p: Pt, eqDepth: number, k = 0): number {
     const b = bodyRect(def, e.x, e.y, e.rot);
     return p[1] >= b.y + b.h * 0.25 ? eqDepth + 1 + k * 0.01 : eqDepth - 1 - k * 0.01;
@@ -442,6 +468,8 @@ export class RoomScene extends Phaser.Scene {
         if (d && v.dealerStool && v.mat) {
           const w = this.subToWorld(d);
           v.dealerStool.setPosition(w.x, w.y + STOOL_BASE).setDepth(this.seatDepth(def, e, d, v.sprite.depth) - 0.005);
+          // vu de face, derrière la table : le tabouret est caché par la table
+          v.dealerStool.setVisible(!this.dealerPose(def, e, d, v.sprite.depth).derriereTable);
           // petit tapis sur les cases D (une demi-case de profondeur)
           const cells = shapeCells(def, e.x, e.y, e.rot).filter((q) => q.kind === 'D').map((q) => q.cell);
           const xs = cells.map((q) => q[0]);
@@ -547,6 +575,7 @@ export class RoomScene extends Phaser.Scene {
     v.bubble?.destroy();
     v.icon?.destroy();
     v.tag?.destroy();
+    v.hands?.destroy();
   }
 
   /** Icône de soif et étiquette « Tricheur ! » au-dessus d'un client. */
@@ -625,8 +654,13 @@ export class RoomScene extends Phaser.Scene {
       this.clientMarks(view, isThirsty(cl), isCheating(cl), cl.expulsion);
     }
     for (const m of s.state.staff) {
-      const depth = m.sit > 0 && m.targetUid !== null ? this.sitterDepth(m.targetUid, (def, e) => dealerPoint(def, e.x, e.y, e.rot), 0) : undefined;
-      update(`s${m.uid}`, m.id, m.x, m.y, m.facing, { moving: m.path.length > 0, sit: m.sit, ...(depth !== undefined ? { depth } : {}) });
+      let extra: Pick<Pose, 'depth' | 'derriereTable'> = {};
+      const e = m.sit > 0 && m.targetUid !== null ? s.state.equipment.find((q) => q.uid === m.targetUid) : undefined;
+      const def = e && s.content.equipment[e.defId];
+      const ev = e && this.eqs.get(e.uid);
+      const d = def && e && def.croupier ? dealerPoint(def, e.x, e.y, e.rot) : null;
+      if (def && e && ev && d) extra = this.dealerPose(def, e, d, ev.sprite.depth);
+      update(`s${m.uid}`, m.id, m.x, m.y, m.facing, { moving: m.path.length > 0, sit: m.sit, ...extra });
     }
     for (const [k, v] of this.chars)
       if (!seen.has(k)) {
@@ -677,13 +711,25 @@ export class RoomScene extends Phaser.Scene {
         else v.sprite.setCrop();
       }
     }
+    let feet = feetY;
+    const dt = pose.derriereTable;
+    if (dt && pose.sit > 0) {
+      // collé à la table : le bas du corps passe derrière le plateau
+      feet = dt.feetY + Math.round((1 - Math.min(1, pose.sit)) * (feetY - dt.feetY));
+      dy = Math.min(0, dy + lift);
+      if (!v.hands) v.hands = this.add.image(0, 0, 'mains').setOrigin(0.5, 0.5);
+      v.hands
+        .setVisible(pose.sit >= 1)
+        .setPosition(Math.round(w.x), dt.handsY + Math.round(Math.sin(now * 6 + v.phase) * 0.6))
+        .setDepth(dt.handsDepth);
+    } else v.hands?.setVisible(false);
     if (pose.traine) {
       // tiré par le col : penché vers l'arrière, il se débat
       angle = (facing < 0 ? 18 : -18) + Math.sin(now * 25 + v.phase) * 6;
       dy = -2 - Math.round(Math.abs(Math.sin(now * 12)) * 2);
     }
     const depth = pose.depth ?? feetY;
-    v.sprite.setPosition(Math.round(w.x), Math.round(feetY + dy)).setAngle(angle).setFlipX(facing < 0).setDepth(depth);
+    v.sprite.setPosition(Math.round(w.x), Math.round(feet + dy)).setAngle(angle).setFlipX(facing < 0).setDepth(depth);
     v.shadow.setVisible(pose.sit === 0).setPosition(Math.round(w.x), Math.round(feetY - 1)).setDepth(depth - 0.5);
     if (v.bubble) {
       if (this.time.now > v.bubbleUntil) {
@@ -708,8 +754,8 @@ export class RoomScene extends Phaser.Scene {
         const cx = (e.x + rotatedSize(def, e.rot)[0] / 2) / SUB;
         if (Math.abs(cx - p.x) > 0.15) facing = cx > p.x ? 1 : -1;
         const ev = this.eqs.get(e.uid);
-        const depth = ev ? this.seatDepth(def, e, d, ev.sprite.depth) : undefined;
-        this.poseChar(v, d[0] / SUB, d[1] / SUB, facing, { moving: false, sit: 1, ...(depth !== undefined ? { depth } : {}) }, this.time.now / 1000);
+        const extra = ev ? this.dealerPose(def, e, d, ev.sprite.depth) : {};
+        this.poseChar(v, d[0] / SUB, d[1] / SUB, facing, { moving: false, sit: 1, ...extra }, this.time.now / 1000);
         return;
       }
     }

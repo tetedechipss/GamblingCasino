@@ -88,7 +88,7 @@ Liste à suivre (cocher au fur et à mesure). Règles 1 et 2 modifiées à sa de
 - [x] 2. Acheter un jeu : en poser plusieurs d'affilée sans repasser par la boutique
 - [x] 3. Les tricheurs font perdre de l'argent au casino
 - [x] 4. Expulsion : le videur (ou le patron) attrape le tricheur et le traîne dehors ; le tricheur supplie (« je vous jure que j'ai pas triché ! »)
-- [ ] 5. Tabourets plus bas ; croupier collé à la table (de face : ni jambes ni tabouret ; de dos : visibles), mains sur la table
+- [x] 5. Tabourets plus bas ; croupier collé à la table (de face : ni jambes ni tabouret ; de dos : visibles), mains sur la table
 - [ ] 6. Cartes : paquet à ouvrir (animation satisfaisante), 3 cartes au fond coloré selon la rareté, on en choisit une, les autres disparaissent ; indication à l'écran + pastille sur l'onglet Cartes ; cartes gardées au déménagement
 - [ ] 7. Onglet Cartes en plein écran : toutes les cartes + les améliorations gardées en déménageant (traits, arbre)
 - [ ] 8. Jackpots différents selon le jeu, taux visible ; le casino perd une somme (jamais sous 0, jamais hors ligne) ; animation (pluie de pièces sur une machine, montagne de pièces à une table), le client ramasse 3 s ; le patron s'arrache les cheveux et crie, sa tête grossit vers le haut ; les autres clients regardent et disent une phrase (réglée dans leur fiche)

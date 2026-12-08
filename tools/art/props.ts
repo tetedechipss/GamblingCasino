@@ -360,16 +360,15 @@ export function appIcon(size: number): Pix {
 // ---------- Tabouret, place du croupier, panneau ----------
 
 export function stool(): Pix {
-  // Tabouret de bar vu de 3/4 : coussin rond, pied chromé, socle.
+  // Tabouret bas vu de 3/4 : coussin rond, pied chromé court, socle.
   const p = new Pix(32, 32);
   p.ellipse(16, 28, 8, 2.5, [0, 0, 0, 90]);
   p.ellipse(16, 27, 6, 2, hex('#5a5e66'));
-  p.rect(15, 17, 3, 10, hex('#9aa0a8'));
-  p.rect(15, 17, 1, 10, hex('#d0d4da'));
-  p.ellipse(16, 22, 5, 1.5, hex('#6e7a80'));
-  p.ellipse(16, 16, 9, 4, hex('#7a1e2a'));
-  p.ellipse(16, 14, 9, 4, hex('#b0283a'));
-  p.ellipse(14, 13, 4, 1.5, hex('#d84a5a'));
+  p.rect(15, 22, 3, 5, hex('#9aa0a8'));
+  p.rect(15, 22, 1, 5, hex('#d0d4da'));
+  p.ellipse(16, 21, 9, 3.5, hex('#7a1e2a'));
+  p.ellipse(16, 19, 9, 3.5, hex('#b0283a'));
+  p.ellipse(14, 18, 4, 1.5, hex('#d84a5a'));
   p.outline(OUT);
   return p;
 }
