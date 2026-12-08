@@ -100,7 +100,7 @@ export const sfx = {
     tone(120, 0.18, 'square', 0.05, 0, 60);
     for (let i = 0; i < 4; i++) tone(1500 + Math.random() * 2500, 0.05, 'sine', 0.015, 0.05 + i * 0.05);
   },
-  /** Début d'une fête, d'une heure de pointe ou d'un spectacle : petite fanfare. */
+  /** Début d'une fête ou d'un spectacle : petite fanfare. */
   fete(): void {
     [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.14, 'square', 0.035, i * 0.11));
     tone(1319, 0.4, 'triangle', 0.05, 0.7);
@@ -118,11 +118,6 @@ export const sfx = {
   fin(): void {
     [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'square', 0.04, i * 0.16));
     [1047, 1319, 1568].forEach((f) => tone(f, 1.2, 'triangle', 0.035, 1.2));
-  },
-  /** Le gérant achète quelque chose : petit clic de caisse. */
-  gerant(): void {
-    tone(1760, 0.05, 'square', 0.025);
-    tone(2349, 0.08, 'square', 0.02, 0.05);
   },
   /** Une machine tombe en panne : « bzzt-clonk ». */
   panne(): void {

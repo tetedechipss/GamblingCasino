@@ -2,7 +2,7 @@
   "id": "bruno-la-muraille",
   "nom": "Bruno la Muraille",
   "description": "Garde du corps à la retraite. Quand il entre, les tricheurs se souviennent soudain d'un rendez-vous ailleurs.",
-  "lieux": [4, 5, 6],
+  "lieux": [4, 5],
   "qualiteMin": 3,
   "poids": 4,
   "budget": 140,

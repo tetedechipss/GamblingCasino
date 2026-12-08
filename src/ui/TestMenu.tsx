@@ -1,11 +1,10 @@
 // Menu de test : UNIQUEMENT pendant le développement (npm run dev), absent de la version en ligne.
 // Il ne touche jamais la vraie partie : tout se passe dans une sauvegarde à part (adresse avec ?test).
-import { useState } from 'preact/hooks';
 import { TEST_SAVE_KEY, type Session } from '../app/session.ts';
 import { givePack } from '../sim/cards.ts';
 import { formatMoney } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
-import { revenuRef, triggerEvenement, triggerMecanique } from '../sim/mecaniques.ts';
+import { revenuRef, triggerMecanique } from '../sim/mecaniques.ts';
 import { packedPlacement } from '../sim/packing.ts';
 import { arriverDirectement, nextVenue } from '../sim/progression.ts';
 import type { SimEvent } from '../sim/types.ts';
@@ -21,7 +20,6 @@ export default function TestMenu({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
   const test = session.saveKey === TEST_SAVE_KEY;
-  const [evId, setEvId] = useState('');
   const close = () => session.panel.set('none');
   const money = (amount: number) => {
     session.state.money += amount;
@@ -85,29 +83,7 @@ export default function TestMenu({ session }: { session: Session }) {
                   </button>
                 )}
               </div>
-              <h3>Événements</h3>
-              <div class="row wrap">
-                <select value={evId} onChange={(e) => setEvId(e.currentTarget.value)} data-testid="test-evenement-choix">
-                  <option value="">Au hasard</option>
-                  {Object.values(c.evenements).map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.icone} {e.titre}
-                      {e.lieux ? ` (lieux ${e.lieux.join(', ')})` : ''}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  onClick={() => {
-                    const ev: SimEvent[] = [];
-                    if (!triggerEvenement(session.state, c, ev, evId || undefined)) session.toast('Une demande attend déjà une réponse', 'erreur');
-                    session.pushEvents(ev);
-                    close();
-                  }}
-                  data-testid="test-evenement"
-                >
-                  Déclencher
-                </button>
-              </div>
+              <h3>Lieu</h3>
               {G.venueOf(s, c).mecanique && (
                 <button
                   onClick={() => {

@@ -2,7 +2,7 @@
   "id": "trader-presse",
   "nom": "Le Trader Pressé",
   "description": "Il a trois téléphones, deux montres et zéro minute. Il joue vite, parle vite, et laisse un gros pourboire pour ne pas attendre la monnaie.",
-  "lieux": [5, 6],
+  "lieux": [5],
   "qualiteMin": 3,
   "poids": 5,
   "budget": 300,

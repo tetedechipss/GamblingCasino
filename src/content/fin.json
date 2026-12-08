@@ -13,10 +13,7 @@
     {"stat": "reparations", "texte": "{n} machines réparées, souvent d'un bon coup de pied"},
     {"stat": "fetes", "texte": "{n} fêtes au village. Le tuba est toujours coincé dans la porte"},
     {"stat": "faveurs", "texte": "{n} faveurs rendues au parrain (et {refus} refusées : il ne t'en veut presque plus)"},
-    {"stat": "pointes", "texte": "{n} heures de pointe survécues sans perdre un seul trader"},
-    {"stat": "spectacles", "texte": "{n} spectacles lancés, dont au moins un réussi"},
-    {"stat": "evenements", "texte": "{n} imprévus gérés : pigeons, fantômes, inspecteurs…"},
-    {"stat": "achatsGerant", "texte": "{n} achats faits par ton gérant pendant que tu regardais ailleurs"}
+    {"stat": "spectacles", "texte": "{n} spectacles lancés, dont au moins un réussi"}
   ],
   "conclusion": [
     "Le patron du Bar des Amis raconte à qui veut l'entendre qu'il t'a « lancé ».",
@@ -26,9 +23,7 @@
     {"si": "nbJackpots", "min": 60, "texte": "Le Roi de l'Évanouissement"},
     {"si": "faveurs", "min": 15, "texte": "Le Meilleur Ami de la Famille"},
     {"si": "expulsions", "min": 150, "texte": "La Terreur des Fausses Moustaches"},
-    {"si": "achatsGerant", "min": 400, "texte": "Le Patron qui Délègue"},
     {"si": "spectacles", "min": 10, "texte": "La Star du Strip"},
-    {"si": "evenements", "min": 30, "texte": "Le Spécialiste de l'Imprévu"},
     {"si": "temps", "min": 0, "texte": "Le Magnat de la Cave"}
   ]
 }

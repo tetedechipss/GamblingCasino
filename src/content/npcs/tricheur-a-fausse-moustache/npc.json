@@ -2,7 +2,7 @@
   "id": "tricheur-a-fausse-moustache",
   "nom": "Tricheur à Fausse Moustache",
   "description": "Personne ne le reconnaît. Sauf tout le monde.",
-  "lieux": [1, 2, 3, 4, 5, 6],
+  "lieux": [1, 2, 3, 4, 5],
   "qualiteMin": 1,
   "poids": 5,
   "budget": 30,

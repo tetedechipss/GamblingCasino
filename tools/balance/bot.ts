@@ -83,7 +83,6 @@ export interface Jalons {
 export interface JalonsLieu {
   arrivee: number;
   automatise?: number;
-  gerant?: number;
   /** Salle assez remplie pour déménager (il ne manque plus que l'argent du bail). */
   rempli?: number;
   /** Revenu ($/s) à ce moment-là. */
@@ -173,15 +172,11 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
     if (quelqueChoseAFaire(s, c)) creux = 0;
     else lieu.attenteMax = Math.max(lieu.attenteMax, ++creux);
 
-    // Demandes (événements, faveurs du parrain) : il répond comme un joueur, un peu au hasard.
+    // Faveurs du parrain : il répond comme un joueur, un peu au hasard.
     const dem = demandeDef(s, c);
     if (dem && s.demande) {
-      let k = Math.floor(random(hasard) * dem.choix.length);
-      if (s.demande.source === 'parrain') {
-        const f = dem.choix.findIndex((ch) => ch.faveur);
-        k = random(hasard) < 0.7 && f >= 0 ? f : dem.defaut;
-      }
-      answerDemande(s, c, k, ev);
+      const f = dem.choix.findIndex((ch) => ch.faveur);
+      answerDemande(s, c, random(hasard) < 0.7 && f >= 0 ? f : dem.defaut, ev);
     }
     // Spectacles (Las Vegas) : le moins cher, quand il est à l'aise.
     const meca = venueOf(s, c).mecanique;
@@ -268,9 +263,7 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
     const auto = AUTOMATION.every(has) && staffCount(s, 'croupier') >= tables(s, c).length;
     if (j.automatise === undefined && s.venueId === startVenue && auto) j.automatise = t;
     if (auto) lieu.automatise ??= t;
-    // le gérant, dès qu'il est là et qu'on est à l'aise
-    if (auto && c.staff['gerant'] && !has('gerant') && s.money >= hirePrice(s, c, 'gerant') * 2 && tryHire('gerant')) lieu.gerant ??= t;
-    for (const id of ['caissier', 'croupier', 'bricoleur', 'serveur', 'gerant'])
+    for (const id of ['caissier', 'croupier', 'bricoleur', 'serveur'])
       if (has(id) && s.money >= staffUpgradePrice(s, c, id) * 4) upgradeStaff(s, c, id);
 
     // Une fois la salle assez remplie : on économise pour le bail, sauf achats vite remboursés.

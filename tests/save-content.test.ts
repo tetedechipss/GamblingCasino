@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { advance, hire, STATE_VERSION } from '../src/sim/game.ts';
-import { deserialize, exportCode, importCode, serialize } from '../src/sim/save.ts';
+import { advance, hire } from '../src/sim/game.ts';
+import { deserialize, exportCode, importCode, PREMIERE_VERSION_COMPATIBLE, serialize } from '../src/sim/save.ts';
 import { buildContent, partDans, rareteFromPart, validateNpc } from '../src/sim/content.ts';
-import { canPlace } from '../src/sim/grid.ts';
 import { pngSize } from '../tools/atelier/files.ts';
 import { drawCharacter, type CharSpec } from '../tools/art/characters.ts';
 import { inflateSync } from 'node:zlib';
@@ -44,90 +43,16 @@ describe('sauvegarde', () => {
     expect(importCode('CAVE1:%%%', c).ok).toBe(false);
     expect(deserialize('{pas du json', c).ok).toBe(false);
   });
-  it('une sauvegarde de la 1re version est mise à jour et les équipements remboursés', () => {
+  it('une sauvegarde d’avant les retouches (versions 1 à 9) est refusée comme trop ancienne', () => {
     const s = newGame();
-    const v1 = {
-      ...s,
-      version: 1,
-      money: 50,
-      zones: undefined,
-      staffLevels: undefined,
-      equipment: [{ uid: 1, defId: 'machine-a-sous', x: 0, y: 0, rot: 0, level: 1, pile: 3, prixPaye: 25 }],
-      staff: [{ uid: 2, id: 'caissier', x: 1, y: 1, path: [], targetUid: null, timer: 0, facing: 1, level: 3 }],
-    };
-    const r = deserialize(JSON.stringify({ format: 1, savedAt: 5, state: v1 }), c);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.state.money).toBe(50 + 25 + 3);
-    expect(r.notice).toMatch(/remboursés : \+28 \$/);
-    expect(r.state.zones).toEqual(['cave']);
-    expect(r.state.staffLevels['caissier']).toBe(3);
-    expect(r.state.staff).toHaveLength(1);
-    expect(Number.isFinite(r.state.staff[0]!.x)).toBe(true);
-    // la cave repart avec sa table de départ
-    expect(r.state.equipment.map((e) => e.defId)).toEqual(['blackjack']);
-    advance(r.state, c, 30);
-  });
-  it('une sauvegarde v2 (grandes cases) est réarrangée en petites cases', () => {
-    const s = newGame();
-    const v2 = {
-      ...s,
-      version: 2,
-      equipment: [
-        { uid: 1, defId: 'blackjack', x: 8, y: 7, rot: 0, level: 1, pile: 4, prixPaye: 0 },
-        { uid: 5, defId: 'machine-a-sous', x: 5, y: 6, rot: 0, level: 1, pile: 0, prixPaye: 25 },
-      ],
-      staff: [{ uid: 7, id: 'croupier', x: 9.5, y: 6.5, path: [], targetUid: 1, timer: 0, facing: 1 }],
-      clients: [],
-    };
-    const r = deserialize(JSON.stringify({ format: 1, savedAt: 5, state: v2 }), c);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.notice).toMatch(/réarrangée/);
-    expect(r.state.version).toBe(STATE_VERSION);
-    expect(r.state.equipment.map((e) => e.defId).sort()).toEqual(['blackjack', 'machine-a-sous']);
-    const room = { venue: c.venues['cave']!, zones: r.state.zones };
-    for (const e of r.state.equipment) expect(canPlace(c, room, r.state.equipment, e, e.uid).ok).toBe(true);
-    expect(r.state.staff[0]!.sit).toBe(0);
-    advance(r.state, c, 60);
-    expect(r.state.staff[0]!.sit).toBe(1);
-  });
-  it('une partie de la phase 1 (4 clients vus) se recharge telle quelle', () => {
-    const s = newGame();
-    s.seen = { 'mamie-jackpot': 12, 'gege-le-pigeon': 3, 'stagiaire-comptable': 5, 'moine-decomplexe': 1 };
-    s.money = 321;
-    // une vraie sauvegarde v3 : sans les champs ajoutés ensuite
-    const { patronAction: _p, ...rest } = s;
-    const v3 = {
-      ...rest,
-      version: 3,
-      stats: { totalEarned: 0, manualCollected: 0, staffCollected: 0, incomeRate: 0, clientsServed: 0, clientsComplained: 0, patronDealTime: 0 },
-      equipment: s.equipment.map(({ usure: _u, panne: _q, reparation: _r, ...e }) => e),
-    };
-    const r = deserialize(JSON.stringify({ format: 1, savedAt: 9, state: v3 }), c);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.state.version).toBe(STATE_VERSION);
-    expect(r.notice).toBeUndefined();
-    expect(r.state.equipment[0]!.panne).toBe(false);
-    expect(r.state.stats.reparations).toBe(0);
-    expect(r.state.seen).toEqual(s.seen);
-    expect(r.state.money).toBe(321);
-    advance(r.state, c, 60);
-  });
-  it('une sauvegarde v6 garde tout et proposera le déménagement une fois', () => {
-    const s = newGame();
-    s.money = 77;
-    const { demenagementPropose: _d, patronKO: _k, patronCourse: _c, ...rest } = s;
-    const r = deserialize(JSON.stringify({ format: 1, savedAt: 0, state: { ...rest, version: 6 } }), c);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.state.version).toBe(STATE_VERSION);
-    expect(r.state.demenagementPropose).toBe(false);
-    expect(r.state.money).toBe(77);
-    r.state.demenagementPropose = true;
-    const again = deserialize(serialize(r.state, 0), c);
-    expect(again.ok && again.state.demenagementPropose).toBe(true);
+    for (let v = 1; v < PREMIERE_VERSION_COMPATIBLE; v++) {
+      const r = deserialize(JSON.stringify({ format: 1, savedAt: 5, state: { ...s, version: v } }), c);
+      expect(r.ok, `v${v}`).toBe(false);
+      expect(!r.ok && r.tropAncienne, `v${v}`).toBe(true);
+    }
+    // sans numéro de version non plus
+    const { version: _v, ...sans } = s;
+    expect(deserialize(JSON.stringify({ format: 1, savedAt: 5, state: sans }), c).ok).toBe(false);
   });
   it('refuse une sauvegarde venue du futur', () => {
     const s = newGame();
@@ -163,7 +88,7 @@ describe('contenu', () => {
     }
   });
   it('chaque salle a une tenue de patron, avec son image (128×96)', () => {
-    expect(c.tenues.map((t) => t.salle)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(c.tenues.map((t) => t.salle)).toEqual([1, 2, 3, 4, 5]);
     for (const t of c.tenues) {
       const png = readFileSync(`public/assets/characters/patron/${t.id}.png`);
       expect(pngSize(png), t.id).toEqual({ w: 128, h: 96 });
@@ -215,7 +140,7 @@ describe('contenu', () => {
     expect(c.npcs['la-baleine']!.rarete).toBe('legendaire');
     // ancien format (lieuMin) toujours accepté
     const old = validateNpc({ folder: 'x', json: { ...c.npcs['mamie-jackpot']!, id: 'x', lieux: undefined, lieuMin: 3 } });
-    expect(old.npc?.lieux).toEqual([3, 4, 5, 6]);
+    expect(old.npc?.lieux).toEqual([3, 4, 5]);
   });
   it('un client mal rempli donne des messages clairs', () => {
     const r = validateNpc({ folder: 'bidule', json: { id: 'truc', nom: '', rarete: 'mythique', budget: 'beaucoup' } });

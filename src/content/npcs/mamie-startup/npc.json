@@ -2,7 +2,7 @@
   "id": "mamie-startup",
   "nom": "Mamie Startup",
   "description": "Elle a lancé une application de tricot connecté. Elle cherche des investisseurs et en ramène toujours un ou deux.",
-  "lieux": [5, 6],
+  "lieux": [5],
   "qualiteMin": 3,
   "poids": 5,
   "budget": 200,

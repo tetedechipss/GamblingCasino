@@ -393,70 +393,8 @@ export function pianoSide(): Pix {
   return p;
 }
 
-// ---------- Lieu 5 : casino de grande ville ----------
+// ---------- Objets de l'ancienne grande ville, vendus maintenant à Las Vegas ----------
 
-/** Marbre blanc veiné en grands carreaux ; variantes : veines différentes, ticket de métro. */
-export function marbleFloor(variant: number): Pix {
-  seed = 1501 + variant * 29;
-  const p = new Pix(32, 32);
-  const a = hex(variant === 1 ? '#d8d4cc' : '#e4e0d8');
-  p.rect(0, 0, 32, 32, a);
-  for (let i = 0; i < 30; i++) p.set(Math.floor(rnd() * 32), Math.floor(rnd() * 32), shade(a, -0.05));
-  // veines grises
-  let x = Math.floor(rnd() * 32);
-  for (let y = 0; y < 32; y++) {
-    x = (x + (rnd() < 0.5 ? -1 : 1) + 32) % 32;
-    p.set(x, y, shade(a, -0.22));
-    if (rnd() < 0.3) p.set((x + 1) % 32, y, shade(a, -0.12));
-  }
-  // joints des carreaux
-  p.rect(0, 31, 32, 1, shade(a, -0.3));
-  p.rect(31, 0, 1, 32, shade(a, -0.3));
-  p.rect(0, 0, 32, 1, shade(a, 0.1));
-  if (variant === 2) {
-    p.rect(8, 10, 7, 4, hex('#f0e8a0'));
-    p.rect(8, 12, 7, 1, hex('#6a6a6a'));
-  }
-  return p;
-}
-
-/** Grande baie vitrée sur la ville la nuit : immeubles et fenêtres allumées. */
-export function cityWall(): Pix {
-  seed = 1555;
-  const p = new Pix(32, 32);
-  p.rect(0, 0, 32, 32, hex('#141a34'));
-  p.rect(0, 0, 32, 6, hex('#1e2650'));
-  // immeubles
-  let x = 0;
-  while (x < 32) {
-    const w = 4 + Math.floor(rnd() * 5);
-    const h = 8 + Math.floor(rnd() * 14);
-    const c = hex(rnd() < 0.5 ? '#232a44' : '#2a3150');
-    p.rect(x, 28 - h, w, h, c);
-    for (let yy = 30 - h; yy < 26; yy += 3) for (let xx = x + 1; xx < x + w - 1; xx += 2) if (rnd() < 0.45) p.set(xx, yy, hex(rnd() < 0.8 ? '#ffd870' : '#8ad8ff'));
-    x += w;
-  }
-  // montants de la vitre et allège
-  p.rect(0, 0, 1, 28, hex('#5a6478'));
-  p.rect(16, 0, 1, 28, hex('#5a6478'));
-  p.rect(0, 28, 32, 4, hex('#3a4254'));
-  p.rect(0, 28, 32, 1, hex('#8a94a8'));
-  // reflet
-  p.line(4, 20, 12, 4, hex('#ffffff', 40));
-  return p;
-}
-
-/** Spot design au plafond. */
-export function spot(): Pix {
-  const p = new Pix(18, 12);
-  p.rect(8, 0, 2, 4, hex('#3a3a44'));
-  p.rect(4, 4, 10, 4, hex('#2a2a34'));
-  p.rect(5, 8, 8, 2, hex('#fff6d8'));
-  p.rect(6, 10, 6, 1, hex('#fff6d8', 140));
-  return p;
-}
-
-/** Table de sic bo : tapis bleu nuit et doré, trois gros dés sous cloche. 10×5 cases. */
 export function sicBo(): Pix {
   const p = tableBase(160, 80, hex('#2a2a34'), hex('#1a2a5a'));
   const gold = hex('#d8b04a');
@@ -543,7 +481,7 @@ export function fontaine(): Pix {
   return p;
 }
 
-// ---------- Lieu 6 : Las Vegas ----------
+// ---------- Lieu 5 : Las Vegas ----------
 
 /** Moquette de casino de Las Vegas : violet profond, arabesques turquoise et or ; variantes : jeton perdu, paillettes. */
 export function vegasFloor(variant: number): Pix {

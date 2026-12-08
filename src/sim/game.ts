@@ -28,10 +28,9 @@ import { checkMilestones } from './cards.ts';
 import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
 import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
-import { updateGerant } from './gerant.ts';
 import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 9;
+export const STATE_VERSION = 10;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -281,8 +280,15 @@ function standingSpots(s: GameState, c: Content, l: Layout, reach: Uint8Array): 
   return out;
 }
 
+/** Zones de départ du lieu (à 0 $) : la « salle de départ ». */
+export function startZones(v: VenueDef): string[] {
+  return v.zones.filter((z) => z.prix === 0).map((z) => z.id);
+}
+
+/** Remplissage de la salle de départ (les espaces achetés ne comptent pas) : sert au déménagement. */
 export function fill(s: GameState, c: Content): number {
-  return fillRatio(c, roomOf(s, c), s.equipment);
+  const v = venueOf(s, c);
+  return fillRatio(c, { venue: v, zones: startZones(v) }, s.equipment);
 }
 
 // ---------- Employés ----------
@@ -301,7 +307,7 @@ export function hirePrice(s: GameState, c: Content, id: string): number {
   return Math.round(def.prix * multPrix(s, c) * def.multPrixEmbauche ** staffCount(s, id));
 }
 
-/** Cet employé peut-il être embauché dans ce lieu (le gérant n'arrive qu'à partir d'une certaine salle) ? */
+/** Cet employé peut-il être embauché dans ce lieu (certains n'arrivent qu'à partir d'une certaine salle) ? */
 export function staffAvailable(s: GameState, c: Content, def: StaffDef): boolean {
   return venueOf(s, c).numero >= (def.lieuMin ?? 1);
 }
@@ -445,7 +451,7 @@ export function buyZone(s: GameState, c: Content, zoneId: string, ev: SimEvent[]
   const z = venueOf(s, c).zones.find((q) => q.id === zoneId);
   if (!z) return { ok: false, reason: 'Zone inconnue' };
   if (zoneOwned(s, z)) return { ok: false, reason: 'Déjà à toi' };
-  if (!zoneAvailable(s, c, z)) return { ok: false, reason: "Il faut d'abord ouvrir une cave qui la touche" };
+  if (!zoneAvailable(s, c, z)) return { ok: false, reason: "Il faut d'abord ouvrir un espace qui le touche" };
   if (s.money < z.prix) return { ok: false, reason: 'Pas assez d’argent' };
   s.money -= z.prix;
   s.zones.push(z.id);
@@ -478,7 +484,7 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     rng: seed | 0,
     time: 0,
     venueId: venue.id,
-    zones: venue.zones.filter((z) => z.prix === 0).map((z) => z.id),
+    zones: startZones(venue),
     money: venue.argentDepart,
     equipment: [],
     clients: [],
@@ -501,10 +507,7 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     effets: [],
     demande: null,
     reponse: null,
-    prochainEvenement: c.regles.evenements.premierApres,
-    derniersEvenements: [],
     meca: newMecaState(venue),
-    gerant: { timer: 5, journal: [] },
     meta: newMeta(),
     stats: {
       totalEarned: 0,
@@ -526,19 +529,13 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
       fetes: 0,
       faveurs: 0,
       refus: 0,
-      pointes: 0,
       spectacles: 0,
-      evenements: 0,
       pourboires: 0,
-      achatsGerant: 0,
     },
   };
   for (const d of venue.equipementsDepart) s.equipment.push(newEquipment(s.nextUid++, d.id, d.x, d.y, d.rot, 0));
   return s;
 }
-
-/** Ce que le gérant peut acheter, dans l'ordre de ses priorités par défaut. */
-export const PRIORITES_GERANT = ['embaucher', 'ameliorer', 'jeux', 'emplacements', 'deco'] as const;
 
 export function newMeta(): Meta {
   return {
@@ -552,7 +549,6 @@ export function newMeta(): Meta {
     historique: [],
     totaux: {},
     fin: null,
-    gerant: { priorites: [...PRIORITES_GERANT], actives: Object.fromEntries(PRIORITES_GERANT.map((k) => [k, true])), reserve: true },
   };
 }
 
@@ -2081,15 +2077,6 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
     else if (tache === 'distribuer') updateDealer(s, c, m, dt);
     else if (tache === 'reparer') updateRepairer(s, c, m, dt, ev);
     else if (tache === 'servir') updateWorker(s, c, m, dt, clientTask(s, c, m, isThirsty, (cl) => serve(s, c, cl, m.uid, ev)));
-    else if (tache === 'gerer') {
-      // le gérant décide des achats, et attend à son poste près de l'entrée
-      updateGerant(s, c, m, dt, ev);
-      if (m.path.length) walk(m, staffSpeed(s, c, m.id), dt);
-      else if ((m.timer -= dt) <= 0) {
-        m.timer = 1;
-        goToPost(s, c, m);
-      }
-    }
     else if (tache === 'expulser')
       updateWorker(
         s,

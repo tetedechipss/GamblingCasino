@@ -61,7 +61,7 @@ Les parties existantes ne cassent pas : il disparaît simplement du jeu.
 | Identifiant | `id` | identique au nom du dossier (minuscules, chiffres, tirets) | `"mamie-jackpot"` |
 | Description | `description` | phrase drôle de la collection | `"A vendu son dentier pour une dernière partie."` |
 | Taux d'apparition | `poids` | score : plus grand = vient plus souvent (Mamie : 10, La Baleine : 1). On peut aussi taper un **pourcentage** : l'atelier calcule le score | `5` |
-| Salles où il vient | `lieux` | les salles cochées : 1 = cave, 2 = arrière-salle… 6 = Las Vegas (noms dans `src/content/salles.json`) | `[1, 2, 3]` |
+| Salles où il vient | `lieux` | les salles cochées : 1 = cave, 2 = arrière-salle… 5 = Las Vegas (noms dans `src/content/salles.json`) | `[1, 2, 3]` |
 | Étoiles minimum | `qualiteMin` | qualité de clientèle exigée (1 à 5 étoiles) | `1` |
 | Budget | `budget` | dollars qu'il vient dépenser (multipliés par le lieu) | `40` |
 | Générosité | `generosite` | vitesse à laquelle il dépense (1 = normal, 2 = double) | `1.2` |

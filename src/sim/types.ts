@@ -89,17 +89,19 @@ export interface VenueDef {
   paliersCartes: number[];
   /** Prix du bail pour s'installer ici (déménagement depuis le lieu précédent). */
   bail: number;
-  /** Part de la salle à remplir avant de pouvoir quitter ce lieu (0,6 = 60 %). */
+  /** Part de la salle de départ (zone à 0 $) à remplir avant de pouvoir quitter ce lieu (0,6 = 60 %). */
   remplissageDemenagement: number;
   palette: { fond: string; lumiere: string };
   /** Images du décor (dossier public/assets/tiles). Absent : celles de la cave. lampe : image des lampes du mur (bulb par défaut). */
   decor?: { sols: string[]; mur: string; tuyaux: boolean; lampe?: string };
   /** Prix des équipements et des employés dans ce lieu : prix de equipment.json / staff.json × multPrix (1 par défaut). */
   multPrix?: number;
-  /** Mécanique propre au lieu (fête du village, parrain, heure de pointe, spectacle…). */
+  /** Mécanique propre au lieu (fête du village, parrain, spectacle…). */
   mecanique?: MecaniqueDef;
   /** Musique discrète du lieu (générée par le jeu, voir src/game/music.ts). */
   musique?: MusiqueDef;
+  /** Caméra : nombre de cases du décor visibles en hauteur (petit = zoom fort). Le zoom reste entier, au plus proche. */
+  camera?: { casesVisibles: number };
 }
 
 /** Musique d'un lieu, jouée en boucle et générée par le code (aucun fichier audio). */
@@ -127,7 +129,7 @@ export interface MusiqueDef {
 export type OscillatorKind = 'sine' | 'triangle' | 'square' | 'sawtooth';
 
 /**
- * Action immédiate d'un choix (événement, faveur du parrain, spectacle) :
+ * Action immédiate d'un choix (faveur du parrain, spectacle) :
  * argent : gagne le revenu de tant de secondes ; perte : perd une part de l'argent (au plus tant de secondes de revenu) ;
  * clients : en fait venir (au hasard, ou ce client) ; paquet : un paquet de cartes gratuit ; pannes : des machines tombent en panne ;
  * reputation : points de Réputation ; tricheurs : des tricheurs entrent.
@@ -141,7 +143,7 @@ export type Action =
   | { code: 'reputation'; plus: number }
   | { code: 'tricheurs'; nombre: number };
 
-/** Une réponse possible à une demande (événement, faveur). */
+/** Une réponse possible à une demande (faveur du parrain). */
 export interface ChoixDef {
   texte: string;
   /** Ce qui se passe ensuite (affiché après le choix). */
@@ -154,17 +156,13 @@ export interface ChoixDef {
   faveur?: boolean;
 }
 
-/** Événement humoristique (evenements.json) ou faveur du parrain : un texte et des choix, jamais bloquant. */
+/** Faveur du parrain : un texte et des choix, jamais bloquant. */
 export interface DemandeDef {
   id: string;
   titre: string;
   texte: string;
   /** Icône (emoji). */
   icone?: string;
-  /** Salles où il peut arriver (absent = partout). */
-  lieux?: number[];
-  /** Chance relative d'être tiré. */
-  poids?: number;
   choix: ChoixDef[];
   /** Choix appliqué si le joueur ne répond pas à temps (numéro dans « choix »). */
   defaut: number;
@@ -215,18 +213,6 @@ export type MecaniqueDef =
       faveurs: DemandeDef[];
     }
   | {
-      type: 'pointe';
-      nom: string;
-      description: string;
-      /** Secondes entre deux heures de pointe, et durée de l'heure de pointe. */
-      periode: number;
-      duree: number;
-      effets: Effet[];
-      actions?: Action[];
-      textesDebut: string[];
-      textesFin: string[];
-    }
-  | {
       type: 'spectacle';
       nom: string;
       description: string;
@@ -239,7 +225,7 @@ export interface StaffDef {
   id: string;
   nom: string;
   description: string;
-  tache: 'ramasser' | 'distribuer' | 'reparer' | 'servir' | 'expulser' | 'gerer';
+  tache: 'ramasser' | 'distribuer' | 'reparer' | 'servir' | 'expulser';
   prix: number;
   /** Embauchable seulement à partir de cette salle (numéro de salles.json). */
   lieuMin?: number;
@@ -268,7 +254,7 @@ export interface NpcDef {
   description: string;
   /** Rareté affichée au joueur : calculée depuis le taux d'apparition (sauf si npc.json la force). */
   rarete: Rarete;
-  /** Numéros des lieux (1 = cave … 6 = Las Vegas) où il vient. */
+  /** Numéros des lieux (1 = cave … 5 = Las Vegas) où il vient. */
   lieux: number[];
   qualiteMin: number;
   /** Taux d'apparition (score) : sa chance de venir = son score ÷ somme des scores des clients du lieu. */
@@ -537,10 +523,8 @@ export interface Regles {
     /** Gains en plus par niveau au-delà du premier (0,5 = +50 %). */
     bonusParNiveau: number;
   };
-  evenements: {
-    /** Premier événement après tant de secondes dans un lieu, puis un tous les « intervalle » (entre min et max). */
-    premierApres: number;
-    intervalle: [number, number];
+  /** Demandes à choix (faveurs du parrain). */
+  demandes: {
     /** Secondes pour répondre (ensuite le choix par défaut s'applique). */
     delaiReponse: number;
     /** Secondes d'affichage du résultat. */
@@ -572,8 +556,6 @@ export interface Content {
   arbre: Record<string, NoeudDef>;
   /** Tenues du patron, de la première salle à la dernière (patron.json). */
   tenues: TenueDef[];
-  /** Événements humoristiques (evenements.json). */
-  evenements: Record<string, DemandeDef>;
   /** Textes de fin du voyage (fin.json). */
   fin: FinDef;
   /** Problèmes détectés au chargement (affichés au créateur, jamais bloquants). */
@@ -692,7 +674,7 @@ export interface EffetTemp {
 }
 
 export interface DemandeEnCours {
-  source: 'evenement' | 'parrain';
+  source: 'parrain';
   id: string;
   /** Secondes avant que le choix par défaut s'applique. */
   reste: number;
@@ -703,9 +685,9 @@ export interface DemandeEnCours {
 export interface MecaState {
   /** Fête : clients contents depuis la dernière fête. */
   jauge: number;
-  /** Secondes avant le prochain passage (parrain, heure de pointe) ou fin de la recharge (spectacle). */
+  /** Secondes avant le prochain passage (parrain) ou fin de la recharge (spectacle). */
   timer: number;
-  /** Secondes restantes de l'effet en cours (fête, heure de pointe, spectacle), 0 = rien en cours. */
+  /** Secondes restantes de l'effet en cours (fête, spectacle), 0 = rien en cours. */
   enCours: number;
   /** Spectacle en cours (id), ou faveur demandée en dernier. */
   dernier: string;
@@ -732,8 +714,6 @@ export interface Meta {
   totaux: Record<string, number>;
   /** Fin du voyage atteinte (moment s.time), et écran de fin déjà montré. */
   fin: { temps: number; vue: boolean } | null;
-  /** Priorités du gérant (dans l'ordre) et ce qu'il a le droit d'acheter. */
-  gerant: { priorites: string[]; actives: Record<string, boolean>; reserve: boolean };
 }
 
 /** Positions des personnages (x, y) : en cases du décor (32 px), avec virgules. */
@@ -782,20 +762,14 @@ export interface GameState {
   visites: Record<string, number>;
   /** Clients qui vont arriver à la suite (visites). « * » = un client du lieu au hasard. */
   fileArrivees: string[];
-  /** Effets temporaires en cours (fête, événement, faveur, spectacle…). */
+  /** Effets temporaires en cours (fête, faveur, spectacle…). */
   effets: EffetTemp[];
-  /** Demande en attente de réponse (événement ou faveur du parrain), ou null. */
+  /** Demande en attente de réponse (faveur du parrain), ou null. */
   demande: DemandeEnCours | null;
   /** Dernière réponse (affichée quelques secondes). */
   reponse: { titre: string; texte: string; reste: number } | null;
-  /** Secondes avant le prochain événement. */
-  prochainEvenement: number;
-  /** Derniers événements tirés (pour ne pas répéter). */
-  derniersEvenements: string[];
   /** État de la mécanique du lieu. */
   meca: MecaState;
-  /** Gérant : secondes avant sa prochaine décision, et ses derniers achats (pour l'affichage). */
-  gerant: { timer: number; journal: string[] };
   /** Ce qui se garde d'un lieu à l'autre. */
   meta: Meta;
   stats: {
@@ -818,15 +792,12 @@ export interface GameState {
     nbJackpots: number;
     grossesMises: number;
     nbGrossesMises: number;
-    /** Mécaniques des lieux et événements. */
+    /** Mécaniques des lieux. */
     fetes: number;
     faveurs: number;
     refus: number;
-    pointes: number;
     spectacles: number;
-    evenements: number;
     pourboires: number;
-    achatsGerant: number;
   };
 }
 
@@ -860,16 +831,14 @@ export type SimEvent =
   | { type: 'grosse-mise'; clientId: number; uid: number; amount: number }
   /** Le patron parle (bulle au-dessus de lui). */
   | { type: 'patron-dit'; text: string; mood: 'normal' | 'colere' }
-  /** Mécanique du lieu : début ou fin (fête, heure de pointe, spectacle), passage du parrain, cadeau. */
+  /** Mécanique du lieu : début ou fin (fête, spectacle), passage du parrain, cadeau. */
   | { type: 'meca'; quoi: 'debut' | 'fin' | 'parrain' | 'cadeau'; texte: string }
-  /** Une demande attend une réponse (événement, faveur). */
+  /** Une demande attend une réponse (faveur du parrain). */
   | { type: 'demande' }
   /** Réponse donnée à une demande (texte du résultat). */
   | { type: 'reponse'; titre: string; texte: string; bon: boolean }
   /** Pourboire laissé par un client. */
   | { type: 'pourboire'; clientId: number; amount: number }
-  /** Le gérant a acheté quelque chose. */
-  | { type: 'gerant'; texte: string }
   /** Dernier objectif atteint : la fin du voyage. */
   | { type: 'fin' }
   | { type: 'layout' };

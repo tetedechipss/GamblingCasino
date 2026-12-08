@@ -30,15 +30,8 @@
       "apparence": {"peau": "#f0c8a0", "cheveux": "#1a1418", "coiffure": "gomina", "habit": "costume", "haut": "#1e2440", "bas": "#1e2440", "motif": "fines-rayures", "chapeau": "feutre", "chapeauCouleur": "#2a2a30", "cravate": "#d8d8e0", "lunettes": "soleil"}
     },
     {
-      "id": "cigare",
-      "salle": 5,
-      "nom": "Smoking, haut-de-forme et cigare",
-      "description": "Le cigare est éteint. Il ne sait pas l'allumer, mais il le mâchouille avec classe.",
-      "apparence": {"peau": "#f0c8a0", "cheveux": "#1a1418", "coiffure": "gomina", "habit": "costume", "haut": "#16161c", "bas": "#16161c", "chapeau": "haut-de-forme", "chapeauCouleur": "#16161c", "cravate": "#111111", "moustache": "#1a1418", "cigare": true, "collier": "#f8d870", "lunettes": "soleil"}
-    },
-    {
       "id": "vegas",
-      "salle": 6,
+      "salle": 5,
       "nom": "Fourrure, haut-de-forme doré et dent en or",
       "description": "Un manteau en fourrure blanche, un chapeau en or, une dent en or. Le bon goût est resté dans la cave.",
       "apparence": {"peau": "#f0c8a0", "cheveux": "#1a1418", "coiffure": "gomina", "habit": "fourrure", "haut": "#f0ece0", "bas": "#1a1a22", "chapeau": "haut-de-forme", "chapeauCouleur": "#d8a838", "moustache": "#1a1418", "cigare": true, "dentOr": true, "collier": "#f8d870", "lunettes": "soleil"}

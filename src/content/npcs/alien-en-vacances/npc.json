@@ -2,7 +2,7 @@
   "id": "alien-en-vacances",
   "nom": "Alien en Vacances",
   "description": "A traversé trois galaxies pour un week-end en cave. Paie en monnaie bizarre.",
-  "lieux": [1, 2, 3, 4, 5, 6],
+  "lieux": [1, 2, 3, 4, 5],
   "qualiteMin": 1,
   "poids": 3,
   "budget": 80,

@@ -76,9 +76,8 @@
     "multPrix": 2.2,
     "bonusParNiveau": 0.5
   },
-  "evenements": {
-    "premierApres": 900,
-    "intervalle": [210, 300],
+  "demandes": {
+    "_aide": "Faveurs du parrain : secondes pour répondre (ensuite le choix par défaut s'applique), puis secondes d'affichage du résultat.",
     "delaiReponse": 30,
     "afficheResultat": 7
   }

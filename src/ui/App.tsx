@@ -9,7 +9,7 @@ import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
 import type { CarteDef, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, RareteCarte, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 import { FinScreen } from './Fin.tsx';
-import { DemandeCard, GerantPriorites, Spectacles, StatusColumn } from './Lieux.tsx';
+import { DemandeCard, Spectacles, StatusColumn } from './Lieux.tsx';
 
 export function App({ session }: { session: Session }) {
   useStore(session.version);
@@ -31,6 +31,7 @@ export function App({ session }: { session: Session }) {
       {panel === 'spectacles' && <Spectacles session={session} />}
       {import.meta.env.DEV && panel === 'test' && <DevTestMenu session={session} />}
       <AbsenceModal session={session} />
+      <RedemarrageModal session={session} />
       <PopupWindow session={session} />
       <FinScreen session={session} />
       <Toasts session={session} />
@@ -237,12 +238,15 @@ let lastShopTab: ShopTab = 'table';
 function Shop({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
-  const [tab, setTabState] = useState<ShopTab>(lastShopTab);
+  const zones = G.venueOf(s, c).zones.filter((z) => z.prix > 0);
+  // pas d'espace à acheter dans ce lieu (la cave) : pas d'onglet Emplacements
+  const tabs = zones.length ? SHOP_TABS : SHOP_TABS.filter((q) => q.id !== 'zones');
+  const [tabState, setTabState] = useState<ShopTab>(lastShopTab);
+  const tab: ShopTab = tabs.some((q) => q.id === tabState) ? tabState : 'table';
   const setTab = (t: ShopTab) => {
     lastShopTab = t;
     setTabState(t);
   };
-  const zones = G.venueOf(s, c).zones.filter((z) => z.prix > 0);
   const items = session.shopItems();
   const mult = G.decoMult(s, c);
   const card = (d: EquipmentDef) => {
@@ -312,7 +316,7 @@ function Shop({ session }: { session: Session }) {
   return (
     <Panel title="Boutique" onClose={() => session.panel.set('none')}>
       <div class="tabs shop-tabs" role="tablist">
-        {SHOP_TABS.map((o) => (
+        {tabs.map((o) => (
           <button role="tab" key={o.id} aria-selected={tab === o.id} class={tab === o.id ? 'on' : ''} onClick={() => setTab(o.id)} data-testid={`onglet-${o.id}`}>
             {o.label}
           </button>
@@ -337,7 +341,7 @@ function Shop({ session }: { session: Session }) {
           {items.filter((d) => d.categorie === 'deco').map(card)}
         </>
       )}
-      {tab === 'zones' && (zones.length ? <p class="hint">Agrandis la salle : plus de place pour les jeux et pour les clients qui se baladent.</p> : <p class="hint">Pas d'emplacement à acheter dans ce lieu.</p>)}
+      {tab === 'zones' && <p class="hint">Agrandis la salle : plus de place pour les jeux et pour les clients qui se baladent.</p>}
       {tab === 'zones' && zones.map((z) => {
         const owned = G.zoneOwned(s, z);
         const available = G.zoneAvailable(s, c, z);
@@ -350,7 +354,7 @@ function Shop({ session }: { session: Session }) {
               <p class="desc">{z.description}</p>
               <p class="stats">
                 {z.largeur}×{z.hauteur} cases
-                {!owned && !available && ' · achète d’abord une cave qui la touche'}
+                {!owned && !available && ' · achète d’abord un espace qui le touche'}
               </p>
             </div>
             {owned ? (
@@ -358,7 +362,7 @@ function Shop({ session }: { session: Session }) {
             ) : (
               <button
                 class={`buy ${can ? '' : 'disabled'}`}
-                onClick={() => (available ? session.buyZone(z.id) : session.toast('Achète d’abord une cave qui la touche', 'erreur'))}
+                onClick={() => (available ? session.buyZone(z.id) : session.toast('Achète d’abord un espace qui le touche', 'erreur'))}
                 data-testid={`zone-${z.id}`}
               >
                 {available ? formatMoney(z.prix) : '🔒'}
@@ -425,7 +429,6 @@ function Staff({ session }: { session: Session }) {
           </article>
         );
       })}
-      <GerantPriorites session={session} />
       <p class="hint">
         Sans employés, c'est toi qui fais tout : va sur le tapis vert derrière une table pour distribuer, reste à côté d'une machine en panne pour la
         réparer, passe près d'un client assoiffé pour le servir, ou reste un instant à côté d'un tricheur pour le mettre dehors.
@@ -1134,6 +1137,26 @@ function Options({ session }: { session: Session }) {
       )}
       <p class="hint small">Aucun argent réel, aucune publicité. Bon jeu, patron !</p>
     </Panel>
+  );
+}
+
+/** Ancienne partie d'avant les grandes retouches : on explique pourquoi une nouvelle partie commence. */
+function RedemarrageModal({ session }: { session: Session }) {
+  const open = useStore(session.redemarrage);
+  if (!open) return null;
+  const close = () => session.redemarrage.set(false);
+  return (
+    <div class="panel-backdrop center">
+      <section class="panel popup" role="dialog" aria-label="Nouvelle partie" data-testid="redemarrage">
+        <div class="popup-icon">🏚️</div>
+        <h2>Nouvelle partie !</h2>
+        <p>Le jeu a beaucoup changé : nouveaux lieux, salles redessinées, plus de gérant ni d'imprévus. Ton ancienne partie ne peut plus continuer, alors tu repars de la cave.</p>
+        <p class="hint">Ton ancienne partie n'est pas effacée : elle est gardée en copie sur cet appareil.</p>
+        <button class="big-action primary" onClick={close} data-testid="redemarrage-ok">
+          C'est parti !
+        </button>
+      </section>
+    </div>
   );
 }
 

@@ -36,10 +36,20 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   });
   page.on('pageerror', (e) => errors.push(`[exception] ${e.message}`));
 
-  await page.goto(URL);
-  await page.evaluate(() => localStorage.clear());
+  // une partie d'avant les grandes retouches (version 9) : gardée en copie, nouvelle partie avec un message
+  // (préparée depuis l'atelier : en quittant la page du jeu, celui-ci réenregistrerait sa propre partie par-dessus)
+  await page.goto(URL + 'atelier');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('cave-a-vegas/sauvegarde', JSON.stringify({ format: 1, savedAt: Date.now(), state: { version: 9, venueId: 'grande-ville', money: 123456 } }));
+  });
   await page.goto(URL + '?vitesse=8');
   await page.waitForSelector('[data-testid=money]');
+  if (!(await page.waitForSelector('[data-testid=redemarrage]', { timeout: 3000 }).catch(() => null))) errors.push('[test] pas de message de redémarrage pour une ancienne partie');
+  await page.screenshot({ path: `${OUT}/${name}-0-redemarrage.png` });
+  await page.click('[data-testid=redemarrage-ok]').catch(() => errors.push('[test] bouton du message de redémarrage introuvable'));
+  const copie = await page.evaluate(() => localStorage.getItem('cave-a-vegas/sauvegarde-avant-retouches'));
+  if (!copie?.includes('123456')) errors.push('[test] l’ancienne partie n’a pas été gardée en copie');
   await page.waitForTimeout(6000); // ~50 s de jeu accéléré
   await page.screenshot({ path: `${OUT}/${name}-1-debut.png` });
 
@@ -106,12 +116,19 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   };
   const earnedBefore = await page.evaluate(() => (window as unknown as Win).__session.state.stats.totalEarned);
   if (earnedBefore > 0) errors.push('[test] la table a rapporté sans croupier');
-  await walkTo(7.5, 11.5);
-  await walkTo(7.5, 6.4);
-  await walkTo(9.5, 6.4);
-  await walkTo(9.5, 6.75); // place du croupier : il s'y assoit
+  // chemin vers la place du croupier, à partir de la table de départ (en cases du décor)
+  const t0 = await page.evaluate(() => {
+    const e = (window as unknown as { __session: { state: { equipment: { x: number; y: number }[] } } }).__session.state.equipment[0]!;
+    return { x: e.x / 2, y: e.y / 2 };
+  });
+  const at = (dx: number, dy: number) => [t0.x + dx, t0.y + dy] as const;
+  await walkTo(...at(-0.5, 5));
+  await walkTo(...at(-0.5, -0.1));
+  await walkTo(...at(1.5, -0.1));
+  await walkTo(...at(1.5, 0.25)); // place du croupier : il s'y assoit
   const pos = await player();
-  if (Math.hypot(pos.x - 9.5, pos.y - 6.75) > 0.3) errors.push(`[test] le patron n'a pas atteint la place du croupier (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)})`);
+  const [cx, cy] = at(1.5, 0.25);
+  if (Math.hypot(pos.x - cx, pos.y - cy) > 0.3) errors.push(`[test] le patron n'a pas atteint la place du croupier (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)})`);
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/${name}-2-distribue.png` });
   const st = await page.evaluate(() => ({ ...(window as unknown as Win).__session.state.stats }));
@@ -146,18 +163,12 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(200);
   if ((await page.$('[data-testid=btn-annuler]')) !== null) await tap('[data-testid=btn-annuler]');
 
-  // Agrandir : acheter le cellier du voisin
+  // Dans la cave, rien à agrandir : pas d'onglet Emplacements
   await tap('[data-testid=btn-boutique]');
   await page.waitForTimeout(200);
-  await tap('[data-testid=onglet-zones]');
-  await page.evaluate(() => document.querySelector('[data-testid=zone-cellier]')?.scrollIntoView());
-  await page.waitForTimeout(200);
-  await page.screenshot({ path: `${OUT}/${name}-5-caves.png` });
-  await tap('[data-testid=zone-cellier]');
+  if (await page.$('[data-testid=onglet-zones]')) errors.push('[test] onglet Emplacements affiché dans la cave');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
-  const zones = await page.evaluate(() => (window as unknown as Win).__session.state.zones.join(','));
-  if (!zones.includes('cellier')) errors.push(`[test] cave voisine non achetée (${zones})`);
 
   // Employés : un croupier et le caissier
   await tap('[data-testid=btn-employes]');
@@ -170,7 +181,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.keyboard.press('Escape');
   const staff = await page.evaluate(() => (window as unknown as Win).__session.state.staff.map((m) => m.id).join(','));
   if (!staff.includes('croupier') || !staff.includes('caissier')) errors.push(`[test] embauches : ${staff}`);
-  await walkTo(7.5, 10.5);
+  await walkTo(...at(-0.5, 4));
   await page.waitForTimeout(5000);
   await page.screenshot({ path: `${OUT}/${name}-7-employes-au-travail.png` });
 
@@ -201,13 +212,16 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
 
   // Collection de clients
   await tap('[data-testid=btn-clients]');
-  await page.waitForTimeout(300);
+  // pause pendant la lecture : un client pourrait arriver entre les deux mesures
+  await page.evaluate(() => ((window as unknown as Win).__session.speed = 0));
+  await page.waitForTimeout(400);
   const count = (await page.textContent('[data-testid=collection-count]')) ?? '';
   const seen = await page.evaluate(() => Object.keys((window as unknown as Win).__session.state.seen).length);
   const total = readdirSync('src/content/npcs').filter((d) => existsSync(`src/content/npcs/${d}/npc.json`)).length;
   if (!count.includes(`${seen} / ${total}`)) errors.push(`[test] collection : « ${count} » alors que ${seen} clients ont été vus`);
   await page.screenshot({ path: `${OUT}/${name}-10-collection.png` });
   console.log(`${name} : ${count.trim()}`);
+  await page.evaluate(() => ((window as unknown as Win).__session.speed = 8));
   await page.keyboard.press('Escape');
 
   // ---------- Phase 3 ----------
@@ -252,12 +266,18 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
     const st = s.state;
     const c = s.content;
     st.money = 1e7;
+    // on range depuis une cave vide (sauf la table de départ) : la petite cave ne pardonne pas un rangement au hasard
+    st.equipment = st.equipment.slice(0, 1);
+    st.staff = st.staff.filter((m: { id: string }) => m.id !== 'croupier');
     for (const id of [...Array(16).fill('roulette'), ...Array(40).fill('machine-a-sous'), ...Array(40).fill('plante')]) {
       if (G.fill(st, c) >= c.venues.cave.remplissageDemenagement) break;
       const spot = P.packedPlacement(c, G.roomOf(st, c), st.equipment, id);
       if (spot) G.buy(st, c, spot);
     }
     st.money = 20000;
+    // un paquet gagné pendant ce temps ne doit pas passer devant la fenêtre du déménagement
+    s.paquetsVus = 999;
+    s.popup.set(null);
     s.emit([{ type: 'layout' }]);
   });
   await page.waitForTimeout(900);
@@ -287,7 +307,17 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(150);
   if (!(await page.$('[data-testid=buy-poker]'))) errors.push('[test] poker absent de la boutique de l’arrière-salle');
   await page.screenshot({ path: `${OUT}/${name}-16-boutique-arriere-salle.png` });
+  // Agrandir : l'arrière-salle a un espace à acheter
+  await page.evaluate(() => ((window as unknown as Any).__session.state.money += 20000));
+  await tap('[data-testid=onglet-zones]');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/${name}-5-espaces.png` });
+  await tap('[data-testid=zone-billard]');
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  const zones = await page.evaluate(() => (window as unknown as Win).__session.state.zones.join(','));
+  if (!zones.includes('billard')) errors.push(`[test] espace de l'arrière-salle non acheté (${zones})`);
+  await page.screenshot({ path: `${OUT}/${name}-16b-arriere-salle-agrandie.png` });
 
   // Jackpot : le casino paie (jamais sous 0), le patron hurle ; puis la garde-robe (nouvelle tenue après le déménagement)
   const jp = await page.evaluate(async () => {
@@ -311,6 +341,30 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   if (!(await page.$('[data-testid=tenue-chemise].worn'))) errors.push('[test] garde-robe : la tenue « chemise » devrait être portée dans l’arrière-salle');
   await page.screenshot({ path: `${OUT}/${name}-18-garde-robe.png` });
   await page.keyboard.press('Escape');
+
+  // Chaque lieu : la caméra s'adapte à la taille de la salle (et suit le patron dans un casino agrandi)
+  for (const n of [3, 4, 5]) {
+    await page.evaluate(async (num) => {
+      const P = await import('/src/sim/progression.ts' as string);
+      const s = (window as unknown as Any).__session;
+      const v = Object.values(s.content.venues as Record<string, { id: string; numero: number }>).find((q) => q.numero === num)!;
+      s.replaceState(P.arriverDirectement(s.state, s.content, v.id));
+    }, n);
+    await page.waitForTimeout(1500);
+    await closePopup();
+    await page.screenshot({ path: `${OUT}/${name}-20-lieu-${n}.png` });
+  }
+  // Las Vegas agrandi au maximum : la caméra suit le patron, à un zoom confortable
+  await page.evaluate(() => {
+    const s = (window as unknown as Any).__session;
+    s.state.zones = s.content.venues['las-vegas'].zones.map((z: { id: string }) => z.id);
+    s.emit([{ type: 'layout' }]);
+  });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/${name}-21-vegas-agrandi.png` });
+  await walkTo(14.5, 9);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/${name}-22-vegas-agrandi-en-haut.png` });
 
   // Fluidité (images par seconde)
   const fps = await page.evaluate(async () => {
@@ -355,6 +409,7 @@ async function atelier(browser: Browser): Promise<string[]> {
   try {
     const t0 = Date.now();
     await page.goto(URL + 'atelier');
+    await page.waitForSelector('.entry'); // liste chargée (sinon l'atelier pourrait encore ouvrir un autre client)
     await page.click('[data-testid=nouveau]');
     await page.fill('[data-testid=champ-nom]', 'Vérif Atelier Bonhomme');
     await page.fill('[data-testid=champ-description]', 'Créé par la vérification automatique.');

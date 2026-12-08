@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Session } from '../src/app/session.ts';
+import { OLD_SAVE_KEY, Session } from '../src/app/session.ts';
+import { createGame } from '../src/sim/game.ts';
+import { serialize } from '../src/sim/save.ts';
 import { content } from './helpers.ts';
 
 function placing(s: Session) {
@@ -39,5 +41,38 @@ describe('aménagement (partie en cours)', () => {
     const e = s.state.equipment.find((q) => q.uid === uid)!;
     expect([e.x, e.y]).toEqual([a.x - 2, a.y]);
     expect(s.build.get().mode).toBe('select');
+  });
+});
+
+/** Stockage en mémoire, comme localStorage. */
+function memoire(init: Record<string, string> = {}): Storage {
+  const m = new Map(Object.entries(init));
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+
+describe('partie d’avant les retouches', () => {
+  it('est gardée en copie (jamais effacée), une nouvelle partie commence avec un message', () => {
+    const ancienne = createGame(content, 7);
+    ancienne.money = 4242;
+    const texte = serialize({ ...ancienne, version: 9 }, 1000);
+    const st = memoire({ 'cave-a-vegas/sauvegarde': texte });
+    const s = new Session(content, st);
+    expect(s.redemarrage.get()).toBe(true);
+    expect(s.state.money).not.toBe(4242);
+    expect(st.getItem(OLD_SAVE_KEY)).toBe(texte);
+    // la copie n'est jamais écrasée par une autre
+    s.saveNow();
+    const s2 = new Session(content, st);
+    expect(s2.redemarrage.get()).toBe(false);
+    expect(st.getItem(OLD_SAVE_KEY)).toBe(texte);
   });
 });

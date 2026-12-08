@@ -81,7 +81,6 @@ export function demenager(s: GameState, c: Content, traitId: string | null, ev: 
     arriveeLieu: s.time,
     historique: [...s.meta.historique, { lieu: s.venueId, duree: s.time - s.meta.arriveeLieu, gagne: s.stats.totalEarned }],
     totaux: addTotaux(s.meta.totaux, s.stats),
-    gerant: { ...s.meta.gerant, priorites: [...s.meta.gerant.priorites], actives: { ...s.meta.gerant.actives } },
   };
   const m = modsOf(n, c);
   n.money = st.next.argentDepart + Math.round(m.argentDepart * st.next.multiplicateur);

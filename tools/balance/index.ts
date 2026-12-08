@@ -183,7 +183,7 @@ if (VOYAGE) {
   const hm = (t: number | undefined) => (t === undefined ? '—' : `${Math.floor(t / 3600)} h ${String(Math.round((t % 3600) / 60)).padStart(2, '0')}`);
   const mn = (t: number | undefined) => (t === undefined ? '—' : `${Math.round(t / 60)} min`);
   console.log(`\nVOYAGE COMPLET — ${N} parties (stratégies ${STRATS.join(', ')}), médianes\n`);
-  console.log('Lieu'.padEnd(26) + 'Arrivée'.padEnd(10) + 'Durée'.padEnd(10) + 'Automatisé'.padEnd(12) + 'Gérant'.padEnd(10) + 'Prêt à partir'.padEnd(15) + 'Creux max'.padEnd(11) + 'Revenu au départ');
+  console.log('Lieu'.padEnd(26) + 'Arrivée'.padEnd(10) + 'Durée'.padEnd(10) + 'Automatisé'.padEnd(12) + 'Prêt à partir'.padEnd(15) + 'Creux max'.padEnd(11) + 'Revenu au départ');
   const venues = Object.values(c.venues).sort((a, b) => a.numero - b.numero);
   let autoPrec = Infinity;
   const verdictsV: string[] = [];
@@ -199,7 +199,6 @@ if (VOYAGE) {
         hm(arrivee).padEnd(10) +
         mn(duree).padEnd(10) +
         mn(auto).padEnd(12) +
-        mn(med((l) => (l.gerant !== undefined ? l.gerant - l.arrivee : undefined))).padEnd(10) +
         mn(med((l) => (l.pret !== undefined ? l.pret - l.arrivee : undefined))).padEnd(15) +
         `${Math.round(creux ?? 0)} s`.padEnd(11) +
         `${formatMoney(med((l) => l.revenu) ?? 0)}/s` +
@@ -211,9 +210,10 @@ if (VOYAGE) {
     }
     if (creux !== undefined && creux > 120) verdictsV.push(`✘ ${v.nom} : ${Math.round(creux)} s d'affilée sans rien à acheter ni à choisir`);
   }
-  const vegas = median(res.map((r) => r.jalons.lieux[6]?.arrivee).filter((x): x is number => x !== undefined));
+  const dernier = Math.max(...venues.map((v) => v.numero));
+  const vegas = median(res.map((r) => r.jalons.lieux[dernier]?.arrivee).filter((x): x is number => x !== undefined));
   const fin = median(res.map((r) => r.jalons.fin).filter((x): x is number => x !== undefined));
-  verdictsV.unshift(`${vegas !== undefined && vegas >= 8 * 3600 && vegas <= 12 * 3600 ? '✔' : '✘'} Arrivée à Las Vegas : ${hm(vegas)} (objectif 8 à 12 h)`);
+  verdictsV.unshift(`${vegas !== undefined && vegas >= 6 * 3600 && vegas <= 9 * 3600 ? '✔' : '✘'} Arrivée à Las Vegas : ${hm(vegas)} (objectif 6 à 9 h)`);
   console.log(`\nFin du voyage (dernier objectif) : ${hm(fin)}`);
   for (const v of verdictsV) console.log('  ' + v);
 }

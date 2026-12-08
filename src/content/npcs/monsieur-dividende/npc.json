@@ -2,7 +2,7 @@
   "id": "monsieur-dividende",
   "nom": "Monsieur Dividende",
   "description": "Il ne joue pas : il « diversifie son portefeuille ».",
-  "lieux": [3, 4, 5, 6],
+  "lieux": [3, 4, 5],
   "qualiteMin": 2,
   "poids": 4,
   "budget": 250,

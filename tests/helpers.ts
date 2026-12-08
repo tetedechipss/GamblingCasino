@@ -21,7 +21,32 @@ import {
 import type { Content, GameState } from '../src/sim/types.ts';
 import { packedPlacement } from '../tools/balance/packing.ts';
 
-export const content: Content = loadContent();
+/** Le vrai contenu du jeu (lieux tels que le joueur les voit). */
+export const vraiContenu: Content = loadContent();
+
+/**
+ * Cave d'essai pour les tests de mécanique (placement, chemins, clients, cartes…) : l'ancienne cave de 20 × 13 cases,
+ * avec 5 caves voisines. Les tests ne dépendent ainsi pas du dessin des lieux, qui change d'un lot à l'autre.
+ * Les tests qui vérifient les vrais lieux utilisent `vraiContenu`.
+ */
+const CAVE_ESSAI = {
+  largeur: 20,
+  hauteur: 13,
+  entree: 9,
+  allees: [[9, 12], [9, 11]] as [number, number][],
+  zones: [
+    { id: 'cave', nom: 'La cave', description: '', x: 5, y: 6, largeur: 10, hauteur: 7, prix: 0 },
+    { id: 'cellier', nom: 'Le cellier', description: '', x: 0, y: 6, largeur: 5, hauteur: 7, prix: 250 },
+    { id: 'chaufferie', nom: 'La chaufferie', description: '', x: 15, y: 6, largeur: 5, hauteur: 7, prix: 500 },
+    { id: 'cave-a-vin', nom: 'La cave à vin', description: '', x: 5, y: 0, largeur: 10, hauteur: 6, prix: 900 },
+    { id: 'reserve', nom: 'La réserve', description: '', x: 0, y: 0, largeur: 5, hauteur: 6, prix: 1500 },
+    { id: 'galerie', nom: 'La galerie', description: '', x: 15, y: 0, largeur: 5, hauteur: 6, prix: 2500 },
+  ],
+  equipementsDepart: [{ id: 'blackjack', x: 16, y: 13, rot: 0 as const }],
+};
+
+/** Contenu des tests de mécanique : le vrai contenu, avec la cave d'essai à la place de la cave. */
+export const content: Content = { ...vraiContenu, venues: { ...vraiContenu.venues, cave: { ...vraiContenu.venues['cave']!, ...CAVE_ESSAI } } };
 /** Objectif « Remplis la cave » (lu dans objectives.json). */
 export const FILL_GOAL = (content.objectives.find((o) => o.type === 'remplissage') as { cible: number } | undefined)?.cible ?? 0.6;
 

@@ -5,6 +5,7 @@ import {
   bringFriend,
   buy,
   buyZone,
+  createGame,
   darkEnough,
   collect,
   dealerSpot,
@@ -30,7 +31,7 @@ import {
 } from '../src/sim/game.ts';
 import type { Content, GameState, SimEvent } from '../src/sim/types.ts';
 import { formatMoney, formatNumber } from '../src/sim/format.ts';
-import { autoPlay, content, newGame } from './helpers.ts';
+import { autoPlay, content, newGame, vraiContenu } from './helpers.ts';
 import { jouer } from '../tools/balance/bot.ts';
 
 const c = content;
@@ -324,7 +325,8 @@ describe('rythme (joueur automatique de npm run balance)', () => {
       const a = xs.map((x) => x ?? Infinity).sort((p, q) => p - q);
       return a[Math.floor(a.length / 2)]!;
     };
-    const parties = [1000, 8919, 16838].map((seed) => jouer(newGame(seed), c, { strategie: 'equilibre', duree: 45 * 60, stopApresDemenagement: true }).jalons);
+    // sur les vrais lieux (pas la cave d'essai des autres tests)
+    const parties = [1000, 8919, 16838].map((seed) => jouer(createGame(vraiContenu, seed), vraiContenu, { strategie: 'equilibre', duree: 45 * 60, stopApresDemenagement: true }).jalons);
     console.log('Rythme :', parties.map((j) => [j.premierAchat, j.premierEmploye, j.automatise, j.cavePleine, j.demenagement].map((t) => (t === undefined ? '—' : Math.round(t)))));
     for (const j of parties) expect(j.premierAchat ?? Infinity).toBeLessThan(30);
     // le premier croupier coûte 80 $ (choix du créateur) : on l'embauche vers 1 min 30

@@ -15,6 +15,8 @@ const SAVE_KEY = 'cave-a-vegas/sauvegarde';
 /** Menu de test (sur l'ordinateur du créateur seulement) : sauvegarde à part, la vraie partie n'est jamais touchée. */
 export const TEST_SAVE_KEY = 'cave-a-vegas/sauvegarde-test';
 const BAD_SAVE_KEY = 'cave-a-vegas/sauvegarde-illisible';
+/** Partie d'avant les grandes retouches (lieux, gérant, événements) : gardée en copie, jamais effacée. */
+export const OLD_SAVE_KEY = 'cave-a-vegas/sauvegarde-avant-retouches';
 const SETTINGS_KEY = 'cave-a-vegas/options';
 
 export interface Settings {
@@ -69,6 +71,8 @@ export class Session {
   readonly popup = new Store<Popup>(null);
   /** Écran de fin du voyage (Las Vegas) ouvert. */
   readonly fin = new Store(false);
+  /** Fenêtre « Nouvelle partie » : l'ancienne partie venait d'avant les grandes retouches (gardée en copie). */
+  readonly redemarrage = new Store(false);
   /** L'onglet Cartes ouvre le paquet tout de suite (bouton « Ouvrir » de la fenêtre du paquet). */
   ouvrirPaquet = false;
   /** Paquets déjà annoncés par la fenêtre (on n'annonce que les nouveaux). */
@@ -202,7 +206,7 @@ export class Session {
   private checkPopups(): void {
     const paquets = this.paquets();
     if (paquets < this.paquetsVus) this.paquetsVus = paquets;
-    if (this.popup.get() || this.panel.get() !== 'none' || this.build.get().mode !== 'off' || this.absence.get()) return;
+    if (this.popup.get() || this.panel.get() !== 'none' || this.build.get().mode !== 'off' || this.absence.get() || this.redemarrage.get()) return;
     const s = this.state;
     if (!s.demenagementPropose && moveStatus(s, this.content).ok) {
       s.demenagementPropose = true;
@@ -521,7 +525,7 @@ export class Session {
     this.notify();
   }
 
-  // ---------- Événements, faveurs, spectacles ----------
+  // ---------- Faveurs du parrain, spectacles ----------
 
   answerDemande(index: number): void {
     const ev: SimEvent[] = [];
@@ -590,8 +594,16 @@ export class Session {
         return r.state;
       }
       // On ne détruit jamais une sauvegarde : on la met de côté.
-      this.safeSet(this.saveKey === SAVE_KEY ? BAD_SAVE_KEY : `${this.saveKey}-illisible`, text);
-      queueMicrotask(() => this.toast(`Sauvegarde illisible (${r.error}). Nouvelle partie lancée, l'ancienne est mise de côté.`, 'erreur'));
+      if (r.tropAncienne) {
+        // partie d'avant les grandes retouches : copie gardée (sans écraser une copie déjà faite), puis message
+        const key = this.saveKey === SAVE_KEY ? OLD_SAVE_KEY : `${this.saveKey}-avant-retouches`;
+        if (this.safeGet(key) === null) this.safeSet(key, text);
+        else this.safeSet(`${key}-${Date.now()}`, text);
+        this.redemarrage.set(true);
+      } else {
+        this.safeSet(this.saveKey === SAVE_KEY ? BAD_SAVE_KEY : `${this.saveKey}-illisible`, text);
+        queueMicrotask(() => this.toast(`Sauvegarde illisible (${r.error}). Nouvelle partie lancée, l'ancienne est mise de côté.`, 'erreur'));
+      }
     }
     return G.createGame(this.content, (Date.now() ^ (Math.random() * 1e9)) | 0);
   }

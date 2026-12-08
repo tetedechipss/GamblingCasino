@@ -2,7 +2,7 @@
   "id": "don-cannelloni",
   "nom": "Don Cannelloni",
   "description": "On ne lui refuse rien. Surtout pas une chaise.",
-  "lieux": [4, 5, 6],
+  "lieux": [4, 5],
   "qualiteMin": 3,
   "poids": 3,
   "budget": 400,

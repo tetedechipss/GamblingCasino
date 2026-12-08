@@ -10,6 +10,7 @@ Jeu web de gestion de casino en pixel art (Phaser 4 + Preact + TypeScript strict
 - `npm run build` : vérification des types puis version en ligne dans `dist/`
 - `npm run check` : avec `npm run dev` lancé, joue dans Chromium (PC + téléphone horizontal) puis crée/teste/supprime un client dans l'atelier, captures dans `test-results/`
 - `npm run balance` : joueur automatique, 8 parties × 5 stratégies jusqu'au premier déménagement, puis force de chaque carte (≈ 7 min ; `-- --rapide` ≈ 3 min, `-- --cartes=0` sans les cartes)
+- `node tools/remplissage.ts` : remplissage maximum de la salle de départ de chaque lieu (rangement automatique serré)
 - `npm run art` : génère les images provisoires manquantes, dont les `sprite.png` des clients qui ont une `apparence` (`-- --force` pour tout recréer)
 
 ## Architecture
@@ -29,7 +30,7 @@ Phaser 4 (pas 3) : vérifier l'API dans `node_modules/phaser/types` ou `node_mod
 ## Règles à ne jamais enfreindre
 
 1. Le joueur gère, il ne parie jamais : ni mise, ni mini-jeu de casino, ni tirage de cartes ou de rouleaux affiché. Les équipements rapportent un revenu calculé ; seules exceptions (décision du créateur après la phase 3) : les **jackpots** (le casino perd une somme) et les **gros gains** (un client mise gros, le casino gagne), au hasard, avec leurs chances affichées au joueur (boutique, collection), jamais pendant l'absence.
-2. Aucun argent réel, ni achat intégré, ni publicité, ni loot box (les paquets de cartes sont gratuits, gagnés en jouant). Le hasard ne sert qu'aux arrivées de clients, aux événements, aux cartes bonus gratuites, aux jackpots et aux gros gains.
+2. Aucun argent réel, ni achat intégré, ni publicité, ni loot box (les paquets de cartes sont gratuits, gagnés en jouant). Le hasard ne sert qu'aux arrivées de clients, aux faveurs du parrain, aux cartes bonus gratuites, aux jackpots et aux gros gains.
 3. Pas de faillite : l'argent ne descend jamais sous 0 et l'absence du joueur n'est jamais punie.
 4. Tout le contenu est dans des fichiers de données, pas dans le code.
 5. Chaque action fonctionne au tactile comme à la souris (boutons ≥ 44 px).

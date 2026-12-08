@@ -165,12 +165,12 @@ describe('sauvegarde de la progression', () => {
     expect(back.state.meta.arbre).toEqual({ 'bas-de-laine': 2 });
     expect(back.state.meta.historique).toHaveLength(1);
   });
-  it('une sauvegarde v5 (sans « meta ») se charge', () => {
+  it('une sauvegarde sans « meta » se charge (meta neuve)', () => {
     const s = newGame() as unknown as Record<string, unknown>;
     delete s['meta'];
-    s['version'] = 5;
     const back = deserialize(JSON.stringify({ format: 1, savedAt: 0, state: s }), c);
     expect(back.ok).toBe(true);
     if (back.ok) expect(back.state.meta.reputation).toBe(0);
   });
+
 });

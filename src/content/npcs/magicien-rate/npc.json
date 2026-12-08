@@ -2,7 +2,7 @@
   "id": "magicien-rate",
   "nom": "Le Grand Zapatini",
   "description": "Magicien de cabaret au chômage. Ses tours ratent tous, mais les clients autour de lui rigolent tellement qu'ils en oublient de partir.",
-  "lieux": [6],
+  "lieux": [5],
   "qualiteMin": 3,
   "poids": 4,
   "budget": 120,

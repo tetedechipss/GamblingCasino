@@ -2,7 +2,7 @@
   "id": "cheikh-al-fortuna",
   "nom": "Cheikh Al-Fortuna",
   "description": "A voulu acheter le casino. Puis la ville. Puis il a préféré jouer.",
-  "lieux": [5, 6],
+  "lieux": [5],
   "qualiteMin": 4,
   "poids": 2,
   "budget": 1500,

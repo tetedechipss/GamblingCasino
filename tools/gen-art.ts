@@ -90,9 +90,6 @@ out(`${A}/equipment/baccara.png`, L.baccara);
 outSet('machine-coffre', L.machineCoffre);
 out(`${A}/equipment/piano_0.png`, L.pianoFront);
 out(`${A}/equipment/piano_1.png`, L.pianoSide);
-for (const v of [0, 1, 2]) out(`${A}/tiles/marble_floor_${v}.png`, () => L.marbleFloor(v));
-out(`${A}/tiles/city_wall.png`, L.cityWall);
-out(`${A}/tiles/spot.png`, L.spot);
 out(`${A}/equipment/sic-bo.png`, L.sicBo);
 outSet('machine-gratte-ciel', L.machineGratteCiel);
 out(`${A}/equipment/fontaine_0.png`, L.fontaine);
@@ -136,10 +133,6 @@ const videur: CharSpec = {
   peau: '#8a5a3a', coiffure: 'chauve', habit: 'cuir', haut: '#1a1a1a', bas: '#22222a',
   lunettes: 'soleil', collier: '#d8d8e0',
 };
-const gerant: CharSpec = {
-  peau: '#e0b48c', cheveux: '#6a6a72', coiffure: 'degarni', habit: 'costume', haut: '#4a4a58', bas: '#3a3a46',
-  cravate: '#2a6aa8', lunettes: 'rondes', accessoire: 'calculatrice',
-};
 const fallback: CharSpec = {
   peau: '#9a96a8', coiffure: 'chauve', haut: '#6a6678', bas: '#4a4658', pointInterrogation: true,
 };
@@ -149,7 +142,6 @@ out(`${A}/characters/croupier.png`, () => drawSheet(croupier));
 out(`${A}/characters/bricoleur.png`, () => drawSheet(bricoleur));
 out(`${A}/characters/serveur.png`, () => drawSheet(serveur));
 out(`${A}/characters/videur.png`, () => drawSheet(videur));
-out(`${A}/characters/gerant.png`, () => drawSheet(gerant));
 out(`${A}/characters/fallback.png`, () => drawSingle(fallback));
 
 // Tenues du patron (src/content/patron.json) : une planche par tenue.

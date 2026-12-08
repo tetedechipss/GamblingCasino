@@ -219,3 +219,37 @@ Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, géran
 - [x] Les statistiques des lieux quittés sont additionnées à chaque déménagement (`meta.totaux`)
 - [x] Pas de « nouvelle partie + » (phase 5)
 - [x] Menu de test : « Voir l'écran de fin »
+
+# Retouches après la phase 4
+
+Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
+
+| Lot | Contenu | État |
+|---|---|---|
+| 1 | Nettoyage, lieux et caméra | fait |
+| 2 | Boutique en icônes, lieux 1 et 2 | à faire |
+| 3 | Lieux 3, 4 et 5 | à faire |
+| 4 | Boissons et serveurs | à faire |
+| 5 | Spectacles et mariage | à faire |
+| 6 | Cartes, collection et atelier | à faire |
+| 7 | Équilibrage final | à faire |
+
+## Lot 1 — Nettoyage, lieux et caméra
+
+- [x] **Gérant supprimé** : employé, menu des priorités, journal, son, image, objectif, statistique de fin, menu de test, simulateur d'équilibrage.
+- [x] **Événements aléatoires supprimés** (les 19 de `evenements.json`, le fichier n'existe plus) avec l'objectif et la statistique « imprévus ». Aucune carte, trait ou nœud de l'arbre n'en dépendait. Gardés : pannes, tricheurs, fête, faveurs du parrain, spectacles. L'**heure de pointe** du lieu 5 (grande ville), qui revenait au hasard, est partie avec ce lieu. `regles.json` → `demandes` règle maintenant seulement les faveurs du parrain (temps pour répondre, durée du résultat).
+- [x] **Ancien lieu 5 (grande ville) supprimé.** Las Vegas devient le lieu 5, le dernier. Ses clients viennent maintenant à Las Vegas (`lieux` des `npc.json`). Ses jeux (sic-bo, fontaine, gratte-ciel) se vendent à Las Vegas en attendant le lot 3. Le lieu 3 s'appelle « Salle des fêtes » (`salles.json`). Objectifs retirés : déménager au Métropole, sic-bo, heures de pointe, fontaine, cave voisine (il n'y a plus d'espace dans la cave) ; ajouté : « Ouvre un nouvel espace » (arrière-salle). Dernier objectif : gagner 1,5 milliard à Las Vegas.
+- [x] **Lieux revus** (`venues.json`, chiffres de départ, l'équilibrage viendra au lot 7) :
+
+| Lieu | Salle de départ | Espaces à acheter | Multiplicateur | Étoiles max | Bail |
+|---|---|---|---|---|---|
+| 1 Cave | 9 × 6 | aucun (pas d'onglet dans la boutique) | ×1 | 1 | — |
+| 2 Arrière-salle | 10 × 6 | 1 (billard) | ×3 | 2 | 9 000 $ |
+| 3 Salle des fêtes | 11 × 7 | 2 (vestiaire, cuisine) | ×10 | 3 | 800 000 $ |
+| 4 Ville mafieuse | 11 × 7 | 3 (salon, bar à cigares, coffres) | ×35 | 4 | 16 M$ |
+| 5 Las Vegas | 11 × 7 | 4 (buffet, piscine, suite, toit) | ×150 | 5 | 140 M$ |
+
+- [x] **Caméra** : chaque lieu dit combien de cases on voit en hauteur (`camera.casesVisibles` dans `venues.json` : 7 dans la cave, 8 dans l'arrière-salle, 10,5 ensuite). Petite salle = gros plan ; salle plus grande = vue plus large ; quand le casino est agrandi, la caméra suit le patron à ce même zoom. Le mode Aménager recule d'un cran. Vérifié sur les captures PC et téléphone horizontal.
+- [x] **Remplissage pour déménager** : compté seulement sur la salle de départ (les espaces achetés ne comptent pas). Mesuré avec un rangement automatique très serré (`node tools/remplissage.ts`) : au mieux 63 à 70 % dans la cave, 66 à 72 % dans l'arrière-salle, 65 à 71 % dans les lieux 3 à 5. **80 % n'est pas atteignable** (chaque place doit rester accessible depuis l'entrée), donc le seuil reste à **60 %**. Les tapis n'existent pas encore : ils seront exclus du calcul quand ils arriveront (lot 2 ou 3), et la mesure sera refaite avec les nouveaux objets.
+- [x] **Sauvegardes** : version 10. Une partie plus ancienne n'est pas chargée : elle est copiée telle quelle dans le navigateur (clé `cave-a-vegas/sauvegarde-avant-retouches`) et un message explique le redémarrage. Pour les lots suivants, les sauvegardes seront converties.
+- [x] Atelier PNJ : corrigé un bug où cliquer très vite sur « Nouveau » rouvrait le premier client de la liste.

@@ -23,7 +23,7 @@ const SIT_RAISE = 3;
 const BASE = import.meta.env.BASE_URL;
 const PLAYER_SPEED = 3.6; // cases par seconde
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
-/** Nombre de cases visibles en hauteur (plus petit = plus zoomé). */
+/** Cases visibles en hauteur si le lieu ne dit rien (venues.json → camera.casesVisibles ; plus petit = plus zoomé). */
 const TILES_VISIBLE = 7;
 /** Clients dessinés au plus (performance, téléphone compris) : les autres restent simulés sans être affichés. */
 const MAX_CLIENTS_VISIBLES = 60;
@@ -119,6 +119,8 @@ export class RoomScene extends Phaser.Scene {
   private decor: Phaser.GameObjects.GameObject[] = [];
   private glows: Phaser.GameObjects.Image[] = [];
   private decorSig = '';
+  /** Lieu pour lequel le zoom a été calculé. */
+  private cameraVenue = '';
   private pendingEvents: SimEvent[] = [];
   private camX = 0;
   private camY = 0;
@@ -479,6 +481,8 @@ export class RoomScene extends Phaser.Scene {
   update(_time: number, deltaMs: number): void {
     const dt = deltaMs / 1000;
     const s = this.session;
+    // nouveau lieu : le zoom dépend de la taille de sa salle de départ
+    if (this.cameraVenue !== s.state.venueId) this.layoutCamera();
     if (this.decorSig !== this.roomSig()) this.buildRoom();
     // Patron
     const dir = this.controls.direction();
@@ -903,14 +907,6 @@ export class RoomScene extends Phaser.Scene {
         else this.floatText(`${e.texte} : −${formatMoney(-e.amount)}`, this.player.sprite.x, this.player.sprite.y - 34, '#ff8a8a');
         sfx.coin();
         break;
-      case 'gerant': {
-        // petit « ✔ achat » au-dessus du gérant (le détail est dans le menu Employés)
-        const m = this.session.state.staff.find((q) => q.id === 'gerant');
-        const v = m && this.chars.get(`s${m.uid}`);
-        if (v) this.floatText(`✔ ${e.texte.replace(/^Le gérant /, '')}`, v.sprite.x, v.sprite.y - 34, '#9af0c0');
-        sfx.gerant();
-        break;
-      }
       case 'pourboire': {
         const v = this.chars.get(`c${e.clientId}`);
         if (v) this.coinsTo(v.sprite.x, v.sprite.y - 14, this.player, e.amount, true);
@@ -1519,10 +1515,18 @@ export class RoomScene extends Phaser.Scene {
 
   // ---------- Caméra ----------
 
+  /**
+   * Zoom entier (pixel art net), réglé par lieu dans venues.json (camera.casesVisibles) selon la taille de la salle de départ :
+   * petite salle (cave) = zoom fort qui suit le patron ; salle de 11 × 7 = on la voit presque entière.
+   * Casino agrandi : même zoom, et la caméra suit le patron d'une pièce à l'autre au lieu de tout montrer.
+   */
   layoutCamera(): void {
     const building = this.session.build.get().mode !== 'off';
     const H = this.scale.height;
-    const near = Math.max(1, Math.round(H / (T * TILES_VISIBLE)));
+    const v = this.venue();
+    this.cameraVenue = v.id;
+    const rows = v.camera?.casesVisibles ?? TILES_VISIBLE;
+    const near = Math.max(1, Math.round(H / (T * rows)));
     // En aménagement, on recule d'un cran pour voir plus large.
     this.zoomLevel = building ? Math.max(1, near - 1) : near;
     const dpr = (this.game.registry.get('dpr') as number) || 1;

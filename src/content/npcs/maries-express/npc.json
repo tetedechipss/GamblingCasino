@@ -2,7 +2,7 @@
   "id": "maries-express",
   "nom": "Les Mariés Express",
   "description": "Ils se sont rencontrés il y a deux heures, mariés il y a vingt minutes. Ils invitent tout le monde à leur fête, y compris des inconnus.",
-  "lieux": [6],
+  "lieux": [5],
   "qualiteMin": 3,
   "poids": 5,
   "budget": 260,

@@ -23,10 +23,12 @@ export interface RawContent {
   traits?: unknown;
   arbre?: unknown;
   patron?: unknown;
-  evenements?: unknown;
   fin?: unknown;
   npcs: RawNpc[];
 }
+
+/** Numéro du dernier lieu (Las Vegas), comme dans salles.json. */
+export const DERNIER_LIEU = 5;
 
 export const FIN_PAR_DEFAUT: FinDef = { titre: 'Fin du voyage', sousTitre: '', lignes: [], conclusion: [], titres: [] };
 
@@ -42,7 +44,7 @@ export const REGLES_PAR_DEFAUT: Regles = {
   grosseMise: { multBudget: 6, apres: [3, 10], duree: 7, ko: 3, attenteSol: 30, vitesseSortie: 0.5, courseePatron: 7, vitessePatron: 7.2 },
   horsLigne: { part: 0.5, heuresMax: 8, arrierePlanMinutes: 5, lissage: 120 },
   niveaux: { niveauMax: 6, prix: 2.5, multPrix: 2.2, bonusParNiveau: 0.5 },
-  evenements: { premierApres: 300, intervalle: [210, 300], delaiReponse: 30, afficheResultat: 7 },
+  demandes: { delaiReponse: 30, afficheResultat: 7 },
 };
 
 /** Fusionne regles.json avec les valeurs par défaut (une rubrique oubliée ne casse rien). */
@@ -115,12 +117,12 @@ export function validateNpc(raw: RawNpc): { npc: NpcDef | null; errors: string[]
   let lieux: number[] = [];
   if (j['lieux'] !== undefined) {
     const l = j['lieux'];
-    if (!Array.isArray(l) || !l.length || l.some((n) => !Number.isInteger(n) || n < 1 || n > 6))
-      errors.push(`${where} : « lieux » doit être une liste de numéros de lieux entre 1 et 6, par exemple [1, 2].`);
+    if (!Array.isArray(l) || !l.length || l.some((n) => !Number.isInteger(n) || n < 1 || n > DERNIER_LIEU))
+      errors.push(`${where} : « lieux » doit être une liste de numéros de lieux entre 1 et ${DERNIER_LIEU}, par exemple [1, 2].`);
     else lieux = [...new Set(l as number[])].sort((a, b) => a - b);
   } else {
-    const min = num('lieuMin', 1, 6, 1);
-    for (let n = Math.round(min); n <= 6; n++) lieux.push(n);
+    const min = num('lieuMin', 1, DERNIER_LIEU, 1);
+    for (let n = Math.round(min); n <= DERNIER_LIEU; n++) lieux.push(n);
   }
   if (j['jeuxExclusifs'] !== undefined && typeof j['jeuxExclusifs'] !== 'boolean')
     errors.push(`${where} : « jeuxExclusifs » doit être true ou false.`);
@@ -266,7 +268,6 @@ export function buildContent(raw: RawContent): Content {
     traits: byId<TraitDef>(raw.traits ?? [], 'traits.json'),
     arbre: byId<NoeudDef>(raw.arbre ?? [], 'reputation.json'),
     tenues: tenuesOf(raw.patron),
-    evenements: byId<DemandeDef>(raw.evenements ?? [], 'evenements.json'),
     fin: { ...FIN_PAR_DEFAUT, ...(isObj(raw.fin) ? (raw.fin as Partial<FinDef>) : {}) },
     warnings,
   };
@@ -281,11 +282,10 @@ export function buildContent(raw: RawContent): Content {
     else if (!d.choix[d.defaut]) warnings.push(`${what} : « defaut » (${d.defaut}) ne correspond à aucun choix.`);
     for (const ch of d.choix ?? []) checkEffets(what, ch.effets);
   };
-  for (const e of Object.values(content.evenements)) checkDemande(`Événement « ${e.id} »`, e);
   for (const v of Object.values(content.venues)) {
     const m = v.mecanique;
     if (m?.type === 'parrain') for (const f of m.faveurs) checkDemande(`Faveur « ${f.id} » (${v.id})`, f);
-    if (m && (m.type === 'fete' || m.type === 'pointe')) checkEffets(`Mécanique de « ${v.id} »`, m.effets);
+    if (m?.type === 'fete') checkEffets(`Mécanique de « ${v.id} »`, m.effets);
     if (m?.type === 'spectacle') for (const sp of m.spectacles) checkEffets(`Spectacle « ${sp.id} »`, sp.effets);
     const mu = v.musique;
     if (mu) {

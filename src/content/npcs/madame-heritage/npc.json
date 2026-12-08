@@ -2,7 +2,7 @@
   "id": "madame-heritage",
   "nom": "Madame Héritage",
   "description": "N’a jamais travaillé de sa vie. Elle trouve ça épuisant quand même.",
-  "lieux": [4, 5, 6],
+  "lieux": [4, 5],
   "qualiteMin": 3,
   "poids": 3,
   "budget": 350,

@@ -2,7 +2,7 @@
   "id": "cowboy-milliardaire",
   "nom": "Cow-boy Milliardaire",
   "description": "Il a trouvé du pétrole en creusant un puits pour son cheval. Il paie en lingots et laisse des pourboires gros comme des bottes.",
-  "lieux": [6],
+  "lieux": [5],
   "qualiteMin": 4,
   "poids": 2,
   "budget": 900,

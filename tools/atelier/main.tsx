@@ -109,7 +109,7 @@ function lieuxOf(j: Record<string, unknown> | null): number[] {
   if (!j) return [];
   if (Array.isArray(j['lieux'])) return (j['lieux'] as unknown[]).filter((x): x is number => typeof x === 'number');
   const min = typeof j['lieuMin'] === 'number' ? j['lieuMin'] : 1;
-  return [1, 2, 3, 4, 5, 6].filter((n) => n >= min);
+  return salles.map((s) => s.numero).filter((n) => n >= min);
 }
 
 const poidsOf = (j: Record<string, unknown> | null) => (j && typeof j['poids'] === 'number' ? j['poids'] : 0);
@@ -269,6 +269,8 @@ function Atelier() {
   const [message, setMessage] = useState<{ ok: boolean; lignes: string[] } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Le créateur a déjà choisi un client ou « Nouveau » : la fin du chargement ne doit pas le remplacer par un autre. */
+  const choisi = useRef(false);
 
   const refresh = async (): Promise<Entry[]> => {
     const r = await fetch(API);
@@ -279,6 +281,7 @@ function Atelier() {
 
   useEffect(() => {
     refresh().then((list) => {
+      if (choisi.current) return;
       // Après un enregistrement, la page a pu être rechargée : on rouvre le même client avec le message.
       const pending = sessionStorage.getItem(PENDING) ?? recentSave();
       sessionStorage.removeItem(PENDING);
@@ -450,7 +453,7 @@ function Atelier() {
         </a>
       </header>
       <aside class="list">
-        <button class="btn primary wide" onClick={() => confirmLeave() && startNew()} data-testid="nouveau">
+        <button class="btn primary wide" onClick={() => confirmLeave() && ((choisi.current = true), startNew())} data-testid="nouveau">
           + Nouveau client
         </button>
         {entries.map((e) => {
@@ -459,7 +462,7 @@ function Atelier() {
             <button
               key={e.id}
               class={`entry ${current === e.id ? 'active' : ''} ${p.length ? 'warn' : ''}`}
-              onClick={() => current !== e.id && confirmLeave() && open(e)}
+              onClick={() => current !== e.id && confirmLeave() && ((choisi.current = true), open(e))}
               title={p.join('\n')}
               data-testid={`entree-${e.id}`}
             >

@@ -2,7 +2,7 @@
   "id": "moine-decomplexe",
   "nom": "Moine Décomplexé",
   "description": "A fait vœu de pauvreté. Il y travaille activement.",
-  "lieux": [1, 2, 3, 4, 5, 6],
+  "lieux": [1, 2, 3, 4, 5],
   "qualiteMin": 1,
   "poids": 3,
   "budget": 60,

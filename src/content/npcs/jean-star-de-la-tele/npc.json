@@ -2,7 +2,7 @@
   "id": "jean-star-de-la-tele",
   "nom": "Jean, Star de la Télé",
   "description": "Présentait un jeu télé en 1994. Le rappelle à tout le monde.",
-  "lieux": [4, 5, 6],
+  "lieux": [4, 5],
   "qualiteMin": 3,
   "poids": 3,
   "budget": 300,

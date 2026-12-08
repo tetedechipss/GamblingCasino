@@ -2,7 +2,7 @@
   "id": "vampire-insomniaque",
   "nom": "Vampire Insomniaque",
   "description": "N'a pas fermé l'œil depuis 1642. Ne vient que quand c'est bien sombre.",
-  "lieux": [1, 2, 3, 4, 5, 6],
+  "lieux": [1, 2, 3, 4, 5],
   "qualiteMin": 1,
   "poids": 3,
   "budget": 70,

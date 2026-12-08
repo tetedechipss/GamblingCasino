@@ -2,7 +2,7 @@
   "id": "livreur-bubble-tea",
   "nom": "Le Livreur de Bubble Tea",
   "description": "Il est venu livrer une commande il y a trois semaines. Il n'est jamais reparti. Il sert à boire à tout le monde autour de lui.",
-  "lieux": [5, 6],
+  "lieux": [5],
   "qualiteMin": 3,
   "poids": 4,
   "budget": 80,

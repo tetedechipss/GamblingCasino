@@ -1,5 +1,5 @@
-// Mécaniques propres aux lieux (fête du village, faveurs du parrain, heure de pointe, spectacles),
-// effets temporaires et demandes à choix (événements, faveurs). Jamais bloquant : sans réponse, le choix par défaut s'applique.
+// Mécaniques propres aux lieux (fête du village, faveurs du parrain, spectacles),
+// effets temporaires et demandes à choix (faveurs du parrain). Jamais bloquant : sans réponse, le choix par défaut s'applique.
 // Rien ne ruine la partie : les pertes sont limitées et l'argent ne descend jamais sous 0.
 import { givePack } from './cards.ts';
 import { modsOf } from './mods.ts';
@@ -9,7 +9,7 @@ import type { Action, ChoixDef, Client, Content, DemandeDef, Effet, GameState, M
 
 export function newMecaState(v: VenueDef): MecaState {
   const m = v.mecanique;
-  const timer = !m ? 0 : m.type === 'parrain' ? m.premierApres : m.type === 'pointe' ? m.periode : 0;
+  const timer = m?.type === 'parrain' ? m.premierApres : 0;
   return { jauge: 0, timer, enCours: 0, dernier: '', faveurs: 0 };
 }
 
@@ -93,18 +93,17 @@ export function applyActions(s: GameState, c: Content, actions: readonly Action[
     }
 }
 
-// ---------- Demandes (événements, faveurs du parrain) ----------
+// ---------- Demandes (faveurs du parrain) ----------
 
 export function demandeDef(s: GameState, c: Content): DemandeDef | null {
   const d = s.demande;
   if (!d) return null;
-  if (d.source === 'evenement') return c.evenements[d.id] ?? null;
   const m = venueOf(s, c).mecanique;
   return m?.type === 'parrain' ? (m.faveurs.find((f) => f.id === d.id) ?? null) : null;
 }
 
-function startDemande(s: GameState, c: Content, source: 'evenement' | 'parrain', id: string, ev: SimEvent[]): void {
-  const duree = c.regles.evenements.delaiReponse;
+function startDemande(s: GameState, c: Content, source: 'parrain', id: string, ev: SimEvent[]): void {
+  const duree = c.regles.demandes.delaiReponse;
   s.demande = { source, id, reste: duree, duree };
   ev.push({ type: 'demande' });
 }
@@ -123,8 +122,7 @@ export function answerDemande(s: GameState, c: Content, index: number, ev: SimEv
   const bon = estBon(ch.effets, ch.actions);
   if (ch.effets?.length && ch.duree) addEffet(s, { base: `${d.source}:${def.id}`, nom: def.titre, icone: def.icone ?? '❗', effets: ch.effets, duree: ch.duree, bon });
   applyActions(s, c, ch.actions, ev, def.titre);
-  if (d.source === 'evenement') s.stats.evenements++;
-  else if (ch.faveur) {
+  if (ch.faveur) {
     s.stats.faveurs++;
     s.meca.faveurs++;
     const m = venueOf(s, c).mecanique;
@@ -134,38 +132,9 @@ export function answerDemande(s: GameState, c: Content, index: number, ev: SimEv
       ev.push({ type: 'meca', quoi: 'cadeau', texte: m.cadeau.texte });
     }
   } else s.stats.refus++;
-  s.reponse = { titre: def.titre, texte: ch.resultat, reste: c.regles.evenements.afficheResultat };
+  s.reponse = { titre: def.titre, texte: ch.resultat, reste: c.regles.demandes.afficheResultat };
   ev.push({ type: 'reponse', titre: def.titre, texte: ch.resultat, bon });
   return { ok: true };
-}
-
-/** Événements possibles ici (pas les derniers tirés). */
-export function evenementsPossibles(s: GameState, c: Content): DemandeDef[] {
-  const n = venueOf(s, c).numero;
-  return Object.values(c.evenements).filter((e) => (!e.lieux || e.lieux.includes(n)) && !s.derniersEvenements.includes(e.id));
-}
-
-/** Déclenche un événement (au hasard, ou celui-ci). */
-export function triggerEvenement(s: GameState, c: Content, ev: SimEvent[], id?: string): boolean {
-  if (s.demande) return false;
-  const list = evenementsPossibles(s, c);
-  let e: DemandeDef | undefined = id ? c.evenements[id] : undefined;
-  if (!e) {
-    const total = list.reduce((a, q) => a + (q.poids ?? 1), 0);
-    let r = random(s) * total;
-    for (const q of list) {
-      r -= q.poids ?? 1;
-      if (r <= 0) {
-        e = q;
-        break;
-      }
-    }
-    e ??= list[list.length - 1];
-  }
-  if (!e) return false;
-  s.derniersEvenements = [...s.derniersEvenements, e.id].slice(-Math.max(1, Math.floor(Object.keys(c.evenements).length / 2)));
-  startDemande(s, c, 'evenement', e.id, ev);
-  return true;
 }
 
 export function updateDemandes(s: GameState, c: Content, dt: number, ev: SimEvent[]): void {
@@ -179,14 +148,7 @@ export function updateDemandes(s: GameState, c: Content, dt: number, ev: SimEven
       const def = demandeDef(s, c);
       answerDemande(s, c, def?.defaut ?? 0, ev);
     }
-    return;
   }
-  if (!Object.keys(c.evenements).length) return;
-  s.prochainEvenement -= dt;
-  if (s.prochainEvenement > 0) return;
-  const [a, b] = c.regles.evenements.intervalle;
-  s.prochainEvenement = randRange(s, a, b);
-  triggerEvenement(s, c, ev);
 }
 
 // ---------- Mécanique du lieu ----------
@@ -223,7 +185,7 @@ function startFete(s: GameState, c: Content, ev: SimEvent[]): void {
   ev.push({ type: 'meca', quoi: 'debut', texte: pick(s, m.textesDebut) ?? m.nom });
 }
 
-/** Mécanique du lieu, pour le menu de test : déclenche la fête, le parrain, l'heure de pointe. */
+/** Mécanique du lieu, pour le menu de test : déclenche la fête, le parrain, ou rend la scène libre. */
 export function triggerMecanique(s: GameState, c: Content, ev: SimEvent[]): boolean {
   const m = venueOf(s, c).mecanique;
   if (!m) return false;
@@ -251,7 +213,7 @@ export function updateMecanique(s: GameState, c: Content, dt: number, ev: SimEve
     }
     if (k.enCours <= 0) {
       k.enCours = 0;
-      const textes = m.type === 'fete' || m.type === 'pointe' ? m.textesFin : [];
+      const textes = m.type === 'fete' ? m.textesFin : [];
       ev.push({ type: 'meca', quoi: 'fin', texte: pick(s, textes) ?? `Fin : ${m.nom}` });
     }
   }
@@ -269,18 +231,6 @@ export function updateMecanique(s: GameState, c: Content, dt: number, ev: SimEve
       if (c.npcs[m.client]) spawnClient(s, c, ev, m.client);
       ev.push({ type: 'meca', quoi: 'parrain', texte: f.titre });
       startDemande(s, c, 'parrain', f.id, ev);
-      return;
-    }
-    case 'pointe': {
-      if (k.enCours > 0) return;
-      k.timer -= dt;
-      if (k.timer > 0) return;
-      k.timer = m.periode;
-      k.enCours = m.duree;
-      s.stats.pointes++;
-      addEffet(s, { base: 'meca', nom: m.nom, icone: '🚇', effets: m.effets, duree: m.duree, bon: true });
-      applyActions(s, c, m.actions, ev, m.nom);
-      ev.push({ type: 'meca', quoi: 'debut', texte: pick(s, m.textesDebut) ?? m.nom });
       return;
     }
     case 'spectacle':
