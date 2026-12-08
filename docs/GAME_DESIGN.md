@@ -16,8 +16,8 @@ Un jeu de gestion de casino (tycoon) avec des éléments de roguelite. On commen
 
 ## 2. Règles à ne jamais enfreindre
 
-1. **Le joueur gère, il ne parie jamais.** Ni mise, ni mini-jeu de casino, ni tirage de cartes ou de rouleaux affiché. Les équipements rapportent un revenu calculé, sans gain ni perte aléatoire.
-2. **Aucun argent réel**, ni achat intégré, ni publicité, ni loot box. Le hasard ne sert qu'aux arrivées de clients, aux événements et aux cartes bonus gratuites.
+1. **Le joueur gère, il ne parie jamais.** Ni mise, ni mini-jeu de casino, ni tirage de cartes ou de rouleaux affiché. Les équipements rapportent un revenu calculé. *Exception ajoutée après la phase 3 :* les **jackpots** (le casino perd une somme) et les **gros gains** (un client mise gros, le casino gagne) tombent au hasard ; leurs chances sont affichées (boutique, collection) et ils n'arrivent jamais pendant l'absence du joueur.
+2. **Aucun argent réel**, ni achat intégré, ni publicité, ni loot box (les paquets de cartes sont gratuits, gagnés en jouant). Le hasard ne sert qu'aux arrivées de clients, aux événements, aux cartes bonus gratuites, aux jackpots et aux gros gains.
 3. **Pas de faillite.** L'argent ne descend jamais sous 0 et l'absence du joueur n'est jamais punie.
 4. **Tout le contenu est dans des fichiers de données**, pas dans le code : clients, équipements, employés, cartes, lieux, événements.
 5. **Chaque action fonctionne au tactile comme à la souris.**

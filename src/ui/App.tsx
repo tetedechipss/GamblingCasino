@@ -59,6 +59,7 @@ function Hud({ session }: { session: Session }) {
           </div>
         )}
       </button>
+      <SpeedButton session={session} />
       {s.offreCartes ? (
         <button class="hud-card-offer" onClick={() => session.panel.set('cartes')} data-testid="carte-a-choisir">
           🃏 Carte bonus à choisir !
@@ -71,6 +72,15 @@ function Hud({ session }: { session: Session }) {
         )
       )}
     </div>
+  );
+}
+
+function SpeedButton({ session }: { session: Session }) {
+  const v = useStore(session.vitesse);
+  return (
+    <button class={`hud-speed ${v > 1 ? 'on' : ''}`} onClick={() => session.cycleSpeed()} aria-label={`Vitesse du temps : ×${v}`} data-testid="vitesse">
+      {v > 1 ? '⏩' : '▶'} ×{v}
+    </button>
   );
 }
 
@@ -662,8 +672,16 @@ function BuildBar({ session }: { session: Session }) {
         <button class="primary" disabled={!b.check.ok} onClick={() => session.confirmPlace()} data-testid="btn-poser">
           <span class="ico">✔</span>Poser
         </button>
-        <button onClick={() => session.cancelPlace()}>
-          <span class="ico">✕</span>Annuler
+        <button onClick={() => session.cancelPlace()} data-testid="btn-annuler">
+          {b.poses ? (
+            <>
+              <span class="ico">✔</span>Terminé ({b.poses})
+            </>
+          ) : (
+            <>
+              <span class="ico">✕</span>Annuler
+            </>
+          )}
         </button>
       </div>
     );

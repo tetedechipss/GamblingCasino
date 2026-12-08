@@ -79,3 +79,18 @@ Ce fichier suit la phase 3 (« la boucle complète »), étape par étape. À re
 - `npm run check` vérifie aussi maintenant : choix d'une carte bonus, fenêtre « Pendant ton absence… », déménagement complet vers l'arrière-salle, achat dans l'arbre de Réputation, poker dans la boutique de l'arrière-salle (captures `test-results/*-11` à `*-16`).
 - Retouches après les captures : la fenêtre d'absence passe devant les messages ; la table de départ de l'arrière-salle est un peu plus bas (elle était cachée sous le bandeau).
 - La phase 4 n'est pas commencée (pas de lieu après l'arrière-salle, pas de gérant, pas d'événements).
+
+# Demandes du créateur après la phase 3
+
+Liste à suivre (cocher au fur et à mesure). Règles 1 et 2 modifiées à sa demande (jackpots et gros gains au hasard).
+
+- [x] 1. Bouton de vitesse ×1 / ×2 / ×4
+- [x] 2. Acheter un jeu : en poser plusieurs d'affilée sans repasser par la boutique
+- [ ] 3. Les tricheurs font perdre de l'argent au casino
+- [ ] 4. Expulsion : le videur (ou le patron) attrape le tricheur et le traîne dehors ; le tricheur supplie (« je vous jure que j'ai pas triché ! »)
+- [ ] 5. Tabourets plus bas ; croupier collé à la table (de face : ni jambes ni tabouret ; de dos : visibles), mains sur la table
+- [ ] 6. Cartes : paquet à ouvrir (animation satisfaisante), 3 cartes au fond coloré selon la rareté, on en choisit une, les autres disparaissent ; indication à l'écran + pastille sur l'onglet Cartes ; cartes gardées au déménagement
+- [ ] 7. Onglet Cartes en plein écran : toutes les cartes + les améliorations gardées en déménageant (traits, arbre)
+- [ ] 8. Jackpots différents selon le jeu, taux visible ; le casino perd une somme (jamais sous 0, jamais hors ligne) ; animation (pluie de pièces sur une machine, montagne de pièces à une table), le client ramasse 3 s ; le patron s'arrache les cheveux et crie, sa tête grossit vers le haut ; les autres clients regardent et disent une phrase (réglée dans leur fiche)
+- [ ] 9. Gros gains : certains clients misent gros plus souvent (papa, cheikh…), d'autres jamais (clochard) ; visible pour le joueur
+- [ ] 10. Nouveau look du patron, mis en valeur parmi les clients ; tenue qui évolue avec les lieux (t-shirt, chemise, costard, chapeau, cigare…)

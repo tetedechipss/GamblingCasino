@@ -112,10 +112,18 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await tap('[data-testid=btn-rotate]');
   await tap('[data-testid=btn-poser]');
   await page.waitForTimeout(200);
+  // achat en série : une deuxième machine, posée sans repasser par la boutique
+  await tap('[data-testid=btn-poser]');
+  await page.waitForTimeout(200);
+  await tap('[data-testid=btn-annuler]');
+  const machines = await page.evaluate(() => (window as unknown as Win).__session.state.equipment.filter((e) => e.defId === 'machine-a-sous').length);
+  if (machines !== 2) errors.push(`[test] achat en série : ${machines} machine(s) au lieu de 2`);
   await tap('[data-testid=btn-boutique]');
   await tap('[data-testid=buy-roulette]');
   await page.waitForTimeout(200);
   await tap('[data-testid=btn-poser]');
+  await page.waitForTimeout(200);
+  if ((await page.$('[data-testid=btn-annuler]')) !== null) await tap('[data-testid=btn-annuler]');
 
   // Agrandir : acheter le cellier du voisin
   await tap('[data-testid=btn-boutique]');

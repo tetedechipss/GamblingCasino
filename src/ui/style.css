@@ -56,8 +56,23 @@ body {
 #ui input,
 #ui label,
 #ui .panel,
-#ui .hud-stars {
+#ui .hud-stars,
+#ui .hud-speed {
   pointer-events: auto;
+}
+
+.hud-speed {
+  background: rgba(20, 12, 24, 0.82);
+  font-size: 14px;
+  font-weight: bold;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.hud-speed.on {
+  color: #1a1020;
+  background: var(--gold);
+  border-color: #fff2b0;
 }
 
 button {

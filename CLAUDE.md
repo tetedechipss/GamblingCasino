@@ -28,8 +28,8 @@ Phaser 4 (pas 3) : vérifier l'API dans `node_modules/phaser/types` ou `node_mod
 
 ## Règles à ne jamais enfreindre
 
-1. Le joueur gère, il ne parie jamais : ni mise, ni mini-jeu de casino, ni tirage de cartes ou de rouleaux affiché. Les équipements rapportent un revenu calculé, sans gain ni perte aléatoire.
-2. Aucun argent réel, ni achat intégré, ni publicité, ni loot box. Le hasard ne sert qu'aux arrivées de clients, aux événements et aux cartes bonus gratuites.
+1. Le joueur gère, il ne parie jamais : ni mise, ni mini-jeu de casino, ni tirage de cartes ou de rouleaux affiché. Les équipements rapportent un revenu calculé ; seules exceptions (décision du créateur après la phase 3) : les **jackpots** (le casino perd une somme) et les **gros gains** (un client mise gros, le casino gagne), au hasard, avec leurs chances affichées au joueur (boutique, collection), jamais pendant l'absence.
+2. Aucun argent réel, ni achat intégré, ni publicité, ni loot box (les paquets de cartes sont gratuits, gagnés en jouant). Le hasard ne sert qu'aux arrivées de clients, aux événements, aux cartes bonus gratuites, aux jackpots et aux gros gains.
 3. Pas de faillite : l'argent ne descend jamais sous 0 et l'absence du joueur n'est jamais punie.
 4. Tout le contenu est dans des fichiers de données, pas dans le code.
 5. Chaque action fonctionne au tactile comme à la souris (boutons ≥ 44 px).

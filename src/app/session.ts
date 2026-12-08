@@ -30,6 +30,8 @@ export type BuildState =
       movingUid: number | null;
       check: PlacementCheck;
       fromShop: boolean;
+      /** Nombre d'objets déjà posés d'affilée (achat en série). */
+      poses?: number;
     };
 
 export interface Toast {
@@ -55,8 +57,19 @@ export class Session {
   readonly absence = new Store<Absence | null>(null);
   /** Direction du joystick tactile (-1..1). */
   readonly stick = { dx: 0, dy: 0 };
-  /** Multiplicateur de vitesse (tests uniquement). */
-  speed = 1;
+  /** Vitesse du temps (bouton ×1 / ×2 / ×4 ; en dev, ?vitesse=10 pour les tests). */
+  readonly vitesse = new Store(1);
+  get speed(): number {
+    return this.vitesse.get();
+  }
+  set speed(v: number) {
+    this.vitesse.set(v);
+  }
+  /** Bouton de vitesse : ×1 → ×2 → ×4 → ×1. */
+  cycleSpeed(): void {
+    const v = this.speed;
+    this.speed = v < 2 ? 2 : v < 4 ? 4 : 1;
+  }
 
   private acc = 0;
   private listeners = new Set<(ev: SimEvent[]) => void>();
@@ -239,6 +252,17 @@ export class Session {
     }
     this.emit(ev);
     this.saveNow();
+    // Achat : on enchaîne avec le même objet tant qu'on a de quoi le payer et de la place (à côté du précédent).
+    if (!b.movingUid && this.state.money >= this.priceOf(b.defId)) {
+      const def = this.content.equipment[b.defId]!;
+      const [w, h] = rotatedSize(def, b.rot);
+      const next = findPlacement(this.content, G.roomOf(this.state, this.content), this.state.equipment, b.defId, [b.x + w + (w - 1) / 2, b.y + (h - 1) / 2], b.rot);
+      if (next) {
+        this.build.set(this.recheck({ ...b, ...next, poses: (b.poses ?? 0) + 1 }));
+        this.notify();
+        return;
+      }
+    }
     this.build.set(b.fromShop ? { mode: 'off' } : { mode: 'select', selectedUid: b.movingUid ?? this.state.equipment[this.state.equipment.length - 1]!.uid });
     this.notify();
   }
