@@ -1,4 +1,5 @@
 import { loadContent } from '../src/content/index.ts';
+import { prepareEquipment } from '../src/sim/content.ts';
 import {
   advance,
   buy,
@@ -18,8 +19,9 @@ import {
   venueOf,
   DT,
 } from '../src/sim/game.ts';
-import type { Content, GameState } from '../src/sim/types.ts';
+import type { Content, EquipmentDef, GameState } from '../src/sim/types.ts';
 import { packedPlacement } from '../tools/balance/packing.ts';
+import objetsEssai from './objets-essai.json' with { type: 'json' };
 
 /** Le vrai contenu du jeu (lieux tels que le joueur les voit). */
 export const vraiContenu: Content = loadContent();
@@ -45,15 +47,15 @@ const CAVE_ESSAI = {
   equipementsDepart: [{ id: 'blackjack', x: 16, y: 13, rot: 0 as const }],
 };
 
-/** Jeux et décorations de la cave d'essai (ceux des lieux 3 à 5), à la place des objets propres à la vraie cave. */
-const OBJETS_ESSAI = ['blackjack', 'machine-a-sous', 'roulette', 'plante', 'neon', 'tableau', 'toilettes', 'canape', 'bar'];
-
-const equipementsEssai = Object.fromEntries(
-  Object.entries(vraiContenu.equipment).map(([id, d]) => {
-    const lieux = OBJETS_ESSAI.includes(id) ? ['cave', ...d.lieux] : d.lieux.filter((l) => l !== 'cave');
-    return [id, { ...d, lieux }];
-  }),
+/**
+ * Jeux et décorations des tests de mécanique, aux valeurs figées (objets-essai.json), à la place des objets propres
+ * à la vraie cave : les tests ne changent pas quand le catalogue change.
+ */
+const equipementsEssai: Content['equipment'] = Object.fromEntries(
+  Object.entries(vraiContenu.equipment).map(([id, d]) => [id, { ...d, lieux: d.lieux.filter((l) => l !== 'cave') }]),
 );
+for (const d of objetsEssai as unknown as EquipmentDef[])
+  equipementsEssai[d.id] = prepareEquipment({ ...d, lieux: ['cave', 'petite-ville', 'ville-mafieuse', 'las-vegas'] });
 
 /** Contenu des tests de mécanique : le vrai contenu, avec la cave d'essai à la place de la cave. */
 export const content: Content = {

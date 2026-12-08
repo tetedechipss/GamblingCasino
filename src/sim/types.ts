@@ -59,6 +59,22 @@ export interface EquipmentDef {
   lumiere?: number;
   /** Décoration : effet sur les jeux proches (rayon en cases du décor, 0 = collé). machines : revenu des seules machines. */
   aura?: { rayon: number; patience?: number; revenu?: number; machines?: number };
+  /**
+   * Objet qui ne prend pas de place : « sol » (tapis, on marche dessus et on pose des meubles dessus),
+   * « plafond » (lustre, boule à facettes). Il ne compte pas dans le remplissage de la salle.
+   */
+  couche?: 'sol' | 'plafond';
+  /** Nombre d'exemplaires au plus (objets qui ne prennent pas de place). */
+  max?: number;
+  /**
+   * Décoration où certains clients font une pause (aux « places ») après avoir joué, ou en attendant une place.
+   * chance : probabilité qu'un client en ait envie ; duree : secondes, entre les deux valeurs.
+   */
+  pause?: { type: 'boire' | 'fumer'; chance: number; duree: [number, number] };
+  /** Image posée au sol sous l'objet (le coin fumeur et son tapis), tournée avec lui. */
+  fond?: string;
+  /** Images qui défilent (danseuse, fontaine), à la place de l'image fixe. */
+  animation?: { images: string[]; parSeconde: number };
 }
 
 /** Partie de la salle : la cave de départ ou une cave voisine à acheter. */
@@ -609,7 +625,7 @@ export interface PlacedEquipment {
 /** « traine » : tricheur expulsé, traîné jusqu'à la porte par le videur ou le patron. */
 /** flane : entré alors que tout est pris, il se balade près des jeux en attendant une place. */
 /** court : il a gagné le jackpot et court partout. curieux : il va voir le jackpot de près. ko : évanoui par terre (grosse mise perdue). */
-export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale' | 'traine' | 'flane' | 'court' | 'curieux' | 'ko';
+export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale' | 'traine' | 'flane' | 'court' | 'curieux' | 'ko' | 'vers-pause' | 'pause';
 
 export interface Client {
   id: number;
@@ -650,6 +666,13 @@ export interface Client {
   curieux?: { etape: 'sort' | 'va' | 'regarde'; x: number; y: number; reste: number; vers: { x: number; y: number } };
   /** Ruiné par sa grosse mise : il sort lentement, raccompagné. */
   ruine?: boolean;
+  /** Content : en se levant, il ira peut-être faire une pause avant de partir. */
+  envie?: boolean;
+  /**
+   * Pause (tables et chaises, coin fumeur) : la place, le temps qui reste, et ce qu'il fait ensuite.
+   * sortie : la petite case libre d'où il s'est installé.
+   */
+  pause?: { uid: number; index: number; reste: number; retour: 'depart' | 'flane'; sortie?: Cell };
 }
 
 export interface StaffMember {

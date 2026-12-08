@@ -9,7 +9,7 @@
   "generosite": 1.4,
   "patience": 140,
   "vitesse": 0.9,
-  "jeuxPreferes": ["roue-kermesse", "blackjack"],
+  "jeuxPreferes": ["roulette", "blackjack"],
   "jeuxExclusifs": false,
   "comportement": "pourboire",
   "grosseMise": 0.08,

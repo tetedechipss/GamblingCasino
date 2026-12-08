@@ -28,7 +28,7 @@ for (const v of Object.values(c.venues).sort((a, b) => a.numero - b.numero)) {
   const ici = Object.values(c.equipment).filter((d) => d.lieux.includes(v.id));
   const tables = ici.filter((d) => d.categorie === 'table').map((d) => d.id);
   const machines = ici.filter((d) => d.categorie === 'machine').map((d) => d.id);
-  const petits = ici.filter((d) => d.largeur * d.hauteur <= 4).map((d) => d.id);
+  const petits = ici.filter((d) => d.largeur * d.hauteur <= 4 && !d.couche).map((d) => d.id);
   const essais: Record<string, string[]> = {
     'machines puis petits objets': [...machines, ...petits],
     'tables puis machines puis petits': [...tables, ...machines, ...petits],

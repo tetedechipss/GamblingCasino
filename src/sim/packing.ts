@@ -9,6 +9,16 @@ export function packedPlacement(c: Content, room: Room, equipment: readonly Plac
   const def = c.equipment[defId];
   if (!def) return null;
   const l = buildLayout(room, c, equipment);
+  // tapis et lustres : la première place libre à leur étage (ils ne gênent personne)
+  if (def.couche) {
+    const [w, h] = rotatedSize(def, 0);
+    for (let y = 0; y <= l.h - h; y++)
+      for (let x = 0; x <= l.w - w; x++) {
+        const cand: Candidate = { defId, x, y, rot: 0 };
+        if (canPlaceOn(l, c, cand).ok) return cand;
+      }
+    return null;
+  }
   const used = (x: number, y: number) => {
     if (x < 0 || y < 0 || x >= l.w || y >= l.h) return true;
     const i = y * l.w + x;

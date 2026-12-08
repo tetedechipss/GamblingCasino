@@ -115,7 +115,8 @@ export interface Options {
 function quelqueChoseAFaire(s: GameState, c: Content): boolean {
   if (s.demande || s.offreCartes) return true;
   const v = venueOf(s, c);
-  for (const d of Object.values(c.equipment)) if (d.lieux.includes(v.id) && priceOf(s, c, d.id) <= s.money) return true;
+  for (const d of Object.values(c.equipment))
+    if (d.lieux.includes(v.id) && priceOf(s, c, d.id) <= s.money && !(d.max && countOwned(s, d.id) >= d.max)) return true;
   for (const d of Object.values(c.staff)) {
     if (!staffAvailable(s, c, d)) continue;
     if (staffCount(s, d.id) < staffMax(s, c, d) && hirePrice(s, c, d.id) <= s.money) return true;
@@ -348,7 +349,8 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
         continue;
       }
       const deco = Object.values(c.equipment)
-        .filter((def) => def.categorie === 'deco' && def.lieux.includes(s.venueId) && (def.aura?.patience ?? 0) >= 0)
+        // les tapis et les lustres ne remplissent rien
+        .filter((def) => def.categorie === 'deco' && !def.couche && def.lieux.includes(s.venueId) && (def.aura?.patience ?? 0) >= 0)
         .sort((a, b) => priceOf(s, c, a.id) - priceOf(s, c, b.id));
       for (const def of deco) if (s.money >= priceOf(s, c, def.id) && tryBuy(def.id)) break;
       continue;

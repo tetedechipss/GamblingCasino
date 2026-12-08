@@ -269,6 +269,11 @@ export class Session {
   }
 
   startPlacing(defId: string, fromShop = true): void {
+    const max = this.content.equipment[defId]?.max;
+    if (max && G.countOwned(this.state, defId) >= max) {
+      this.toast(`Pas plus de ${max} dans la salle`, 'erreur');
+      return;
+    }
     if (this.state.money < this.priceOf(defId)) {
       this.toast('Pas assez d’argent', 'erreur');
       return;
@@ -347,7 +352,8 @@ export class Session {
     this.emit(ev);
     this.saveNow();
     // Achat : on enchaîne avec le même objet tant qu'on a de quoi le payer et de la place.
-    if (!b.movingUid && this.state.money >= this.priceOf(b.defId)) {
+    const max = this.content.equipment[b.defId]?.max;
+    if (!b.movingUid && this.state.money >= this.priceOf(b.defId) && !(max && G.countOwned(this.state, b.defId) >= max)) {
       const next = this.nextInSeries(b);
       if (next) {
         this.build.set(this.recheck({ ...b, ...next, poses: (b.poses ?? 0) + 1, prev: { x: b.x, y: b.y, rot: b.rot } }));
@@ -386,18 +392,30 @@ export class Session {
   /** Aménagement : toucher un objet le prend tout de suite pour le déplacer (Pivoter et Revendre restent dans la barre). */
   grab(cx: number, cy: number): boolean {
     if (this.build.get().mode !== 'select') return false;
-    const uid = this.equipmentAt(cx, cy);
-    if (uid === null) return false;
+    return this.grabUid(this.equipmentAt(cx, cy));
+  }
+
+  /** Prend cet objet en main (mode aménagement). */
+  grabUid(uid: number | null): boolean {
+    if (uid === null || this.build.get().mode !== 'select') return false;
     this.startMove(uid);
     return true;
   }
 
+  /** Objet sur cette petite case : d'abord les meubles, puis ce qui est suspendu, puis les tapis. */
   equipmentAt(cx: number, cy: number): number | null {
+    let best: number | null = null;
+    let rank = 0;
     for (const e of this.state.equipment) {
       const def = this.content.equipment[e.defId];
-      if (def && footprintCells(def, e.x, e.y, e.rot).some(([x, y]) => x === cx && y === cy)) return e.uid;
+      if (!def || !footprintCells(def, e.x, e.y, e.rot).some(([x, y]) => x === cx && y === cy)) continue;
+      const r = !def.couche ? 3 : def.couche === 'plafond' ? 2 : 1;
+      if (r > rank) {
+        rank = r;
+        best = e.uid;
+      }
     }
-    return null;
+    return best;
   }
 
   select(uid: number | null): void {

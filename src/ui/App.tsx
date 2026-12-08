@@ -171,7 +171,7 @@ const BASE = import.meta.env.BASE_URL;
 
 /** Image de l'objet telle qu'elle apparaît dans la salle. */
 function EquipmentThumb({ def }: { def: EquipmentDef }) {
-  const file = def.imagesParRotation?.[0] ?? def.image;
+  const file = def.animation?.images[0] ?? def.imagesParRotation?.[0] ?? def.image;
   return <div class="thumb">{file && <img src={`${BASE}assets/equipment/${file}`} alt="" draggable={false} />}</div>;
 }
 
@@ -280,11 +280,20 @@ function Shop({ session }: { session: Session }) {
                         {e.valeur}
                       </Stat>
                     ))}
+                    {d.pause && (
+                      <Stat c={c} id="places">
+                        {d.places.length}
+                      </Stat>
+                    )}
                   </div>
                   <p class="stats dim">
                     {decoReach(d) || 'Agit sur toute la salle.'}
+                    {d.pause?.type === 'boire' && ' · des clients viennent s’y asseoir pour boire un verre'}
+                    {d.pause?.type === 'fumer' && ' · certains clients viennent y fumer'}
+                    {d.couche === 'sol' && ' · on marche dessus, et on peut poser des meubles dessus'}
+                    {d.couche === 'plafond' && ' · suspendu : ne prend pas de place'}
                     {d.lumiere ? ' · éclaire la salle' : ''}
-                    {owned > 0 && <> · possédé : {owned}</>}
+                    {d.max ? ` · ${owned} / ${d.max} au plus` : owned > 0 && <> · possédé : {owned}</>}
                   </p>
                 </>
               ) : (
@@ -327,8 +336,8 @@ function Shop({ session }: { session: Session }) {
               )}
             </div>
             <div class="buttons">
-              <button class={`buy ${can ? '' : 'disabled'}`} onClick={() => session.startPlacing(d.id)} data-testid={`buy-${d.id}`}>
-                {formatMoney(price)}
+              <button class={`buy ${can && !(d.max && owned >= d.max) ? '' : 'disabled'}`} onClick={() => session.startPlacing(d.id)} data-testid={`buy-${d.id}`}>
+                {d.max && owned >= d.max ? 'Maximum' : formatMoney(price)}
               </button>
               {d.categorie !== 'deco' && owned > 0 && (
                 <button

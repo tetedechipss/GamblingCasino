@@ -1,7 +1,7 @@
 [
   {"id": "bavard", "nom": "Bavard", "effet": "Patience des clients +15 %", "description": "Il raconte sa vie. Les clients restent pour connaître la fin.", "rarete": "commun", "illustration": "client:papy-turbo", "effets": [{"code": "patience", "mult": 1.15}]},
   {"id": "radin", "nom": "Radin", "effet": "Équipements −10 %", "description": "Négocie même le prix des bonbons à la menthe.", "rarete": "commun", "illustration": "fx:pile_2", "effets": [{"code": "prix", "mult": 0.9}]},
-  {"id": "main-verte", "nom": "Main verte", "effet": "Effets de la décoration ×1,5", "description": "Même les plantes en plastique poussent chez lui.", "rarete": "rare", "illustration": "jeu:plante", "effets": [{"code": "deco", "mult": 1.5}]},
+  {"id": "main-verte", "nom": "Main verte", "effet": "Effets de la décoration ×1,5", "description": "Même les plantes en plastique poussent chez lui.", "rarete": "rare", "illustration": "jeu:pots-fleurs", "effets": [{"code": "deco", "mult": 1.5}]},
   {"id": "leve-tot", "nom": "Lève-tôt", "effet": "Employés +20 % de vitesse", "description": "Debout à 5 h. Ses employés aussi, du coup.", "rarete": "commun", "illustration": "perso:caissier", "effets": [{"code": "vitesse-employes", "mult": 1.2}]},
   {"id": "flambeur", "nom": "Flambeur", "effet": "Une carte bonus de plus à chaque choix", "description": "Il aime avoir le choix. Et le dernier mot.", "rarete": "legendaire", "illustration": "jeu:roulette", "effets": [{"code": "choix-cartes", "plus": 1}]},
   {"id": "ami-des-machines", "nom": "Ami des machines", "effet": "Machines à sous +20 %", "description": "Il leur parle. Elles l'écoutent.", "rarete": "rare", "illustration": "jeu:machine-a-sous", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.2}]},

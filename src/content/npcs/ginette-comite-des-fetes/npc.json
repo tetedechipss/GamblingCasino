@@ -9,7 +9,7 @@
   "generosite": 1.1,
   "patience": 120,
   "vitesse": 1.2,
-  "jeuxPreferes": ["machine-terroir", "machine-a-sous"],
+  "jeuxPreferes": ["machine-a-sous"],
   "jeuxExclusifs": false,
   "comportement": "ambiance",
   "grosseMise": 0.03,

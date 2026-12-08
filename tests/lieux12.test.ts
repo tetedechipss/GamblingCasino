@@ -73,8 +73,8 @@ describe('anciennes sauvegardes', () => {
     // roulette 3200 + son niveau 2 (400 × 8 × 2,5)
     expect(r.state.money).toBe(1000 + 3200 + 400 * 8 * c.regles.niveaux.prix);
   });
-  it('les lieux 3 à 5 ne changent pas', () => {
-    const r = charger(ancienne('petite-ville', [['blackjack', 0], ['bar', 350]]));
+  it('le lot 2 ne touche pas aux lieux 3 à 5', () => {
+    const r = charger(ancienne('las-vegas', [['blackjack', 0], ['bar', 350]]));
     expect(r.state.equipment.map((e) => e.defId)).toEqual(['blackjack', 'bar']);
     expect(r.state.money).toBe(1000);
     expect(r.notice).toBeUndefined();

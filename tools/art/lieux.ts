@@ -201,44 +201,6 @@ export function roueKermesse(): Pix {
   return p;
 }
 
-const fruitsTerroir: SlotTheme = {
-  body: '#4a8a3a',
-  gold: '#e8c84a',
-  symboles: ['#d83a3a', '#7a3ab0', '#f0d060'],
-  fronton: (p, x, y) => {
-    // une vache (tête) sur le fronton
-    p.rect(x - 3, y - 1, 6, 3, hex('#f4f0e6'));
-    p.set(x - 2, y, hex('#1a1a1a'));
-    p.set(x + 1, y, hex('#1a1a1a'));
-    p.rect(x - 2, y + 2, 4, 1, hex('#e8a0a8'));
-    p.set(x - 4, y - 1, hex('#f4f0e6'));
-    p.set(x + 3, y - 1, hex('#f4f0e6'));
-  },
-};
-export const machineTerroir = (): [Pix, Pix, Pix, Pix] => slotSet(fruitsTerroir);
-
-/** Stand de barbe à papa (décoration). */
-export function barbeAPapa(): Pix {
-  const p = new Pix(32, 48);
-  groundShadow(p, 16, 44, 12);
-  // chariot
-  p.rect(5, 28, 22, 14, hex('#e8e0d0'));
-  p.rect(5, 28, 22, 2, hex('#ffffff'));
-  for (let x = 6; x < 27; x += 4) p.rect(x, 32, 2, 9, hex('#e86a8a'));
-  p.ellipse(9, 43, 2.5, 2.5, hex('#3a3a44'));
-  p.ellipse(23, 43, 2.5, 2.5, hex('#3a3a44'));
-  // cuve et nuage rose
-  p.ellipse(16, 25, 9, 4, hex('#c8ccd4'));
-  p.ellipse(16, 17, 9, 7, hex('#f8a8d0'));
-  p.ellipse(12, 14, 5, 4, hex('#ffc8e4'));
-  p.ellipse(20, 12, 4, 3, hex('#ffd8ec'));
-  // une barbe à papa sur un bâton
-  p.rect(26, 8, 1, 14, hex('#f4f0e6'));
-  p.ellipse(26.5, 7, 3.5, 3.5, hex('#a8d8f8'));
-  p.outline(OUT);
-  return p;
-}
-
 // ---------- Lieu 4 : premier casino d'une ville mafieuse ----------
 
 /** Moquette de velours bordeaux à losanges dorés ; variantes : trace de cigare, pièce perdue. */

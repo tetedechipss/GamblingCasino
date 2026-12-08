@@ -28,12 +28,73 @@ const REMPLACANTS_V10: Record<string, Record<string, string>> = {
   'arriere-salle': { 'machine-a-sous': 'machine-occasion', blackjack: 'blackjack-salon', poker: 'poker-salon', canape: 'vieux-canape' },
 };
 
+/**
+ * Prix de base (equipment.json) d'avant le lot 3, pour rembourser les améliorations au prix payé
+ * même quand l'objet a disparu ou changé de prix.
+ */
+const ANCIENS_PRIX: Record<string, number> = {
+  blackjack: 60,
+  'machine-a-sous': 25,
+  roulette: 400,
+  poker: 1500,
+  craps: 6000,
+  'roue-kermesse': 1500,
+  'machine-terroir': 160,
+  baccara: 5000,
+  'machine-coffre': 500,
+  'sic-bo': 15000,
+  'machine-gratte-ciel': 1500,
+  'roue-million': 60000,
+  'machine-flamant': 3000,
+};
+
+/** Lot 3 : ce que deviennent les anciens objets d'un lieu. Un équivalent de même forme les remplace, les autres sont remboursés. */
+interface Conversion {
+  lieu: string;
+  nom: string;
+  remplacants: Record<string, string>;
+  rembourses: string[];
+}
+
+function convertir(k: Conversion): (s: Raw, c: Content) => Raw {
+  return (s, c) => {
+    if (s['venueId'] !== k.lieu || !Array.isArray(s['equipment'])) return s;
+    let rendu = 0;
+    let change = false;
+    const gardes: PlacedEquipment[] = [];
+    for (const e of s['equipment'] as PlacedEquipment[]) {
+      const neuf = k.remplacants[e.defId];
+      if (neuf) gardes.push({ ...e, defId: neuf });
+      else if (k.rembourses.includes(e.defId)) rendu += remboursement(e, k.lieu, c);
+      else gardes.push(e);
+      change ||= !!neuf || k.rembourses.includes(e.defId);
+    }
+    if (!change) return s;
+    return {
+      ...repartir(s),
+      equipment: gardes,
+      money: num(s['money'], 0) + rendu,
+      _notice:
+        rendu > 0
+          ? `${k.nom} a de nouveaux objets. Ceux qui disparaissent t’ont été remboursés en entier : +${formatMoney(rendu)}.`
+          : `${k.nom} a de nouveaux objets : les tiens ont été remplacés par les nouveaux modèles.`,
+    };
+  };
+}
+
+/** Les places ont changé : les clients repartent, les employés reprennent leur poste. */
+function repartir(s: Raw): Raw {
+  const staff = (Array.isArray(s['staff']) ? (s['staff'] as Raw[]) : []).map((m) => ({ ...m, targetUid: null, path: [], sit: 0, escorte: null }));
+  return { ...s, staff, clients: [], patronEscorte: null };
+}
+
 /** Ce qu'un objet supprimé a coûté : achat, argent pas encore ramassé et améliorations. */
 function remboursement(e: PlacedEquipment, lieu: string, c: Content): number {
   const def = c.equipment[e.defId];
   const r = c.regles.niveaux;
   let total = num(e.prixPaye, 0) + num(e.pile, 0);
-  for (let l = 1; l < num(e.level, 1); l++) total += (def?.prix ?? 0) * (c.venues[lieu]?.multPrix ?? 1) * r.prix * r.multPrix ** (l - 1);
+  const base = ANCIENS_PRIX[e.defId] ?? def?.prix ?? 0;
+  for (let l = 1; l < num(e.level, 1); l++) total += base * (c.venues[lieu]?.multPrix ?? 1) * r.prix * r.multPrix ** (l - 1);
   return Math.round(total);
 }
 
@@ -72,11 +133,20 @@ function versLot2(s: Raw, c: Content): Raw {
   };
 }
 
+const SALLE_DES_FETES: Conversion = {
+  lieu: 'petite-ville',
+  nom: 'La salle des fêtes',
+  // mêmes noms, nouvelles images et nouveaux chiffres : blackjack, roulette, poker, tombola, tableau
+  remplacants: { blackjack: 'blackjack', roulette: 'roulette', poker: 'poker', 'machine-a-sous': 'machine-a-sous', tableau: 'tableau', plante: 'pots-fleurs' },
+  rembourses: ['craps', 'roue-kermesse', 'neon', 'toilettes', 'canape'],
+};
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
   // les objectifs ont été retirés du jeu
   11: ({ objectiveIndex: _, ...s }) => s,
+  12: convertir(SALLE_DES_FETES),
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -201,6 +271,13 @@ export function sanitize(s: GameState, c: Content): GameState {
       triche: cl.triche === true,
       expulsion: num(cl.expulsion, 0),
     }));
+  for (const cl of out.clients)
+    if (cl.pause && !uids.has(cl.pause.uid)) {
+      delete cl.pause;
+      cl.sit = 0;
+      cl.phase = 'depart';
+      cl.path = [];
+    }
   for (const cl of out.clients)
     if (cl.seat && !uids.has(cl.seat.uid)) {
       cl.seat = null;

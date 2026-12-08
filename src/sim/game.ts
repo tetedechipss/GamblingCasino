@@ -28,9 +28,9 @@ import { checkMilestones } from './cards.ts';
 import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
 import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
-import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
+import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 12;
+export const STATE_VERSION = 13;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -141,8 +141,9 @@ export function upgradeType(s: GameState, c: Content, defId: string): Result {
   return { ok: true };
 }
 
+/** Places de jeu de toute la salle (les chaises des tables de bistrot et du coin fumeur n'en sont pas). */
 export function totalSeats(s: GameState, c: Content): number {
-  return s.equipment.reduce((a, e) => a + placesOf(s, c, e).length, 0);
+  return s.equipment.reduce((a, e) => a + (c.equipment[e.defId]?.categorie === 'deco' ? 0 : placesOf(s, c, e).length), 0);
 }
 
 /** Places d'un équipement (petites cases, relatives à l'objet), chaises en plus comprises. */
@@ -560,6 +561,7 @@ export function newEquipment(uid: number, defId: string, x: number, y: number, r
 export function buy(s: GameState, c: Content, cand: Candidate, ev: SimEvent[] = []): Result {
   const def = c.equipment[cand.defId];
   if (def && !def.lieux.includes(s.venueId)) return { ok: false, reason: 'Pas disponible dans ce lieu' };
+  if (def?.max && countOwned(s, def.id) >= def.max) return { ok: false, reason: `Pas plus de ${def.max} dans la salle` };
   const price = priceOf(s, c, cand.defId);
   if (s.money < price) return { ok: false, reason: 'Pas assez d’argent' };
   const check = canPlace(c, roomOf(s, c), s.equipment, cand);
@@ -685,7 +687,14 @@ function layoutChanged(s: GameState, c: Content, ev: SimEvent[], changedUid: num
       leave(s, c, cl);
       continue;
     }
-    if (cl.phase === 'installe' || cl.phase === 'joue' || cl.phase === 'leve') continue; // à sa place : on ne le bouge pas
+    if (cl.pause && !untouched(cl.pause.uid)) {
+      // sa chaise de pause a bougé : il se lève et reprend sa route
+      cl.sit = 0;
+      unstick(l, cl);
+      endPause(s, c, cl);
+      continue;
+    }
+    if (cl.phase === 'installe' || cl.phase === 'joue' || cl.phase === 'leve' || cl.phase === 'pause') continue; // à sa place : on ne le bouge pas
     unstick(l, cl);
     repathClient(s, c, cl);
   }
@@ -747,6 +756,10 @@ function repathClient(s: GameState, c: Content, cl: Client): void {
   } else if (cl.phase === 'depart' || cl.phase === 'rale') {
     const p = pathFor(s, c, cl, [entranceCell(v)]);
     cl.path = [...(p ?? []), doorCell(v)];
+  } else if (cl.phase === 'vers-pause') {
+    const p = pathFor(s, c, cl, pauseApproaches(s, c, cl));
+    if (p) cl.path = p;
+    else endPause(s, c, cl);
   } else if (cl.phase === 'flane' || cl.phase === 'court') cl.path = [];
   else if (cl.phase === 'curieux') {
     // le décor a changé pendant qu'il regardait : il retourne à sa place
@@ -773,6 +786,7 @@ function leave(s: GameState, c: Content, cl: Client): void {
   cl.seat = null;
   cl.phase = 'depart';
   cl.earning = false;
+  delete cl.pause;
   repathClient(s, c, cl);
 }
 
@@ -791,13 +805,14 @@ function slideTo(p: { x: number; y: number }, target: { x: number; y: number }, 
 
 /** Places libres (assises), ou places debout autour des tables si `standing`. */
 function freeSeats(s: GameState, c: Content, standing = false): { uid: number; index: number; genre: string }[] {
+  // les chaises des décorations (pauses) ne sont pas des places de jeu
   const taken = new Set(s.clients.filter((q) => q.seat).map((q) => `${q.seat!.uid}:${q.seat!.index}`));
   const out: { uid: number; index: number; genre: string }[] = [];
   const k = cached(s, c);
   const l = layoutOf(s, c);
   for (const e of s.equipment) {
     const def = c.equipment[e.defId];
-    if (!def) continue;
+    if (!def || def.categorie === 'deco') continue;
     if (standing) {
       (k.standing.get(e.uid) ?? []).forEach((_, j) => {
         if (!taken.has(`${e.uid}:${STANDING + j}`)) out.push({ uid: e.uid, index: STANDING + j, genre: genreOf(c, e.defId) });
@@ -933,7 +948,7 @@ export function foule(s: GameState, c: Content): number {
 /** Clients qui se baladent en attendant une place. */
 export function flaneurs(s: GameState): number {
   let n = 0;
-  for (const q of s.clients) if (q.phase === 'flane') n++;
+  for (const q of s.clients) if (q.phase === 'flane' || q.pause?.retour === 'flane') n++;
   return n;
 }
 
@@ -993,7 +1008,109 @@ function updateStroller(s: GameState, c: Content, cl: Client, npc: NpcDef, dt: n
   cl.timer -= dt;
   if (cl.timer > 0) return;
   cl.timer = randRange(s, 1.5, 4);
+  if (startPause(s, c, cl, 'flane')) return;
   cl.path = strollPath(s, c, cl, npc);
+}
+
+// ---------- Pauses (tables et chaises, coin fumeur) ----------
+
+/** Où s'installe ce client pendant sa pause (en cases du décor), avec l'objet. */
+export function pauseSpot(s: GameState, c: Content, cl: Client): { e: PlacedEquipment; def: EquipmentDef; point: Pt; x: number; y: number } | null {
+  const k = cl.pause;
+  const e = k && s.equipment.find((q) => q.uid === k.uid);
+  const def = e && c.equipment[e.defId];
+  const point = k && def && e ? seatPoints(def, e.x, e.y, e.rot)[k.index] : undefined;
+  return e && def && point ? { e, def, point, ...ptToTile(point) } : null;
+}
+
+function pauseApproaches(s: GameState, c: Content, cl: Client): Cell[] {
+  const p = pauseSpot(s, c, cl);
+  return p ? approachesOf(c, p.e, p.point) : [];
+}
+
+/**
+ * Le client a peut-être envie d'une pause : il choisit une chaise libre (ou une place au coin fumeur),
+ * puis la chance de l'objet décide. Renvoie false s'il n'y va pas.
+ */
+export function startPause(s: GameState, c: Content, cl: Client, retour: 'depart' | 'flane'): boolean {
+  if (cl.triche || cl.ruine) return false;
+  const spots: { uid: number; index: number; def: EquipmentDef }[] = [];
+  const taken = new Set(s.clients.filter((q) => q.pause).map((q) => `${q.pause!.uid}:${q.pause!.index}`));
+  for (const e of s.equipment) {
+    const def = c.equipment[e.defId];
+    if (!def?.pause) continue;
+    def.places.forEach((_, index) => {
+      if (!taken.has(`${e.uid}:${index}`)) spots.push({ uid: e.uid, index, def });
+    });
+  }
+  const spot = spots.length ? pick(s, spots) : undefined;
+  const pause = spot?.def.pause;
+  if (!spot || !pause || random(s) >= pause.chance) return false;
+  const before = cl.pause;
+  cl.pause = { uid: spot.uid, index: spot.index, reste: randRange(s, pause.duree[0], pause.duree[1]), retour };
+  const path = pathFor(s, c, cl, pauseApproaches(s, c, cl));
+  if (!path) {
+    if (before) cl.pause = before;
+    else delete cl.pause;
+    return false;
+  }
+  cl.phase = 'vers-pause';
+  cl.path = path;
+  cl.seat = null;
+  cl.sit = 0;
+  cl.earning = false;
+  cl.assoiffe = false;
+  return true;
+}
+
+/** Fin de la pause : il rentre chez lui, ou recommence à guetter une place. */
+function endPause(s: GameState, c: Content, cl: Client): void {
+  const retour = cl.pause?.retour ?? 'depart';
+  delete cl.pause;
+  cl.sit = 0;
+  cl.path = [];
+  cl.phase = retour;
+  cl.timer = 1;
+  if (retour === 'depart') repathClient(s, c, cl);
+}
+
+function updatePause(s: GameState, c: Content, cl: Client, npc: NpcDef | undefined, dt: number): void {
+  const k = cl.pause;
+  const spot = pauseSpot(s, c, cl);
+  if (!k || !spot) {
+    endPause(s, c, cl);
+    return;
+  }
+  // en attendant une place, la patience s'use quand même (deux fois moins vite)
+  if (k.retour === 'flane') {
+    cl.patience -= dt / 2 / modsOf(s, c).patience;
+    if (cl.patience <= 0) {
+      k.retour = 'depart';
+      k.reste = 0;
+    }
+  }
+  if (cl.phase === 'vers-pause') {
+    if (walk(cl, WALK * (npc?.vitesse ?? 1) * modsOf(s, c).vitesseClients, dt)) {
+      cl.phase = 'pause';
+      cl.sit = 0;
+      k.sortie = cellAt(cl.x, cl.y);
+    }
+    return;
+  }
+  if (k.reste > 0) {
+    if (cl.sit < 1) {
+      const remaining = (1 - cl.sit) * SIT_TIME;
+      cl.sit = Math.min(1, cl.sit + dt / SIT_TIME);
+      slideTo(cl, spot, remaining, dt);
+    } else k.reste -= dt;
+    faceTable(c, cl, spot.e);
+    return;
+  }
+  // il se relève et revient sur la case d'où il s'était installé
+  const remaining = cl.sit * SIT_TIME;
+  cl.sit = Math.max(0, cl.sit - dt / SIT_TIME);
+  if (k.sortie) slideTo(cl, center(k.sortie), remaining, dt);
+  if (cl.sit <= 0) endPause(s, c, cl);
 }
 
 export function comportementActif(c: Content, id: string): boolean {
@@ -1109,6 +1226,10 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     else leave(s, c, cl);
     return;
   }
+  if (cl.phase === 'vers-pause' || cl.phase === 'pause') {
+    updatePause(s, c, cl, npc, dt);
+    return;
+  }
   if (cl.phase === 'court') {
     if (npc) updateRunner(s, c, cl, npc, dt, ev);
     return;
@@ -1164,6 +1285,10 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     if (cl.sit <= 0) {
       cl.path = [];
       cl.seat = null;
+      // content : un petit verre ou une cigarette avant de rentrer ?
+      const envie = cl.envie;
+      delete cl.envie;
+      if (envie && startPause(s, c, cl, 'depart')) return;
       cl.phase = 'depart';
       repathClient(s, c, cl);
     }
@@ -1282,6 +1407,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
       const line = pick(s, npc.repliques.depart);
       if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
     }
+    cl.envie = true;
     leave(s, c, cl);
     return;
   }
@@ -2023,7 +2149,9 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
     const seats = totalSeats(s, c);
     const rate = (v.arrivees.base + v.arrivees.parPlace * seats) * attractivite(s, c) * modsOf(s, c).arrivees * foule(s, c);
     s.spawnTimer = (1 / rate) * randRange(s, 0.6, 1.4);
-    if (s.clients.length < seats + v.arrivees.maxEnSalleEnPlus) spawnClient(s, c, ev);
+    // ceux qui font une pause avant de partir ne prennent la place de personne
+    const presents = s.clients.reduce((a, q) => a + (q.pause?.retour === 'depart' ? 0 : 1), 0);
+    if (presents < seats + v.arrivees.maxEnSalleEnPlus) spawnClient(s, c, ev);
   }
 
   updateVisits(s, c, dt, ev);

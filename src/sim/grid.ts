@@ -167,6 +167,9 @@ export interface Layout {
   blocked: Int32Array;
   /** 1 si c'est une place de croupier (le patron peut s'y mettre). */
   dealer: Uint8Array;
+  /** uid du tapis (sol) et de l'objet suspendu (plafond) sur la petite case : ils ne bloquent rien. */
+  sol: Int32Array;
+  plafond: Int32Array;
   aisle: Uint8Array;
   entrance: Cell;
   needs: Need[];
@@ -202,6 +205,10 @@ function needsOf(def: EquipmentDef, uid: number, x: number, y: number, rot: Rot)
 }
 
 function stamp(l: Layout, def: EquipmentDef, uid: number, x: number, y: number, rot: Rot): void {
+  if (def.couche) {
+    for (const [cx, cy] of footprintCells(def, x, y, rot)) if (inBounds(l, cx, cy)) l[def.couche][cy * l.w + cx] = uid;
+    return;
+  }
   for (const { cell, kind } of shapeCells(def, x, y, rot)) {
     if (!inBounds(l, cell[0], cell[1])) continue;
     const i = cell[1] * l.w + cell[0];
@@ -221,6 +228,8 @@ export function buildLayout(room: Room, content: Content, equipment: readonly Pl
     owned: ownedMask(room),
     blocked: new Int32Array(w * h),
     dealer: new Uint8Array(w * h),
+    sol: new Int32Array(w * h),
+    plafond: new Int32Array(w * h),
     aisle: new Uint8Array(w * h),
     entrance: entranceCell(v),
     needs: [],
@@ -298,6 +307,13 @@ export function canPlaceOn(base: Layout, content: Content, cand: Candidate): Pla
   if (!def) return { ok: false, reason: 'Équipement inconnu' };
   const cells = footprintCells(def, cand.x, cand.y, cand.rot);
   for (const [x, y] of cells) if (!isOwned(base, x, y)) return { ok: false, reason: 'Ça dépasse de la salle' };
+  // Tapis et lustres : ni meubles, ni allée, ni accès ne les gênent ; seuls deux tapis (ou deux lustres) ne se superposent pas.
+  if (def.couche) {
+    const layer = base[def.couche];
+    if (cells.some(([x, y]) => layer[y * base.w + x] !== 0))
+      return { ok: false, reason: def.couche === 'sol' ? 'Il y a déjà un tapis ici' : 'Il y a déjà quelque chose au plafond ici' };
+    return { ok: true };
+  }
   for (const [x, y] of cells) {
     const i = y * base.w + x;
     if (base.aisle[i]) return { ok: false, reason: "Ça tomberait dans l'allée de l'entrée" };

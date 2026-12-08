@@ -9,7 +9,7 @@
   "generosite": 1,
   "patience": 60,
   "vitesse": 1.7,
-  "jeuxPreferes": ["machine-terroir", "roue-kermesse"],
+  "jeuxPreferes": ["machine-a-sous", "roulette"],
   "jeuxExclusifs": false,
   "comportement": "amene-ami",
   "grosseMise": 0.05,

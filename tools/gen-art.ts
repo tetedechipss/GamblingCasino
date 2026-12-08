@@ -10,6 +10,8 @@ import { toPNG } from './art/png.ts';
 import * as P from './art/props.ts';
 import * as L from './art/lieux.ts';
 import * as C from './art/caves.ts';
+import * as T from './art/tables.ts';
+import * as F from './art/fetes.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const force = process.argv.includes('--force');
@@ -82,8 +84,6 @@ for (const v of [0, 1, 2]) out(`${A}/tiles/gym_floor_${v}.png`, () => L.gymFloor
 out(`${A}/tiles/gym_wall.png`, L.gymWall);
 out(`${A}/tiles/neon_tube.png`, L.neonTube);
 out(`${A}/equipment/roue-kermesse.png`, L.roueKermesse);
-outSet('machine-terroir', L.machineTerroir);
-out(`${A}/equipment/barbe-a-papa_0.png`, L.barbeAPapa);
 for (const v of [0, 1, 2]) out(`${A}/tiles/velvet_floor_${v}.png`, () => L.velvetFloor(v));
 out(`${A}/tiles/velvet_wall.png`, L.velvetWall);
 out(`${A}/tiles/lustre.png`, L.lustre);
@@ -124,6 +124,19 @@ out(`${A}/equipment/billard_1.png`, C.billiardV);
 out(`${A}/equipment/vieux-canape_0.png`, C.oldSofaFront);
 out(`${A}/equipment/vieux-canape_1.png`, C.oldSofaSide);
 out(`${A}/equipment/flechettes_0.png`, C.darts);
+
+// Lieu 3 : la salle des fêtes
+out(`${A}/equipment/chaise-fetes.png`, T.chaiseFetes);
+out(`${A}/equipment/blackjack-fetes.png`, () => T.blackjack(T.FETES));
+out(`${A}/equipment/roulette-fetes.png`, () => T.roulette(T.FETES));
+out(`${A}/equipment/poker-fetes.png`, () => T.poker(T.FETES));
+outSet('machine-tombola', F.machineTombola);
+outSet('machine-terroir', F.machineTerroir);
+out(`${A}/equipment/boule-disco.png`, F.bouleDisco);
+out(`${A}/equipment/tables-chaises.png`, F.tableChaises);
+out(`${A}/equipment/pots-fleurs_0.png`, F.potsFleurs);
+out(`${A}/equipment/barbe-a-papa_0.png`, F.barbeAPapa);
+out(`${A}/equipment/tableau-douteux_0.png`, F.tableauDouteux);
 
 // Argent
 out(`${A}/fx/coin.png`, P.coin);
