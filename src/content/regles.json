@@ -68,5 +68,11 @@
     "heuresMax": 8,
     "arrierePlanMinutes": 5,
     "lissage": 120
+  },
+  "evenements": {
+    "premierApres": 900,
+    "intervalle": [210, 300],
+    "delaiReponse": 30,
+    "afficheResultat": 7
   }
 }

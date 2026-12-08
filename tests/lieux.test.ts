@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advance, buy, multPrix, priceOf, roomOf, spawnClient, STATE_VERSION, venueOf } from '../src/sim/game.ts';
-import { answerDemande, launchSpectacle, onClientContent, spectaclePrice, triggerEvenement, triggerMecanique } from '../src/sim/mecaniques.ts';
+import { answerDemande, evenementsPossibles, launchSpectacle, onClientContent, spectaclePrice, triggerEvenement, triggerMecanique } from '../src/sim/mecaniques.ts';
 import { arriverDirectement } from '../src/sim/progression.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
 import type { SimEvent } from '../src/sim/types.ts';
@@ -229,5 +229,30 @@ describe('lieux 3 à 6', () => {
     advance(s, c, m.recharge);
     expect(launchSpectacle(s, c, sp.id).ok).toBe(true);
     expect(s.stats.spectacles).toBe(2);
+  });
+
+  it('au moins 12 événements, dont certains propres à un lieu, chacun avec un choix par défaut', () => {
+    const evs = Object.values(c.evenements);
+    expect(evs.length).toBeGreaterThanOrEqual(12);
+    expect(evs.filter((e) => e.lieux?.length).length).toBeGreaterThanOrEqual(4);
+    for (const e of evs) {
+      expect(e.choix.length, e.id).toBeGreaterThanOrEqual(1);
+      expect(e.choix[e.defaut], e.id).toBeDefined();
+      for (const ch of e.choix) for (const a of ch.actions ?? []) if (a.code === 'perte') expect(a.part, e.id).toBeLessThanOrEqual(0.2);
+    }
+    // chaque lieu a des événements possibles
+    for (const v of LIEUX) {
+      const s = arriverDirectement(newGame(), c, v.id);
+      expect(evenementsPossibles(s, c).length, v.id).toBeGreaterThanOrEqual(10);
+    }
+  });
+
+  it('les événements arrivent tout seuls, et sans réponse la partie continue', () => {
+    const s = newGame();
+    advance(s, c, c.regles.evenements.premierApres + 1);
+    expect(s.demande?.source).toBe('evenement');
+    advance(s, c, c.regles.evenements.delaiReponse + 1);
+    expect(s.demande).toBeNull();
+    expect(s.stats.evenements).toBe(1);
   });
 });

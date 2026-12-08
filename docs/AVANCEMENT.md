@@ -186,3 +186,10 @@ Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, géran
 - [x] Vérifié : aucun comportement de client, aucune carte, aucun trait ni nœud de l'arbre n'est marqué `"actif": false` ; chacun des 30 codes d'effet (`src/sim/mods.ts`) est bien utilisé par la simulation.
 - [x] Les répliques `jackpot`, `grossePerte`, `jackpotVoisin` et `sortie` (qui « attendaient les événements » en phase 3) servent maintenant aux jackpots et aux grosses mises.
 - [x] Nouveaux comportements ajoutés avec les lieux : `pourboire`, `ambiance`, `attire-foule`, `intimide`, `livreur` (tous actifs, réglables dans `comportements.json`, choisissables dans l'atelier PNJ).
+
+## Étape 3 — Événements
+
+- [x] **19 événements** dans `src/content/evenements.json` : 13 partout (inspecteur de l'hygiène, coupure de courant, pigeon, car de touristes, vidéaste, chat noir, fuite d'eau, anniversaire, portefeuille oublié, musiciens, orage, soirée déguisée, fantôme) et 6 propres à un lieu (rat dans la cave, concours de tartes, rumeur de descente de police, grève du métro, sosie de star, mariage express)
+- [x] Jamais bloquants : une carte en bas à droite, le jeu continue ; sans réponse en 30 s, le choix par défaut s'applique. Les pertes sont limitées (une petite part de l'argent, jamais sous 0)
+- [x] Le premier arrive après 15 minutes de jeu, puis un toutes les 3 à 5 minutes, jamais deux fois le même de suite (`regles.json` → `evenements`)
+- [x] Menu de test : déclencher n'importe quel événement
