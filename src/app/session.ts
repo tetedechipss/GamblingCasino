@@ -4,7 +4,7 @@ import { canPlace, cellAt, findPlacement, footprintCells, rotatedSize, type Cand
 import { formatMoney } from '../sim/format.ts';
 import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
 import { chooseCard } from '../sim/cards.ts';
-import { buyNode, demenager, nextVenue, traitOffer } from '../sim/progression.ts';
+import { buyNode, demenager, moveStatus, nextVenue, traitOffer } from '../sim/progression.ts';
 import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
 import { Store } from './store.ts';
@@ -41,6 +41,9 @@ export interface Toast {
   kind: 'info' | 'erreur' | 'succes';
 }
 
+/** Fenêtre au milieu de l'écran : « Tu peux déménager ! » ou « Veuillez ouvrir votre paquet ». */
+export type Popup = 'demenager' | 'paquet' | null;
+
 export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'demenager' | 'options';
 
 export class Session {
@@ -56,6 +59,11 @@ export class Session {
   readonly settings: Store<Settings>;
   /** Fenêtre « Pendant ton absence… » (null = fermée). */
   readonly absence = new Store<Absence | null>(null);
+  readonly popup = new Store<Popup>(null);
+  /** L'onglet Cartes ouvre le paquet tout de suite (bouton « Ouvrir » de la fenêtre du paquet). */
+  ouvrirPaquet = false;
+  /** Paquets déjà annoncés par la fenêtre (on n'annonce que les nouveaux). */
+  private paquetsVus = 0;
   /** Direction du joystick tactile (-1..1). */
   readonly stick = { dx: 0, dy: 0 };
   /** Vitesse du temps (bouton ×1 / ×2 / ×4 ; en dev, ?vitesse=10 pour les tests). */
@@ -82,6 +90,7 @@ export class Session {
     this.storage = storage;
     this.settings = new Store<Settings>(this.loadSettings());
     this.state = this.loadOrCreate();
+    this.paquetsVus = this.paquets();
   }
 
   // ---------- Gains hors ligne ----------
@@ -119,6 +128,7 @@ export class Session {
     const now = performance.now();
     if (now - this.lastNotify > 200) {
       this.lastNotify = now;
+      this.checkPopups();
       this.notify();
     }
     return { alpha: this.acc / G.DT, stepped };
@@ -151,6 +161,44 @@ export class Session {
       }
     }
     for (const l of this.listeners) l(ev);
+  }
+
+  private paquets(): number {
+    return this.state.offreCartes ? 1 + this.state.cartesEnAttente : 0;
+  }
+
+  /**
+   * Fenêtres au milieu de l'écran, quand le joueur n'est pas déjà dans un menu :
+   * « Tu peux déménager ! » (une fois par lieu), puis « Veuillez ouvrir votre paquet » à chaque nouveau paquet.
+   */
+  private checkPopups(): void {
+    const paquets = this.paquets();
+    if (paquets < this.paquetsVus) this.paquetsVus = paquets;
+    if (this.popup.get() || this.panel.get() !== 'none' || this.build.get().mode !== 'off' || this.absence.get()) return;
+    const s = this.state;
+    if (!s.demenagementPropose && moveStatus(s, this.content).ok) {
+      s.demenagementPropose = true;
+      this.popup.set('demenager');
+      sfx.pack();
+      return;
+    }
+    if (paquets > this.paquetsVus) {
+      this.paquetsVus = paquets;
+      this.popup.set('paquet');
+      sfx.pack();
+    }
+  }
+
+  /** Réponse à une fenêtre du milieu de l'écran. */
+  answerPopup(oui: boolean): void {
+    const p = this.popup.get();
+    this.popup.set(null);
+    if (!oui) return;
+    if (p === 'demenager') this.openMove();
+    else if (p === 'paquet') {
+      this.ouvrirPaquet = true;
+      this.panel.set('cartes');
+    }
   }
 
   notify(): void {
@@ -484,6 +532,8 @@ export class Session {
     }
     this.state = r.state;
     this.build.set({ mode: 'off' });
+    this.popup.set(null);
+    this.paquetsVus = this.paquets();
     this.saveNow();
     this.emit([{ type: 'layout' }]);
     this.toast('Partie importée !', 'succes');
@@ -494,6 +544,8 @@ export class Session {
   resetGame(): void {
     this.state = G.createGame(this.content, (Date.now() ^ (Math.random() * 1e9)) | 0);
     this.build.set({ mode: 'off' });
+    this.popup.set(null);
+    this.paquetsVus = 0;
     this.saveNow();
     this.emit([{ type: 'layout' }]);
     this.notify();

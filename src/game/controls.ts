@@ -37,7 +37,8 @@ export class Controls {
     const s = this.session;
     const b = s.build.get();
     if (e.code === 'Escape') {
-      if (b.mode === 'place') s.cancelPlace();
+      if (s.popup.get()) s.answerPopup(false);
+      else if (b.mode === 'place') s.cancelPlace();
       else if (b.mode === 'select') s.closeBuild();
       else s.panel.set('none');
       return;

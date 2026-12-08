@@ -477,6 +477,11 @@ textarea {
   color: #8fd3ff;
 }
 
+.rarete.epique {
+  background: #4a2270;
+  color: #d8a8ff;
+}
+
 .rarete.legendaire {
   background: #6a4a10;
   color: var(--gold);
@@ -1005,33 +1010,109 @@ button.bonus-card:focus-visible {
   justify-content: center;
 }
 
-/* le paquet : un sachet brillant qui se balance */
+/* le paquet : une boîte de cartes de casino (rouge, rabat, emblème) qui se balance */
 .pack {
   position: relative;
-  width: 140px;
+  width: 136px;
   height: 190px;
-  border-radius: 14px;
-  border: 3px solid #ffd86a;
-  background: repeating-linear-gradient(135deg, #8a2a6a 0 14px, #6a1a50 14px 28px);
-  box-shadow: 0 0 24px rgba(255, 210, 90, 0.5), inset 0 0 0 6px rgba(255, 255, 255, 0.08);
+  padding: 0;
+  border-radius: 8px;
+  border: 3px solid #f4ecdf;
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 6px, transparent 6px 12px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.07) 0 6px, transparent 6px 12px), linear-gradient(180deg, #b81e34, #6a0c1c);
+  box-shadow: inset 0 0 0 5px #7a1020, inset 0 0 0 7px #ffd86a, 0 8px 0 rgba(0, 0, 0, 0.35), 0 0 24px rgba(255, 210, 90, 0.45);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 5px;
+  color: inherit;
   cursor: pointer;
   animation: pack-idle 1.6s ease-in-out infinite;
   overflow: visible;
 }
 
-.pack-label {
-  font-size: 56px;
-  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.4));
+.pack-flap {
+  position: absolute;
+  top: -15px;
+  left: 12px;
+  right: 12px;
+  height: 16px;
+  background: linear-gradient(180deg, #d02a40, #8a1426);
+  border: 3px solid #f4ecdf;
+  border-bottom: none;
+  border-radius: 12px 12px 0 0;
+  transform-origin: bottom;
+}
+
+.pack-suits {
+  font-size: 13px;
+  letter-spacing: 3px;
+  color: #f4ecdf;
+}
+
+.pack-emblem {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fffaf0, #e8dcc8);
+  color: #1a1020;
+  font-size: 36px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 3px #ffd86a, 0 0 0 5px #7a1020;
+}
+
+.pack-brand {
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #ffd86a;
 }
 
 .pack-title {
   font-weight: bold;
+  font-size: 13px;
   color: #fff6c8;
+}
+
+.pack.mini {
+  width: 96px;
+  height: 134px;
+  gap: 3px;
+  cursor: default;
+}
+
+.pack.mini .pack-emblem {
+  width: 40px;
+  height: 40px;
+  font-size: 26px;
+}
+
+.pack.mini .pack-brand,
+.pack.mini .pack-suits {
+  font-size: 8px;
+}
+
+.pack.mini .pack-title {
+  font-size: 10px;
+}
+
+.pack.opening .pack-flap {
+  animation: flap 1.1s ease-in forwards;
+}
+
+@keyframes flap {
+  30% {
+    transform: none;
+  }
+  60%,
+  100% {
+    transform: scaleY(-1.2);
+  }
 }
 
 .pack-count {
@@ -1183,22 +1264,28 @@ button.bonus-card:focus-visible {
   }
 }
 
-.card-offer.reveal .flip .bonus-card {
+.card-offer.reveal .flip .poker {
   pointer-events: auto;
 }
 
 @media (max-height: 500px) {
-  .pack {
+  .pack:not(.mini) {
     width: 110px;
-    height: 150px;
+    height: 154px;
   }
-  .pack-label {
-    font-size: 42px;
+  .pack:not(.mini) .pack-emblem {
+    width: 44px;
+    height: 44px;
+    font-size: 28px;
   }
-  .bonus-card {
-    width: 160px;
-    min-height: 180px;
-    padding: 8px;
+  .poker:not(.small) {
+    width: 150px;
+  }
+  .poker:not(.small) .card-flavor {
+    font-size: 11px;
+  }
+  .tarot:not(.small) {
+    width: 170px;
   }
   .pack-stage {
     min-height: 200px;
@@ -1237,4 +1324,380 @@ button.bonus-card:focus-visible {
     top: 52px;
     left: 0;
   }
+}
+
+/* ---------- Cartes bonus : format carte de poker ---------- */
+
+.poker,
+.tarot {
+  --c1: #b8bec8;
+  --c2: #5a606a;
+  --glow: transparent;
+}
+
+.rarete-rare {
+  --c1: #5aa8ff;
+  --c2: #1e4a9a;
+  --glow: rgba(90, 168, 255, 0.25);
+}
+
+.rarete-epique {
+  --c1: #c07aff;
+  --c2: #5a1e9a;
+  --glow: rgba(192, 122, 255, 0.45);
+}
+
+.rarete-legendaire {
+  --c1: #ffd75e;
+  --c2: #9a6a08;
+  --glow: rgba(255, 210, 90, 0.7);
+}
+
+.poker {
+  position: relative;
+  display: flex;
+  width: 176px;
+  aspect-ratio: 5 / 7;
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid #f4ecdf;
+  background: linear-gradient(155deg, var(--c1), var(--c2));
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 16px var(--glow);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+}
+
+button.poker {
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+
+button.poker:hover,
+button.poker:focus-visible {
+  transform: translateY(-4px) rotate(-1deg);
+}
+
+.poker-face {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 22px 8px 18px;
+  border-radius: 7px;
+  background: radial-gradient(ellipse at 50% 30%, #2e2240, #17111f 80%);
+  border: 2px solid var(--c1);
+  overflow: hidden;
+}
+
+.poker-corner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  color: var(--c1);
+  z-index: 1;
+}
+
+.poker-corner.tl {
+  top: 14px;
+  left: 14px;
+}
+
+.poker-corner.br {
+  bottom: 14px;
+  right: 14px;
+  transform: rotate(180deg);
+}
+
+.poker-corner b {
+  font-size: 17px;
+}
+
+.poker-corner i {
+  font-style: normal;
+  font-size: 11px;
+}
+
+.poker .card-name {
+  font-size: 15px;
+}
+
+.poker .card-effect {
+  font-size: 13px;
+}
+
+.poker .card-flavor {
+  flex: 0 1 auto;
+}
+
+.poker.small {
+  width: 132px;
+  padding: 6px;
+}
+
+.poker.small .poker-face {
+  padding: 18px 5px 14px;
+  gap: 4px;
+}
+
+.poker.small .poker-corner.tl {
+  top: 10px;
+  left: 10px;
+}
+
+.poker.small .poker-corner.br {
+  bottom: 10px;
+  right: 10px;
+}
+
+.poker.small .poker-corner b {
+  font-size: 13px;
+}
+
+.poker.small .card-name {
+  font-size: 13px;
+}
+
+.poker.small .card-effect {
+  font-size: 11px;
+}
+
+.poker.small .card-flavor,
+.poker.small .card-family {
+  display: none;
+}
+
+/* légendaire : un reflet passe sur la carte */
+.poker.rarete-legendaire::after,
+.tarot.rarete-legendaire::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%) no-repeat;
+  background-size: 250% 100%;
+  animation: shine 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes shine {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -130% 0;
+  }
+}
+
+/* ---------- Traits de patron : cartes d'héritage au format tarot, avec un dessin ---------- */
+
+.tarot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 200px;
+  aspect-ratio: 11 / 19;
+  padding: 12px 10px;
+  border-radius: 14px;
+  border: 3px solid var(--c1);
+  background: radial-gradient(ellipse at 50% 0%, var(--c2), #140c1c 75%);
+  box-shadow: inset 0 0 0 4px #140c1c, inset 0 0 0 5px var(--c1), 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 18px var(--glow);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+}
+
+button.tarot {
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+button.tarot:hover,
+button.tarot:focus-visible {
+  transform: translateY(-4px);
+}
+
+.tarot.selected {
+  transform: translateY(-8px) scale(1.03);
+  box-shadow: inset 0 0 0 4px #140c1c, inset 0 0 0 5px var(--c1), 0 0 0 4px var(--gold), 0 0 26px rgba(255, 215, 94, 0.8);
+}
+
+.tarot-top {
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--c1);
+  margin-top: 4px;
+}
+
+.tarot-art {
+  position: relative;
+  flex: none;
+  width: 160px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 80px 80px 8px 8px;
+  background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--c1) 35%, #2a1f36), #120c18 75%);
+  border: 2px solid var(--c1);
+  overflow: hidden;
+}
+
+.tarot-rays {
+  position: absolute;
+  inset: -40%;
+  background: repeating-conic-gradient(from 0deg at 50% 60%, rgba(255, 255, 255, 0.07) 0 10deg, transparent 10deg 20deg);
+  animation: spin 30s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tarot-art img {
+  position: relative;
+  image-rendering: pixelated;
+  max-width: none;
+  max-height: none;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.45));
+}
+
+.tarot-crop {
+  position: relative;
+  overflow: hidden;
+  display: block;
+}
+
+.tarot-crop img {
+  display: block;
+}
+
+.tarot-emoji {
+  font-size: 48px;
+}
+
+.tarot-name {
+  font-size: 15px;
+  color: #fff6c8;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c2) 80%, #000);
+  border: 1px solid var(--c1);
+}
+
+.tarot .card-effect {
+  font-size: 13px;
+}
+
+.tarot .card-flavor {
+  flex: 1;
+}
+
+.tarot.small {
+  width: 140px;
+  padding: 9px 7px;
+  gap: 4px;
+}
+
+.tarot.small .tarot-art {
+  width: 120px;
+  height: 76px;
+}
+
+.tarot.small .tarot-name {
+  font-size: 12px;
+}
+
+.tarot.small .card-effect {
+  font-size: 11px;
+}
+
+.tarot.small .card-flavor {
+  display: none;
+}
+
+/* ---------- Fenêtres du milieu de l'écran (déménager, paquet) ---------- */
+
+.panel.popup {
+  width: min(430px, 92vw);
+  height: auto;
+  max-height: 94%;
+  overflow: auto;
+  text-align: center;
+  padding: 14px 18px;
+  border: 3px solid var(--gold);
+  border-radius: 14px;
+  animation: popup-in 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+@keyframes popup-in {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+
+.panel.popup h2 {
+  margin: 6px 0;
+  color: var(--gold);
+}
+
+.panel.popup p {
+  margin: 6px 0;
+}
+
+.popup-icon {
+  font-size: 46px;
+  animation: pack-idle 1.6s ease-in-out infinite;
+}
+
+.popup-pack {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 6px;
+}
+
+.panel.popup .row {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.big-action.ghost {
+  background: transparent;
+  border-color: #6a5a7a;
+  color: var(--dim);
+}
+
+@media (max-height: 500px) {
+  .popup-icon {
+    font-size: 32px;
+  }
+  .popup-pack {
+    padding: 12px 0 0;
+  }
+  .popup-pack .pack.mini {
+    width: 76px;
+    height: 106px;
+  }
+  .popup-pack .pack.mini .pack-emblem {
+    width: 30px;
+    height: 30px;
+    font-size: 20px;
+  }
+}
+
+.big-action.primary:not(:disabled) {
+  background: linear-gradient(180deg, #ffe07a, #e0a828);
+  border-color: #fff2b0;
+  color: #2a1808;
 }

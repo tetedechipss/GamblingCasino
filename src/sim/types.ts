@@ -516,6 +516,8 @@ export interface GameState {
   /** Ce que fait le patron en ce moment (réparer, expulser), pour l'affichage. */
   /** Le patron s'est évanoui (jackpot) : par terre jusqu'à ce que le joueur le fasse bouger. */
   patronKO?: boolean;
+  /** La fenêtre « Tu peux déménager ! » a déjà été montrée dans ce lieu. */
+  demenagementPropose?: boolean;
   /** Le patron court de joie (grosse mise) : le joueur ne le dirige plus pendant ce temps. */
   patronCourse?: { reste: number; path: Cell[]; parle: number; machine: boolean; facing: 1 | -1 };
   patronAction: { type: 'reparer' | 'expulser'; progress: number } | null;

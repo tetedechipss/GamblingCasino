@@ -58,6 +58,8 @@ const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
   4: (s) => ({ ...s, version: 5 }),
   // v5 -> v6 : Réputation, arbre, traits de patron, déménagements (« meta », rempli par sanitize()).
   5: (s) => ({ ...s, version: 6 }),
+  // v6 -> v7 : fenêtre « Tu peux déménager ! » (montrée une fois par lieu), patron évanoui ou qui court.
+  6: (s) => ({ ...s, version: 7, demenagementPropose: false }),
 };
 
 /** Après la migration v2 -> v3 : repose chaque objet près de son ancienne place, ou le rembourse. */
@@ -138,6 +140,7 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.money = Math.max(0, num(out.money, base.money));
   out.playerCollectTimer = num(s.playerCollectTimer, 0);
   out.patronAction = null;
+  out.demenagementPropose = s.demenagementPropose === true;
   // Cartes : on oublie celles qui n'existent plus.
   out.cartes = (Array.isArray(s.cartes) ? s.cartes : []).filter((id) => c.cartes[id]);
   const offre = Array.isArray(s.offreCartes) ? s.offreCartes.filter((id) => c.cartes[id] && !out.cartes.includes(id)) : [];

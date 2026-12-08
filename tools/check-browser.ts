@@ -45,6 +45,14 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
 
   /** `anime` : bouton qui clignote (jamais « immobile » pour Playwright). */
   const tap = async (sel: string, anime = false) => {
+    // une fenêtre du milieu de l'écran (paquet gagné, déménagement possible) peut s'ouvrir à tout moment : on la ferme
+    if (!sel.includes('popup-')) {
+      const p = await page.$('[data-testid=popup-non]');
+      if (p) {
+        await p.click({ force: true });
+        await page.waitForTimeout(150);
+      }
+    }
     const el = await page.waitForSelector(sel, { timeout: 3000 }).catch(() => null);
     if (!el) return void errors.push(`[test] élément introuvable : ${sel}`);
     if (await el.isDisabled()) return void errors.push(`[test] bouton désactivé : ${sel}`);
@@ -192,11 +200,18 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   // ---------- Phase 3 ----------
   type Any = { __session: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
   // Carte bonus : un palier de gains franchi → 3 cartes proposées, on en prend une
-  await page.evaluate(() => ((window as unknown as Any).__session.state.stats.totalEarned += 150));
-  await page.waitForTimeout(600);
-  await tap('[data-testid=carte-a-choisir]', true);
-  await page.waitForTimeout(300);
-  await tap('[data-testid=ouvrir-paquet]', true);
+  // (on remet à zéro ce qui a déjà été annoncé, pour que la fenêtre « Veuillez ouvrir votre paquet » s'ouvre)
+  await page.evaluate(() => {
+    const s = (window as unknown as Any).__session;
+    s.paquetsVus = 0;
+    s.state.offreCartes = null;
+    s.state.cartesEnAttente = 0;
+    s.state.paliersAtteints = 0;
+    s.state.stats.totalEarned = Math.max(s.state.stats.totalEarned, 150);
+  });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${OUT}/${name}-11a-fenetre-paquet.png` });
+  await tap('[data-testid=popup-oui]');
   await page.waitForTimeout(1900);
   await page.screenshot({ path: `${OUT}/${name}-11-cartes.png` });
   await tap('.card-offer.reveal button[data-testid^=carte-]');
@@ -232,9 +247,10 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
     st.money = 20000;
     s.emit([{ type: 'layout' }]);
   });
-  await page.waitForTimeout(500);
-  await tap('[data-testid=btn-demenager]', true);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${OUT}/${name}-13a-fenetre-demenager.png` });
+  await tap('[data-testid=popup-oui]');
+  await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/${name}-13-demenager.png` });
   await tap('[data-testid^=trait-]');
   await tap('[data-testid=btn-demenager-go]');

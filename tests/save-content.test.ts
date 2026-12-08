@@ -115,6 +115,20 @@ describe('sauvegarde', () => {
     expect(r.state.money).toBe(321);
     advance(r.state, c, 60);
   });
+  it('une sauvegarde v6 garde tout et proposera le déménagement une fois', () => {
+    const s = newGame();
+    s.money = 77;
+    const { demenagementPropose: _d, patronKO: _k, patronCourse: _c, ...rest } = s;
+    const r = deserialize(JSON.stringify({ format: 1, savedAt: 0, state: { ...rest, version: 6 } }), c);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.version).toBe(STATE_VERSION);
+    expect(r.state.demenagementPropose).toBe(false);
+    expect(r.state.money).toBe(77);
+    r.state.demenagementPropose = true;
+    const again = deserialize(serialize(r.state, 0), c);
+    expect(again.ok && again.state.demenagementPropose).toBe(true);
+  });
   it('refuse une sauvegarde venue du futur', () => {
     const s = newGame();
     const r = deserialize(JSON.stringify({ format: 1, savedAt: 0, state: { ...s, version: 999 } }), c);

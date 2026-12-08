@@ -29,7 +29,7 @@ import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
 import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 7;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -446,6 +446,7 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     cartes: [],
     offreCartes: null,
     cartesEnAttente: 0,
+    demenagementPropose: false,
     paliersAtteints: 0,
     visites: {},
     fileArrivees: [],

@@ -25,6 +25,7 @@ export function App({ session }: { session: Session }) {
       {panel === 'demenager' && <Move session={session} />}
       {panel === 'options' && <Options session={session} />}
       <AbsenceModal session={session} />
+      <PopupWindow session={session} />
       <Toasts session={session} />
       <div class="rotate-hint">
         <div class="rotate-phone">📱</div>
@@ -436,23 +437,49 @@ function Collection({ session }: { session: Session }) {
 }
 
 const FAMILLE: Record<FamilleCarte, string> = { machines: '🎰 Machines', tables: '🃏 Tables', foule: '👥 Foule', luxe: '💎 Luxe', patron: '😎 Patron' };
+const FAMILLE_ICONE: Record<FamilleCarte, string> = { machines: '🎰', tables: '🃏', foule: '👥', luxe: '💎', patron: '😎' };
+const RARETE_LETTRE: Record<RareteCarte, string> = { commun: 'C', rare: 'R', epique: 'É', legendaire: 'L' };
 
+/** Carte bonus au format carte de poker : lettre de rareté et symbole de la famille dans deux coins. */
 function CardTile({ card, onPick }: { card: CarteDef; onPick?: () => void }) {
+  const corner = (cls: string) => (
+    <span class={`poker-corner ${cls}`} aria-hidden="true">
+      <b>{RARETE_LETTRE[card.rarete]}</b>
+      <i>{FAMILLE_ICONE[card.famille]}</i>
+    </span>
+  );
   const body = (
     <>
-      <span class="card-family">{FAMILLE[card.famille]}</span>
-      <b class="card-name">{card.nom}</b>
-      <span class="card-effect">{card.effet}</span>
-      <span class="card-flavor">{card.description}</span>
-      <span class={`rarete ${card.rarete}`}>{RARETE_CARTE[card.rarete]}</span>
+      {corner('tl')}
+      {corner('br')}
+      <span class="poker-face">
+        <span class="card-family">{FAMILLE[card.famille]}</span>
+        <b class="card-name">{card.nom}</b>
+        <span class="card-effect">{card.effet}</span>
+        <span class="card-flavor">{card.description}</span>
+        <span class={`rarete ${card.rarete}`}>{RARETE_CARTE[card.rarete]}</span>
+      </span>
     </>
   );
   return onPick ? (
-    <button class={`bonus-card rarete-${card.rarete}`} onClick={onPick} data-testid={`carte-${card.id}`}>
+    <button class={`poker rarete-${card.rarete}`} onClick={onPick} data-testid={`carte-${card.id}`}>
       {body}
     </button>
   ) : (
-    <div class={`bonus-card small rarete-${card.rarete}`}>{body}</div>
+    <div class={`poker small rarete-${card.rarete}`}>{body}</div>
+  );
+}
+
+/** Paquet de cartes de casino (boîte rouge, rabat, emblème). */
+function PackBox() {
+  return (
+    <>
+      <span class="pack-flap" />
+      <span class="pack-suits">♠ ♥ ♣ ♦</span>
+      <span class="pack-emblem">♠</span>
+      <span class="pack-brand">De la cave à Vegas</span>
+      <span class="pack-title">Cartes bonus</span>
+    </>
   );
 }
 
@@ -497,6 +524,13 @@ function Cards({ session }: { session: Session }) {
     session.packOpened();
     setTimeout(() => setStage('revele'), 1100);
   };
+  // bouton « Ouvrir le paquet » de la fenêtre du milieu de l'écran : on l'ouvre tout de suite
+  useEffect(() => {
+    if (session.ouvrirPaquet) {
+      session.ouvrirPaquet = false;
+      open();
+    }
+  }, []);
   const pick = (id: string) => {
     if (stage !== 'revele') return;
     setChosen(id);
@@ -522,7 +556,7 @@ function Cards({ session }: { session: Session }) {
             {stage === 'ouverture' && (
               <div class="pack opening" aria-hidden="true">
                 <span class="pack-burst" />
-                <span class="pack-label">🃏</span>
+                <PackBox />
               </div>
             )}
             {(stage === 'revele' || stage === 'choisi') && (
@@ -546,8 +580,7 @@ function Cards({ session }: { session: Session }) {
         ) : packs > 0 ? (
           <section class="pack-stage">
             <button class="pack" onClick={open} data-testid="ouvrir-paquet" aria-label="Ouvrir le paquet de cartes">
-              <span class="pack-label">🃏</span>
-              <span class="pack-title">Paquet de cartes</span>
+              <PackBox />
               {packs > 1 && <span class="pack-count">×{packs}</span>}
             </button>
             <p class="hint center">Touche le paquet pour l'ouvrir !</p>
@@ -573,7 +606,7 @@ function Cards({ session }: { session: Session }) {
         {traits.length || arbre.length ? (
           <div class="card-grid">
             {traits.map((t) => (
-              <TraitTile key={t.id} trait={t} />
+              <TraitTile key={t.id} session={session} trait={t} />
             ))}
             {arbre.map(({ def, n }) => (
               <div class="bonus-card small reputation" key={def.id}>
@@ -615,24 +648,89 @@ function duree(sec: number): string {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 }
 
-function TraitTile({ trait, selected, onPick }: { trait: TraitDef; selected?: boolean; onPick?: () => void }) {
-  const body = (
-    <>
-      <span class="card-family">😎 Trait de patron</span>
-      <b class="card-name">{trait.nom}</b>
-      <span class="card-effect">{trait.effet}</span>
-      <span class="card-flavor">{trait.description}</span>
-    </>
+/**
+ * Dessin d'une carte d'héritage, d'après `illustration` dans traits.json :
+ * « jeu:<équipement> », « perso:<employé> », « client:<client> », « patron:<tenue> » ou « fx:<image de assets/fx> ».
+ */
+function Illustration({ session, code, small = false }: { session: Session; code?: string; small?: boolean }) {
+  const c = session.content;
+  const [kind, id = ''] = (code ?? '').split(':');
+  let src: string | null = null;
+  let perso = false;
+  if (kind === 'jeu') {
+    const d = c.equipment[id];
+    const f = d && (d.imagesParRotation?.[0] ?? d.image);
+    if (f) src = `${BASE}assets/equipment/${f}`;
+  } else if (kind === 'perso') {
+    const d = c.staff[id];
+    if (d) src = `${BASE}assets/characters/${d.image}`;
+    perso = true;
+  } else if (kind === 'client') {
+    src = c.npcs[id]?.sprite ?? null;
+    perso = true;
+  } else if (kind === 'patron') {
+    src = `${BASE}assets/characters/patron/${id}.png`;
+    perso = true;
+  } else if (kind === 'fx') src = `${BASE}assets/fx/${id}.png`;
+  const boxW = small ? 120 : 160;
+  const boxH = small ? 76 : 112;
+  // agrandi d'un nombre entier de fois (pixels nets), le plus possible dans le cadre
+  const fit = (img: HTMLImageElement) => {
+    const w = perso ? 32 : img.naturalWidth;
+    const h = perso ? 32 : img.naturalHeight;
+    const k = Math.max(1, Math.floor(Math.min((boxW - 12) / w, (boxH - 20) / h)));
+    img.style.width = `${img.naturalWidth * k}px`;
+    img.style.height = `${img.naturalHeight * k}px`;
+    if (perso) {
+      const crop = img.parentElement as HTMLElement;
+      crop.style.width = `${32 * k}px`;
+      crop.style.height = `${32 * k}px`;
+    }
+  };
+  const img = src && (
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      style={{ width: 0 }}
+      onLoad={(e) => fit(e.currentTarget)}
+      onError={(e) => {
+        const im = e.currentTarget;
+        const fallback = `${BASE}assets/characters/fallback.png`;
+        if (!im.src.endsWith(fallback)) im.src = fallback;
+      }}
+    />
   );
-  return onPick ? (
-    <button class={`bonus-card trait ${selected ? 'selected' : ''}`} onClick={onPick} aria-pressed={selected} data-testid={`trait-${trait.id}`}>
-      {body}
-    </button>
-  ) : (
-    <div class="bonus-card small trait">{body}</div>
+  return (
+    <span class="tarot-art" aria-hidden="true">
+      <span class="tarot-rays" />
+      {img ? perso ? <span class="tarot-crop">{img}</span> : img : <span class="tarot-emoji">😎</span>}
+    </span>
   );
 }
 
+/** Carte d'héritage (trait de patron) au format tarot, avec un dessin. */
+function TraitTile({ session, trait, selected, onPick }: { session: Session; trait: TraitDef; selected?: boolean; onPick?: () => void }) {
+  const body = (
+    <>
+      <span class="tarot-top">Trait de patron</span>
+      <Illustration session={session} code={trait.illustration} small={!onPick} />
+      <b class="tarot-name">{trait.nom}</b>
+      <span class="card-effect">{trait.effet}</span>
+      <span class="card-flavor">{trait.description}</span>
+      <span class={`rarete ${trait.rarete}`}>{RARETE_CARTE[trait.rarete]}</span>
+    </>
+  );
+  return onPick ? (
+    <button class={`tarot rarete-${trait.rarete} ${selected ? 'selected' : ''}`} onClick={onPick} aria-pressed={selected} data-testid={`trait-${trait.id}`}>
+      {body}
+    </button>
+  ) : (
+    <div class={`tarot small rarete-${trait.rarete}`}>{body}</div>
+  );
+}
+
+/** Déménagement, en plein écran : conditions, choix du trait (à côté des cartes qu'on a déjà), Réputation. */
 function Move({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
@@ -644,102 +742,122 @@ function Move({ session }: { session: Session }) {
   const offer = s.meta.offreTraits ?? [];
   const needTrait = offer.length > 0;
   const traits = s.meta.traits.map((id) => c.traits[id]).filter((t): t is TraitDef => !!t);
+  const owned = s.cartes.map((id) => c.cartes[id]).filter((k): k is CarteDef => !!k);
   const hired = s.staff.length;
   return (
-    <Panel title="Déménager" onClose={() => session.panel.set('none')}>
-      <div class="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'demenager'} class={tab === 'demenager' ? 'on' : ''} onClick={() => setTab('demenager')}>
-          🚚 Prochain lieu
+    <div class="fullscreen move" role="dialog" aria-label="Déménager">
+      <header>
+        <h2>🚚 Déménager</h2>
+        <button class="close" onClick={() => session.panel.set('none')} aria-label="Fermer" data-testid="fermer-demenager">
+          ✕
         </button>
-        <button role="tab" aria-selected={tab === 'reputation'} class={tab === 'reputation' ? 'on' : ''} onClick={() => setTab('reputation')} data-testid="onglet-reputation">
-          ⭐ Réputation ({s.meta.reputation})
-        </button>
-      </div>
-      {tab === 'demenager' ? (
-        !st.next ? (
-          <p class="hint">Tu es dans le plus beau lieu disponible pour l'instant. La suite arrive bientôt !</p>
-        ) : (
-          <>
-            <p class="hint">
-              <b>{st.next.nom}</b> : clientèle jusqu'à {st.next.qualiteMax} étoile{st.next.qualiteMax > 1 ? 's' : ''}, revenus ×{st.next.multiplicateur}, de
-              nouveaux jeux et de nouveaux clients.
-            </p>
-            <ul class="conditions">
-              <li class={st.fillOk ? 'ok' : 'ko'}>
-                {st.fillOk ? '✔' : '✘'} Salle remplie à {Math.floor(st.fill * 100)} % (il faut {Math.round(st.fillNeeded * 100)} %
-                {!st.fillOk && ' : pose des jeux et de la décoration'})
-              </li>
-              <li class={st.moneyOk ? 'ok' : 'ko'}>
-                {st.moneyOk ? '✔' : '✘'} Bail du nouveau lieu : {formatMoney(st.bail)} (tu as {formatMoney(s.money)})
-              </li>
-            </ul>
-            <div class="move-summary">
-              <div>
-                <h3>Tu perds</h3>
-                <p>
-                  Ton argent, tes {s.equipment.length} équipements et tes {hired} employé{hired > 1 ? 's' : ''}.
-                </p>
-              </div>
-              <div>
-                <h3>Tu gardes</h3>
-                <p>
-                  Ta collection de clients, tes cartes bonus, ta Réputation et son arbre, tes traits de patron.
-                  <br />
-                  <b>+{st.reputation} points de Réputation</b> en partant (plus tu gagnes ici, plus tu en as).
-                </p>
-              </div>
-            </div>
-            {needTrait && (
-              <>
-                <h3>Choisis un trait de patron (gardé pour toujours)</h3>
-                <div class="card-offer">
-                  {offer.map((id) => {
-                    const t = c.traits[id];
-                    return t ? <TraitTile key={id} trait={t} selected={trait === id} onPick={() => setTrait(id)} /> : null;
-                  })}
+      </header>
+      <div class="fullscreen-body">
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'demenager'} class={tab === 'demenager' ? 'on' : ''} onClick={() => setTab('demenager')}>
+            🚚 Prochain lieu
+          </button>
+          <button role="tab" aria-selected={tab === 'reputation'} class={tab === 'reputation' ? 'on' : ''} onClick={() => setTab('reputation')} data-testid="onglet-reputation">
+            ⭐ Réputation ({s.meta.reputation})
+          </button>
+        </div>
+        {tab === 'demenager' ? (
+          !st.next ? (
+            <p class="hint">Tu es dans le plus beau lieu disponible pour l'instant. La suite arrive bientôt !</p>
+          ) : (
+            <>
+              <p class="hint">
+                <b>{st.next.nom}</b> : clientèle jusqu'à {st.next.qualiteMax} étoile{st.next.qualiteMax > 1 ? 's' : ''}, revenus ×{st.next.multiplicateur}, de
+                nouveaux jeux et de nouveaux clients.
+              </p>
+              <ul class="conditions">
+                <li class={st.fillOk ? 'ok' : 'ko'}>
+                  {st.fillOk ? '✔' : '✘'} Salle remplie à {Math.floor(st.fill * 100)} % (il faut {Math.round(st.fillNeeded * 100)} %
+                  {!st.fillOk && ' : pose des jeux et de la décoration'})
+                </li>
+                <li class={st.moneyOk ? 'ok' : 'ko'}>
+                  {st.moneyOk ? '✔' : '✘'} Bail du nouveau lieu : {formatMoney(st.bail)} (tu as {formatMoney(s.money)})
+                </li>
+              </ul>
+              <div class="move-summary">
+                <div>
+                  <h3>Tu perds</h3>
+                  <p>
+                    Ton argent, tes {s.equipment.length} équipements et tes {hired} employé{hired > 1 ? 's' : ''}.
+                  </p>
                 </div>
-              </>
-            )}
-            {!confirm ? (
-              <button class="big-action" disabled={!st.ok || (needTrait && !trait)} onClick={() => setConfirm(true)} data-testid="btn-demenager-go">
-                {!st.ok ? 'Pas encore prêt' : needTrait && !trait ? 'Choisis un trait' : `Déménager vers « ${st.next.nom} »`}
-              </button>
-            ) : (
-              <div class="row">
-                <button class="danger big-action" onClick={() => session.demenager(trait)} data-testid="btn-demenager-ok">
-                  Oui, on déménage !
-                </button>
-                <button onClick={() => setConfirm(false)}>Pas encore</button>
+                <div>
+                  <h3>Tu gardes</h3>
+                  <p>
+                    Ta collection de clients, tes cartes bonus, ta Réputation et son arbre, tes traits de patron.
+                    <br />
+                    <b>+{st.reputation} points de Réputation</b> en partant (plus tu gagnes ici, plus tu en as).
+                  </p>
+                </div>
               </div>
-            )}
-          </>
-        )
-      ) : (
-        <Reputation session={session} />
-      )}
-      {traits.length > 0 && (
-        <>
-          <h3>Tes traits de patron</h3>
-          <div class="card-offer">
-            {traits.map((t) => (
-              <TraitTile key={t.id} trait={t} />
+              {needTrait && (
+                <>
+                  <h3>Choisis ton trait de patron (carte d'héritage, gardée pour toujours)</h3>
+                  <p class="hint">Regarde plus bas tes cartes bonus et tes traits : choisis celui qui va le mieux avec.</p>
+                  <div class="card-offer">
+                    {offer.map((id) => {
+                      const t = c.traits[id];
+                      return t ? <TraitTile key={id} session={session} trait={t} selected={trait === id} onPick={() => setTrait(id)} /> : null;
+                    })}
+                  </div>
+                </>
+              )}
+              {!confirm ? (
+                <button class="big-action primary" disabled={!st.ok || (needTrait && !trait)} onClick={() => setConfirm(true)} data-testid="btn-demenager-go">
+                  {!st.ok ? 'Pas encore prêt' : needTrait && !trait ? 'Choisis un trait' : `Déménager vers « ${st.next.nom} »`}
+                </button>
+              ) : (
+                <div class="row">
+                  <button class="danger big-action" onClick={() => session.demenager(trait)} data-testid="btn-demenager-ok">
+                    Oui, on déménage !
+                  </button>
+                  <button onClick={() => setConfirm(false)}>Pas encore</button>
+                </div>
+              )}
+            </>
+          )
+        ) : (
+          <Reputation session={session} />
+        )}
+        <h3>Tes cartes bonus ({owned.length})</h3>
+        {owned.length ? (
+          <div class="card-grid">
+            {owned.map((k) => (
+              <CardTile key={k.id} card={k} />
             ))}
           </div>
-        </>
-      )}
-      {s.meta.historique.length > 0 && (
-        <p class="hint small">
-          Tu as quitté :{' '}
-          {s.meta.historique.map((h, i) => (
-            <span key={i}>
-              {i > 0 && ', '}
-              {c.venues[h.lieu]?.nom ?? h.lieu} après {duree(h.duree)} ({formatMoney(h.gagne)} gagnés)
-            </span>
-          ))}
-          . Ici depuis {duree(s.time - s.meta.arriveeLieu)}, dans « {v.nom} ».
-        </p>
-      )}
-    </Panel>
+        ) : (
+          <p class="hint">Aucune pour l'instant : on en gagne dans les paquets.</p>
+        )}
+        <h3>Tes traits de patron ({traits.length})</h3>
+        {traits.length ? (
+          <div class="card-grid">
+            {traits.map((t) => (
+              <TraitTile key={t.id} session={session} trait={t} />
+            ))}
+          </div>
+        ) : (
+          <p class="hint">Aucun encore : ce sera ton premier.</p>
+        )}
+        {s.meta.historique.length > 0 && (
+          <p class="hint small">
+            Tu as quitté :{' '}
+            {s.meta.historique.map((h, i) => (
+              <span key={i}>
+                {i > 0 && ', '}
+                {c.venues[h.lieu]?.nom ?? h.lieu} après {duree(h.duree)} ({formatMoney(h.gagne)} gagnés)
+              </span>
+            ))}
+            . Ici depuis {duree(s.time - s.meta.arriveeLieu)}, dans « {v.nom} ».
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -959,6 +1077,50 @@ function AbsenceModal({ session }: { session: Session }) {
         <button class="big-action" onClick={close} data-testid="absence-ok">
           {a.gain > 0 ? 'Merci, l’équipe !' : 'D’accord'}
         </button>
+      </section>
+    </div>
+  );
+}
+
+/** Fenêtre au milieu de l'écran : « Tu peux déménager ! » ou « Veuillez ouvrir votre paquet ». */
+function PopupWindow({ session }: { session: Session }) {
+  const p = useStore(session.popup);
+  if (!p) return null;
+  const non = () => session.answerPopup(false);
+  const next = p === 'demenager' ? moveStatus(session.state, session.content).next : null;
+  return (
+    <div class="panel-backdrop center" onPointerDown={(e) => e.target === e.currentTarget && non()}>
+      <section class="panel popup" role="dialog" aria-label={p === 'demenager' ? 'Tu peux déménager' : 'Paquet de cartes'} data-testid={`popup-${p}`}>
+        {p === 'demenager' ? (
+          <>
+            <div class="popup-icon">🚚</div>
+            <h2>Tu peux déménager !</h2>
+            {next && (
+              <p>
+                « {next.nom} » t'attend : clientèle plus riche, revenus ×{next.multiplicateur}, nouveaux jeux et nouveaux clients.
+              </p>
+            )}
+            <p class="hint">Tu peux aussi rester ici : plus tu gagnes avant de partir, plus tu emportes de Réputation. Le bouton Déménager reste en haut.</p>
+          </>
+        ) : (
+          <>
+            <div class="popup-pack">
+              <div class="pack mini">
+                <PackBox />
+              </div>
+            </div>
+            <h2>Veuillez ouvrir votre paquet</h2>
+            <p class="hint">Un paquet de cartes bonus gratuit, gagné en faisant tourner ton casino.</p>
+          </>
+        )}
+        <div class="row">
+          <button class="big-action primary" onClick={() => session.answerPopup(true)} data-testid="popup-oui">
+            {p === 'demenager' ? 'Déménager maintenant' : 'Ouvrir le paquet'}
+          </button>
+          <button class="big-action ghost" onClick={non} data-testid="popup-non">
+            {p === 'demenager' ? 'Continuer ici' : 'Plus tard'}
+          </button>
+        </div>
       </section>
     </div>
   );
