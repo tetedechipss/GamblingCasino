@@ -44,19 +44,29 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.screenshot({ path: `${OUT}/${name}-1-debut.png` });
 
   /** `anime` : bouton qui clignote (jamais « immobile » pour Playwright). */
+  /** Ferme une fenêtre du milieu de l'écran (paquet gagné, déménagement possible) : elle peut s'ouvrir à tout moment. */
+  const closePopup = async () => {
+    const p = await page.$('[data-testid=popup-non]');
+    if (!p) return false;
+    await p.click({ force: true }).catch(() => undefined);
+    await page.waitForTimeout(150);
+    return true;
+  };
   const tap = async (sel: string, anime = false) => {
-    // une fenêtre du milieu de l'écran (paquet gagné, déménagement possible) peut s'ouvrir à tout moment : on la ferme
-    if (!sel.includes('popup-')) {
-      const p = await page.$('[data-testid=popup-non]');
-      if (p) {
-        await p.click({ force: true });
-        await page.waitForTimeout(150);
-      }
+    if (!sel.includes('popup-')) await closePopup();
+    for (let essai = 0; essai < 3; essai++) {
+      const el = await page.waitForSelector(sel, { timeout: 3000 }).catch(() => null);
+      if (!el) return void errors.push(`[test] élément introuvable : ${sel}`);
+      if (await el.isDisabled()) return void errors.push(`[test] bouton désactivé : ${sel}`);
+      const ok = await (isPhone ? el.tap({ force: anime, timeout: 4000 }) : el.click({ force: anime, timeout: 4000 })).then(
+        () => true,
+        () => false,
+      );
+      if (ok) return;
+      // une fenêtre s'est ouverte juste au moment du toucher : on la ferme et on recommence
+      if (!(await closePopup())) break;
     }
-    const el = await page.waitForSelector(sel, { timeout: 3000 }).catch(() => null);
-    if (!el) return void errors.push(`[test] élément introuvable : ${sel}`);
-    if (await el.isDisabled()) return void errors.push(`[test] bouton désactivé : ${sel}`);
-    await (isPhone ? el.tap({ force: anime }) : el.click({ force: anime }));
+    errors.push(`[test] impossible de toucher : ${sel}`);
   };
   const player = () => page.evaluate(() => ({ ...(window as unknown as Win).__session.state.player }));
 
@@ -112,6 +122,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   // Boutique : acheter une machine à sous et la poser
   await page.evaluate(() => ((window as unknown as Win).__session.state.money += 2000));
   await tap('[data-testid=btn-boutique]');
+  await tap('[data-testid=onglet-machine]');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${name}-3-boutique.png` });
   if (!(await page.$('[data-testid=jackpot-machine-a-sous]'))) errors.push('[test] risque de jackpot absent de la boutique');
@@ -128,6 +139,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   const machines = await page.evaluate(() => (window as unknown as Win).__session.state.equipment.filter((e) => e.defId === 'machine-a-sous').length);
   if (machines !== 2) errors.push(`[test] achat en série : ${machines} machine(s) au lieu de 2`);
   await tap('[data-testid=btn-boutique]');
+  await tap('[data-testid=onglet-table]');
   await tap('[data-testid=buy-roulette]');
   await page.waitForTimeout(200);
   await tap('[data-testid=btn-poser]');
@@ -137,6 +149,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   // Agrandir : acheter le cellier du voisin
   await tap('[data-testid=btn-boutique]');
   await page.waitForTimeout(200);
+  await tap('[data-testid=onglet-zones]');
   await page.evaluate(() => document.querySelector('[data-testid=zone-cellier]')?.scrollIntoView());
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${OUT}/${name}-5-caves.png` });
@@ -270,6 +283,8 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.evaluate(() => ((window as unknown as Any).__session.state.money += 5000));
   await tap('[data-testid=btn-boutique]');
   await page.waitForTimeout(300);
+  await tap('[data-testid=onglet-table]');
+  await page.waitForTimeout(150);
   if (!(await page.$('[data-testid=buy-poker]'))) errors.push('[test] poker absent de la boutique de l’arrière-salle');
   await page.screenshot({ path: `${OUT}/${name}-16-boutique-arriere-salle.png` });
   await page.keyboard.press('Escape');

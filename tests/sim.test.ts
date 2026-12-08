@@ -10,6 +10,9 @@ import {
   dealerSpot,
   dealtBy,
   flaneurs,
+  spectacleEnCours,
+  startPosition,
+  venueOf,
   maxFlaneurs,
   hire,
   hirePrice,
@@ -514,8 +517,13 @@ describe('jackpots et grosses mises', () => {
     const curieux = s.clients.filter((q) => q.phase === 'curieux');
     expect(curieux.length).toBeGreaterThan(0);
     for (const q of curieux) expect(q.seat).not.toBeNull();
-    // le patron s'évanouit… et se relève dès que le joueur le fait bouger
-    expect(s.patronKO).toBe(true);
+    // le patron hurle (le joueur ne le dirige plus), puis s'évanouit… et se relève dès que le joueur le fait bouger
+    expect(s.patronJackpot).toBeDefined();
+    expect(s.patronKO).toBe(false);
+    expect(spectacleEnCours(s)).toBe(true);
+    const p0 = { ...s.player };
+    movePlayer(s, cc, 0.3, 0);
+    expect(s.player).toEqual(p0);
     const deals = s.stats.patronDealTime;
     advance(s, cc, 1);
     expect(s.stats.patronDealTime).toBe(deals);
@@ -528,9 +536,16 @@ describe('jackpots et grosses mises', () => {
     advance(s, cc, 4);
     for (const q of curieux) if (s.clients.includes(q)) expect(['vers-place', 'installe', 'joue', 'leve', 'depart']).toContain(q.phase);
     expect(curieux.some((q) => q.phase === 'joue')).toBe(true);
-    // le gagnant a fini de courir : il s'en va
+    // 3 dernières secondes : le patron est par terre, et le joueur ne peut pas encore le relever
+    expect(s.patronKO).toBe(true);
+    movePlayer(s, cc, 0.1, 0);
+    expect(s.patronKO).toBe(true);
+    // le gagnant a fini de courir : il s'en va ; le spectacle (≈ 10 s) est fini
     advance(s, cc, c.regles.jackpot.course);
     expect(['leve', 'depart']).toContain(s.clients.includes(gagnant) ? gagnant.phase : 'depart');
+    expect(s.patronJackpot).toBeUndefined();
+    expect(spectacleEnCours(s)).toBe(false);
+    expect(s.patronKO).toBe(true);
     movePlayer(s, cc, 0.1, 0);
     expect(s.patronKO).toBe(false);
   });
@@ -570,16 +585,59 @@ describe('jackpots et grosses mises', () => {
     const p0 = { ...s.player };
     advance(s, cc, 1);
     expect(Math.hypot(s.player.x - p0.x, s.player.y - p0.y)).toBeGreaterThan(0.5);
-    // il hurle, s'évanouit, puis le patron le raccompagne dehors, lentement
-    advance(s, cc, c.regles.grosseMise.duree);
+    // pendant ce temps, pas de jackpot possible
+    expect(spectacleEnCours(s)).toBe(true);
+    // il hurle, s'évanouit ; le patron (loin de lui) ne le ramasse pas : il reste par terre
+    advance(s, cc, c.regles.grosseMise.duree + 0.5);
     expect(perdant.phase).toBe('ko');
-    advance(s, cc, c.regles.grosseMise.ko + 0.1);
+    expect(s.patronCourse).toBeUndefined();
+    s.player = startPosition(venueOf(s, cc));
+    advance(s, cc, c.regles.grosseMise.ko + 1);
+    expect(perdant.phase).toBe('ko');
+    expect(spectacleEnCours(s)).toBe(false);
+    expect(s.patronEscorte ?? null).toBeNull();
+    // le joueur amène le patron à côté de lui : il le relève et le raccompagne dehors, lentement
+    s.player = { x: perdant.x + 0.6, y: perdant.y };
+    advance(s, cc, 0.1);
     expect(perdant.phase).toBe('traine');
     expect(perdant.ruine).toBe(true);
     expect(s.patronEscorte).toBe(perdant.id);
     advance(s, cc, 60);
     expect(s.clients.includes(perdant)).toBe(false);
     expect(s.patronEscorte ?? null).toBeNull();
+  });
+  it('grosse mise : le videur marche jusqu’au client évanoui avant de le ramasser ; sinon il finit par se relever seul', () => {
+    const cc = avec('papa-decouvert', 0, 1);
+    const s = newGame();
+    s.money = 10000;
+    hire(s, cc, 'videur');
+    patronDeals(s);
+    const ev = jusquA(s, cc, 'grosse-mise');
+    if (ev?.type !== 'grosse-mise') throw new Error('pas de grosse mise');
+    const perdant = s.clients.find((q) => q.id === ev.clientId)!;
+    const videur = s.staff.find((m) => m.id === 'videur')!;
+    s.player = startPosition(venueOf(s, cc));
+    let avant = { x: videur.x, y: videur.y };
+    let ramasse = false;
+    for (let i = 0; i < 1200 && !ramasse; i++) {
+      avant = { x: videur.x, y: videur.y };
+      step(s, cc);
+      ramasse = perdant.phase === 'traine';
+    }
+    expect(ramasse).toBe(true);
+    expect(videur.escorte).toBe(perdant.id);
+    // juste avant, il était à côté de lui (il ne s'est pas téléporté)
+    expect(Math.hypot(avant.x - perdant.x, avant.y - perdant.y)).toBeLessThan(1.6);
+    // personne pour le ramasser : il se relève seul au bout d'un moment
+    const s2 = newGame();
+    patronDeals(s2);
+    const ev2 = jusquA(s2, cc, 'grosse-mise');
+    if (ev2?.type !== 'grosse-mise') throw new Error('pas de grosse mise');
+    const p2 = s2.clients.find((q) => q.id === ev2.clientId)!;
+    advance(s2, cc, c.regles.grosseMise.duree + 0.5);
+    s2.player = startPosition(venueOf(s2, cc));
+    advance(s2, cc, c.regles.grosseMise.ko + c.regles.grosseMise.attenteSol + 2);
+    expect(s2.clients.includes(p2) ? p2.phase : 'depart').toBe('depart');
   });
   it('certains clients ne misent jamais gros (Gérard des cartons)', () => {
     expect(c.npcs['gerard-des-cartons']!.grosseMise).toBe(0);

@@ -121,3 +121,14 @@ Notes :
 - Phrases du patron dans `texts.json` : `criPatron`, `criPatronMachine`, `criPatronCroupier`, `rirePatron`, `rirePatronMachine`.
 - Dessin des traits : `illustration` dans `traits.json` (`jeu:`, `perso:`, `client:`, `patron:`, `fx:`).
 - Sauvegarde v7 (fenêtre de déménagement montrée une fois par lieu).
+
+# Troisième série de demandes
+
+- [x] 1. Jackpot et grosse mise en 10 s, dont les 3 dernières par terre, yeux en croix (patron pour le jackpot, client pour la grosse mise)
+- [x] 2. Jamais de jackpot pendant une grosse mise, ni l'inverse
+- [x] 3. Par terre : plus aucun mouvement de la tête, croix bien posées sur les yeux
+- [x] 4. Le tapis derrière le croupier disparaît quand quelqu'un distribue
+- [x] 5. Boutique : onglets Tables, Machines, Décoration, Emplacements
+- [x] 6. Client ruiné : il reste par terre jusqu'à ce que le videur marche jusqu'à lui, ou que le joueur amène le patron à côté (plus de téléportation) ; seul au bout de 30 s
+
+Notes : durées dans `regles.json` (`jackpot.criPatron`, `jackpot.koPatron`, `jackpot.course`, `grosseMise.duree`, `grosseMise.ko`, `grosseMise.courseePatron`, `grosseMise.attenteSol`). Sauvegarde v8.

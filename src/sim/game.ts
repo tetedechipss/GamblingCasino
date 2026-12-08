@@ -29,7 +29,7 @@ import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
 import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 7;
+export const STATE_VERSION = 8;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -317,7 +317,7 @@ function approachesOf(c: Content, e: PlacedEquipment, p: Pt | null): Cell[] {
 
 /** Le patron est-il assis à la place du croupier de cette table ? */
 export function patronDeals(s: GameState, c: Content, e: PlacedEquipment): boolean {
-  if (s.patronKO || s.patronCourse) return false;
+  if (s.patronKO || s.patronCourse || s.patronJackpot) return false;
   const spot = dealerSpot(c, e);
   return !!spot && dist(s.player, spot) <= DEAL_REACH;
 }
@@ -590,7 +590,7 @@ export function upgradeStaff(s: GameState, c: Content, staffId: string): Result 
 
 /** Le patron se déplace (appelé par l'affichage, avec collisions). */
 export function movePlayer(s: GameState, c: Content, dx: number, dy: number): void {
-  if (s.patronEscorte != null || s.patronCourse) return; // il traîne quelqu'un dehors, ou court de joie
+  if (s.patronEscorte != null || s.patronCourse || s.patronJackpot) return; // il traîne quelqu'un dehors, court de joie, ou hurle (jackpot)
   if (dx || dy) s.patronKO = false; // le joueur le fait bouger : il se relève
   s.player = moveWithCollision(layoutOf(s, c), s.player, dx, dy);
 }
@@ -980,8 +980,13 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     return;
   }
   if (cl.phase === 'ko') {
+    // évanoui ; puis il attend par terre qu'on vienne le ramasser (videur ou patron) ; à la longue, il se relève seul
     cl.timer -= dt;
-    if (cl.timer <= 0) escortOut(s, c, cl, ev);
+    if (cl.timer <= -c.regles.grosseMise.attenteSol) {
+      cl.phase = 'depart';
+      cl.timer = 0;
+      repathClient(s, c, cl);
+    }
     return;
   }
   if (cl.ruine && (cl.phase === 'traine' || cl.phase === 'depart')) {
@@ -1100,8 +1105,12 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     if (cl.miseDans !== undefined) {
       cl.miseDans -= dt;
       if (cl.miseDans <= 0) {
-        bigBet(s, c, cl, e, npc, ev);
-        return;
+        // un jackpot ou une autre grosse mise est en cours : il attend un peu
+        if (spectacleEnCours(s)) cl.miseDans = 2;
+        else {
+          bigBet(s, c, cl, e, npc, ev);
+          return;
+        }
       }
     }
     const jp = c.equipment[e.defId]?.jackpot;
@@ -1301,7 +1310,29 @@ function steal(s: GameState, c: Content, cl: Client, e: PlacedEquipment, dt: num
 
 function jackpotPossible(s: GameState, c: Content): boolean {
   if (s.stats.totalEarned < c.regles.jackpot.apresGains * venueOf(s, c).multiplicateur) return false;
-  return !s.clients.some((q) => q.fete?.type === 'jackpot');
+  return !spectacleEnCours(s);
+}
+
+/** Un jackpot ou une grosse mise est en train de se jouer : pas d'autre avant la fin (10 s environ). */
+export function spectacleEnCours(s: GameState): boolean {
+  if (s.patronJackpot || s.patronCourse) return true;
+  return s.clients.some((q) => q.fete || q.phase === 'court' || (q.phase === 'ko' && q.timer > 0));
+}
+
+/** Évanoui après sa grosse mise, il attend par terre qu'on vienne le ramasser. */
+export function aRamasser(cl: Client): boolean {
+  return cl.phase === 'ko' && cl.timer <= 0;
+}
+
+/** Cases d'où l'on peut ramasser un client allongé par terre (à côté de lui). */
+function cellsAround(s: GameState, c: Content, cl: Client): Cell[] {
+  const l = layoutOf(s, c);
+  const reach = cached(s, c).reach;
+  const [x0, y0] = cellAt(cl.x, cl.y);
+  const out: Cell[] = [];
+  for (let r = 0; r <= 2 && !out.length; r++)
+    for (let y = y0 - r; y <= y0 + r; y++) for (let x = x0 - r; x <= x0 + r; x++) if (inReach(l, reach, x, y)) out.push([x, y]);
+  return out;
 }
 
 /** Un client gagne le jackpot : le casino paie (l'argent ne descend jamais sous 0). */
@@ -1326,8 +1357,11 @@ export function jackpot(s: GameState, c: Content, cl: Client, e: PlacedEquipment
     machine: def.categorie === 'machine',
     cri: patronScream(s, c, e),
   });
-  // le patron s'évanouit (il se relève quand le joueur le fait bouger)
-  if (s.patronEscorte == null && !s.patronCourse) s.patronKO = true;
+  // le patron hurle, puis s'évanouit (ensuite il se relève quand le joueur le fait bouger)
+  if (s.patronEscorte == null && !s.patronCourse) {
+    s.patronKO = false;
+    s.patronJackpot = { reste: c.regles.jackpot.criPatron + c.regles.jackpot.koPatron };
+  }
   const line = pick(s, npc.repliques.jackpot);
   if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
   // Les voisins proches viennent voir ; les autres se retournent.
@@ -1484,18 +1518,11 @@ function faint(s: GameState, c: Content, cl: Client): void {
   cl.timer = c.regles.grosseMise.ko;
 }
 
-/** Le videur (sinon le patron) raccompagne dehors le client ruiné, lentement ; sinon il sort seul. */
-function escortOut(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void {
-  const videur = s.staff.find((m) => c.staff[m.id]?.tache === 'expulser' && m.escorte == null);
-  const patronLibre = s.patronEscorte == null && !s.patronCourse && !s.patronKO;
+/** Le videur ou le patron, arrivé à côté du client évanoui, le relève et le raccompagne dehors, lentement. */
+function pickUp(s: GameState, c: Content, cl: Client, by: 'patron' | number): void {
+  if (!aRamasser(cl)) return;
   cl.timer = 0;
-  if (videur) dragOut(s, c, cl, videur.uid);
-  else if (patronLibre) dragOut(s, c, cl, 'patron');
-  else {
-    cl.phase = 'depart';
-    repathClient(s, c, cl);
-  }
-  void ev;
+  dragOut(s, c, cl, by);
 }
 
 /** Un client mise énormément… et perd : le casino gagne gros. */
@@ -1701,7 +1728,8 @@ function clientTask(s: GameState, c: Content, m: StaffMember, want: (cl: Client)
       const cl = find(id);
       return !!cl && want(cl);
     },
-    candidates: () => byDistance(m, s.clients.filter(want), (q) => q).map((q) => ({ id: q.id, cells: q.seat ? seatApproaches(s, c, q.seat) : [] })),
+    candidates: () =>
+      byDistance(m, s.clients.filter(want), (q) => q).map((q) => ({ id: q.id, cells: q.seat ? seatApproaches(s, c, q.seat) : cellsAround(s, c, q) })),
     done: (id) => {
       const cl = find(id);
       if (cl && want(cl)) act(cl);
@@ -1777,7 +1805,20 @@ function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): voi
     updatePatronRun(s, c, dt, ev);
     return;
   }
+  if (s.patronJackpot) {
+    // il hurle, puis tombe dans les pommes
+    s.patronJackpot.reste -= dt;
+    if (s.patronJackpot.reste <= c.regles.jackpot.koPatron) s.patronKO = true;
+    if (s.patronJackpot.reste <= 0) delete s.patronJackpot;
+    return;
+  }
   if (s.patronKO) return; // évanoui : il ne fait plus rien
+  // Ramasser un client ruiné évanoui : il faut être juste à côté de lui.
+  const fallen = s.clients.find((cl) => aRamasser(cl) && dist(cl, s.player) <= PATRON_CLIENT_REACH);
+  if (fallen) {
+    pickUp(s, c, fallen, 'patron');
+    return;
+  }
   // Réparer : il suffit de rester à côté de la machine en panne.
   const broken = s.equipment.find((e) => e.panne && distanceTo(c, e, s.player.x, s.player.y) <= REACH);
   if (broken) {
@@ -1880,7 +1921,20 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
     else if (tache === 'distribuer') updateDealer(s, c, m, dt);
     else if (tache === 'reparer') updateRepairer(s, c, m, dt, ev);
     else if (tache === 'servir') updateWorker(s, c, m, dt, clientTask(s, c, m, isThirsty, (cl) => serve(s, c, cl, m.uid, ev)));
-    else if (tache === 'expulser') updateWorker(s, c, m, dt, clientTask(s, c, m, isCheating, (cl) => expel(s, c, cl, m.uid, ev)));
+    else if (tache === 'expulser')
+      updateWorker(
+        s,
+        c,
+        m,
+        dt,
+        clientTask(
+          s,
+          c,
+          m,
+          (cl) => isCheating(cl) || aRamasser(cl),
+          (cl) => (aRamasser(cl) ? pickUp(s, c, cl, m.uid) : expel(s, c, cl, m.uid, ev)),
+        ),
+      );
   }
 
   const removed = new Set<number>();

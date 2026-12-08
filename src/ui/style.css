@@ -1744,3 +1744,21 @@ button.tarot:focus-visible {
 button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   transform: translateY(2px) scale(0.97);
 }
+
+/* Boutique : onglets de catégories, toujours visibles en haut */
+.shop-tabs {
+  position: sticky;
+  top: -10px;
+  z-index: 2;
+  margin: -10px -12px 8px -14px;
+  padding: 8px 12px 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid #3a2c46;
+}
+
+.shop-tabs button {
+  min-width: 0;
+  padding: 4px 2px;
+  font-size: 13px;
+  line-height: 1.15;
+}

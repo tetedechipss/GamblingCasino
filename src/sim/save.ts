@@ -60,6 +60,8 @@ const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
   5: (s) => ({ ...s, version: 6 }),
   // v6 -> v7 : fenêtre « Tu peux déménager ! » (montrée une fois par lieu), patron évanoui ou qui court.
   6: (s) => ({ ...s, version: 7, demenagementPropose: false }),
+  // v7 -> v8 : jackpot en 10 s (patron qui hurle puis s'évanouit), client ruiné à ramasser par terre.
+  7: (s) => ({ ...s, version: 8 }),
 };
 
 /** Après la migration v2 -> v3 : repose chaque objet près de son ancienne place, ou le rembourse. */

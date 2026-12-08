@@ -48,7 +48,7 @@ describe('gains hors ligne', () => {
   });
   it('en jouant avec un caissier, le ramassage moyen suit le revenu', () => {
     const s = newGame();
-    autoPlay(s, 900);
+    autoPlay(s, 1200);
     expect(s.staff.some((m) => m.id === 'caissier')).toBe(true);
     expect(s.stats.ramassageCaissiers).toBeGreaterThan(s.stats.incomeRate * 0.4);
     expect(s.stats.ramassageCaissiers).toBeLessThan(s.stats.incomeRate * 1.6);

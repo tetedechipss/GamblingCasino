@@ -1,18 +1,72 @@
 {
   "_aide": "Réglages des règles du jeu. Les durées sont en secondes. Modifier ici, puis lancer npm run balance pour vérifier le rythme.",
-  "soif": {"premiere": 30, "ensuite": 45, "vidage": 2, "bonusPatience": 15},
-  "panne": {"dureeReparation": 3},
-  "qualite": {"richesseParEtoile": 0.2},
+  "soif": {
+    "premiere": 30,
+    "ensuite": 45,
+    "vidage": 2,
+    "bonusPatience": 15
+  },
+  "panne": {
+    "dureeReparation": 3
+  },
+  "qualite": {
+    "richesseParEtoile": 0.2
+  },
   "cartes": {
     "_aide": "poids : chances de chaque rareté dans la première salle ; bonusParSalle : ajouté à chaque salle suivante (les cartes rares deviennent moins rares).",
-    "poids": {"commun": 60, "rare": 22, "epique": 7, "legendaire": 0.6},
-    "bonusParSalle": {"rare": 2, "epique": 2, "legendaire": 1.2},
+    "poids": {
+      "commun": 60,
+      "rare": 22,
+      "epique": 7,
+      "legendaire": 0.6
+    },
+    "bonusParSalle": {
+      "rare": 2,
+      "epique": 2,
+      "legendaire": 1.2
+    },
     "choix": 3
   },
-  "flaneurs": {"m2ParFlaneur": 12},
-  "tricheur": {"patienceMult": 2.5, "dureeExpulsion": 1, "vol": 1.5},
-  "jackpot": {"apresGains": 150, "ramassage": 3, "voisinsQuiParlent": 3, "rayonCurieux": 3, "regardeCurieux": 1, "course": 4, "rayonCourse": 2},
-  "grosseMise": {"multBudget": 6, "apres": [3, 10], "duree": 3, "ko": 1.5, "vitesseSortie": 0.5, "courseePatron": 3, "vitessePatron": 7.2},
-  "reputation": {"base": 2, "unite": 400},
-  "horsLigne": {"part": 0.5, "heuresMax": 8, "arrierePlanMinutes": 5, "lissage": 120}
+  "flaneurs": {
+    "m2ParFlaneur": 12
+  },
+  "tricheur": {
+    "patienceMult": 2.5,
+    "dureeExpulsion": 1,
+    "vol": 1.5
+  },
+  "jackpot": {
+    "apresGains": 150,
+    "ramassage": 3,
+    "voisinsQuiParlent": 3,
+    "rayonCurieux": 3,
+    "regardeCurieux": 1,
+    "course": 7,
+    "rayonCourse": 2,
+    "criPatron": 7,
+    "koPatron": 3
+  },
+  "grosseMise": {
+    "multBudget": 6,
+    "apres": [
+      3,
+      10
+    ],
+    "duree": 7,
+    "ko": 3,
+    "vitesseSortie": 0.5,
+    "courseePatron": 7,
+    "vitessePatron": 7.2,
+    "attenteSol": 30
+  },
+  "reputation": {
+    "base": 2,
+    "unite": 400
+  },
+  "horsLigne": {
+    "part": 0.5,
+    "heuresMax": 8,
+    "arrierePlanMinutes": 5,
+    "lissage": 120
+  }
 }

@@ -66,6 +66,8 @@ interface Pose {
   fete?: 'jackpot' | 'grosse-mise';
   /** Ruiné : tout gris, voûté. */
   ruine?: boolean;
+  /** Évanoui par terre : plus aucun mouvement (ni animation, ni rebond). */
+  ko?: boolean;
 }
 
 type FxKind = 'cri' | 'rire' | 'ko';
@@ -76,6 +78,8 @@ interface CharFx {
   head: Phaser.GameObjects.Sprite | null;
   g: Phaser.GameObjects.Graphics;
   hairAt: number;
+  /** Couleur de la peau (lue dans l'image, entre les deux yeux), pour effacer les yeux sous les croix. */
+  skin?: number | null;
 }
 
 interface EqView {
@@ -575,7 +579,8 @@ export class RoomScene extends Phaser.Scene {
       if (v.mat) {
         const dealt = dealtBy(s.state, s.content, e);
         const waiting = !dealt && seated.has(e.uid);
-        v.mat.setAlpha(a);
+        // quelqu'un distribue (croupier ou patron) : le tapis disparaît sous lui (visible en aménagement)
+        v.mat.setAlpha(a).setVisible(!dealt || b.mode !== 'off');
         if (dealt) v.mat.setTint(0xa0ffb0);
         else if (waiting) v.mat.setTint(Math.floor(this.time.now / 300) % 2 ? 0xff9090 : 0xffffff);
         else v.mat.clearTint();
@@ -724,6 +729,7 @@ export class RoomScene extends Phaser.Scene {
         sit: cl.sit,
         traine: cl.phase === 'traine' && !cl.ruine,
         ruine: !!cl.ruine,
+        ko: cl.phase === 'ko',
         ...(cl.fete ? { fete: cl.fete.type } : cl.phase === 'court' ? { fete: 'jackpot' as const } : {}),
         ...(depth !== undefined ? { depth } : {}),
       });
@@ -770,7 +776,17 @@ export class RoomScene extends Phaser.Scene {
     const lift = Math.round(SIT_RAISE * Math.min(1, pose.sit) + (installing ? Math.sin(Math.PI * pose.sit) * 5 : 0));
     let dy = -lift;
     let angle = 0;
-    if (v.mode === 'sheet') {
+    if (pose.ko) {
+      // inconscient : image fixe (la tête ne bouge plus)
+      if (v.mode === 'sheet') {
+        if (v.sprite.anims.isPlaying || v.sprite.frame.name !== 'f0') v.sprite.stop().setFrame('f0');
+        v.sprite.anims.currentAnim = null;
+      }
+      if (v.cropped) {
+        v.cropped = false;
+        v.sprite.setCrop();
+      }
+    } else if (v.mode === 'sheet') {
       const anim = `${v.tex}:${pose.moving ? 'walk' : sitting ? 'sit' : 'idle'}`;
       if (v.sprite.anims.currentAnim?.key !== anim) v.sprite.play(anim);
     } else {
@@ -805,7 +821,7 @@ export class RoomScene extends Phaser.Scene {
       dy -= Math.round(Math.abs(Math.sin(now * 12 + v.phase)) * 3);
       angle = Math.sin(now * 9) * 6;
     } else if (pose.fete === 'grosse-mise') angle = Math.sin(now * 4) * 8; // il secoue la tête
-    if (pose.ruine && !pose.fete) angle = (facing < 0 ? -8 : 8) + Math.sin(now * 3) * 2; // voûté
+    if (pose.ruine && !pose.fete && !pose.ko) angle = (facing < 0 ? -8 : 8) + Math.sin(now * 3) * 2; // voûté
     if (pose.fete === 'grosse-mise' || pose.ruine) v.sprite.setTint(0x9aa0c8);
     else if (v.sprite.isTinted) v.sprite.clearTint();
     if (pose.traine) {
@@ -844,7 +860,7 @@ export class RoomScene extends Phaser.Scene {
         return;
       }
     }
-    this.poseChar(v, p.x, p.y, facing, { moving, sit: 0 }, this.time.now / 1000);
+    this.poseChar(v, p.x, p.y, facing, { moving: moving && !s.state.patronKO, sit: 0, ko: !!s.state.patronKO }, this.time.now / 1000);
     const act = s.state.patronAction;
     if (act?.type === 'expulser') this.progressBar(v.sprite.x, v.sprite.y - 36, act.progress, 0xff6a6a);
   }
@@ -910,7 +926,7 @@ export class RoomScene extends Phaser.Scene {
         const y = (v?.sprite.y ?? this.player.sprite.y) - 62;
         this.bigText('JACKPOT !', x, y, '#ffd75e');
         if (e.amount > 0) this.time.delayedCall(350, () => this.floatText(`−${formatMoney(e.amount)}`, x, y + 16, '#ff6a6a'));
-        this.startCri(e.cri, Math.max(2200, dur));
+        this.startCri(e.cri, (this.session.content.regles.jackpot.criPatron * 1000) / Math.max(1, this.session.speed));
         sfx.jackpot();
         sfx.cri();
         this.cameras.main.shake(350, 0.006);
@@ -1087,7 +1103,8 @@ export class RoomScene extends Phaser.Scene {
       .setVisible(s.visible && !this.player.bubble && now > this.criUntil)
       .setPosition(s.x, s.y - (st.patronKO && now > this.criUntil ? 24 : 34) + Math.round(Math.sin(now / 200) * 1.5));
     // le patron : cri, puis évanoui ; ou fou rire en courant
-    const patronKind: FxKind | null = now < this.criUntil ? 'cri' : st.patronCourse ? 'rire' : st.patronKO ? 'ko' : null;
+    const criant = !!st.patronJackpot && !st.patronKO;
+    const patronKind: FxKind | null = criant ? 'cri' : st.patronCourse ? 'rire' : st.patronKO ? 'ko' : null;
     this.applyFx(this.player, patronKind, this.criDur, now);
     // les clients : cri de la grosse mise, puis évanoui
     const dur = (this.session.content.regles.grosseMise.duree * 1000) / Math.max(1, this.session.speed);
@@ -1210,11 +1227,28 @@ export class RoomScene extends Phaser.Scene {
       return flip > 0 ? { x: s.x + y, y: s.y - lx } : { x: s.x - y, y: s.y + lx };
     };
     const g = f.g.clear().setDepth(s.depth + 0.06);
-    g.lineStyle(1, 0x1a1020, 1);
-    for (const ex of [0, 4]) {
-      const p = at(ex, -20);
-      g.lineBetween(p.x - 1.5, p.y - 1.5, p.x + 1.5, p.y + 1.5);
-      g.lineBetween(p.x - 1.5, p.y + 1.5, p.x + 1.5, p.y - 1.5);
+    // yeux de l'image : colonnes 16 et 20, lignes 12-13 (sur 32). On les efface (couleur de la peau), puis petite croix 3 × 3 dessus.
+    if (f.skin === undefined) {
+      const px = this.textures.getPixel(18, 12, s.texture.key, s.frame.name);
+      f.skin = px && px.alpha > 0 ? px.color : null;
+    }
+    const pixel = (col: number, row: number) => {
+      const p = at(col - 16 + 0.5, row - 32 + 0.5);
+      return [Math.floor(p.x), Math.floor(p.y)] as const;
+    };
+    for (const col of [16, 20]) {
+      if (f.skin != null) {
+        g.fillStyle(f.skin, 1);
+        for (const row of [12, 13]) {
+          const [x, y] = pixel(col, row);
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+      const p = at(col - 16 + 0.5, -19);
+      const cx = Math.floor(p.x);
+      const cy = Math.floor(p.y);
+      g.fillStyle(0x1a1020, 1);
+      for (const [dx, dy] of [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]] as const) g.fillRect(cx + dx, cy + dy, 1, 1);
     }
     const head = at(2, -22);
     for (let i = 0; i < 3; i++) {

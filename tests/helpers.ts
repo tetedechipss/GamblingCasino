@@ -63,6 +63,8 @@ export function autoPlay(s: GameState, seconds: number, collectEvery = 15): Mile
     if (i % 20 !== 0) continue;
     if (m.fillGoal === undefined && fill(s, c) >= FILL_GOAL) m.fillGoal = t;
 
+    // Évanoui après un jackpot : le joueur le fait bouger aussitôt que possible.
+    if (!s.patronJackpot) s.patronKO = false;
     // Le patron se place derrière la première table sans croupier.
     const croupiers = staffCount(s, 'croupier');
     const tbl = tables(s, c);

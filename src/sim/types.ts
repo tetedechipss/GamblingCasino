@@ -348,6 +348,9 @@ export interface Regles {
     rayonCourse: number;
     /** Secondes passées par le gagnant à ramasser ses pièces. */
     ramassage: number;
+    /** Le patron hurle (secondes), puis reste évanoui par terre (secondes) ; ensuite il se relève quand le joueur le fait bouger. */
+    criPatron: number;
+    koPatron: number;
     /** Nombre de clients au plus qui réagissent à voix haute. */
     voisinsQuiParlent: number;
   };
@@ -359,6 +362,8 @@ export interface Regles {
     /** Secondes de cri (tête qui gonfle), puis d'évanouissement par terre. */
     duree: number;
     ko: number;
+    /** Ensuite il reste par terre jusqu'à ce que le videur ou le patron vienne le ramasser ; au bout de tant de secondes, il se relève seul. */
+    attenteSol: number;
     /** Vitesse du client ruiné raccompagné dehors (× sa vitesse). */
     vitesseSortie: number;
     /** Le patron court de joie (secondes, vitesse en cases/s). */
@@ -516,6 +521,8 @@ export interface GameState {
   /** Ce que fait le patron en ce moment (réparer, expulser), pour l'affichage. */
   /** Le patron s'est évanoui (jackpot) : par terre jusqu'à ce que le joueur le fasse bouger. */
   patronKO?: boolean;
+  /** Jackpot : le patron hurle puis s'évanouit (secondes restantes) ; le joueur ne le contrôle plus pendant ce temps. */
+  patronJackpot?: { reste: number };
   /** La fenêtre « Tu peux déménager ! » a déjà été montrée dans ce lieu. */
   demenagementPropose?: boolean;
   /** Le patron court de joie (grosse mise) : le joueur ne le dirige plus pendant ce temps. */

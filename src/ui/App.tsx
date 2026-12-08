@@ -203,9 +203,24 @@ function ZoneMap({ session, zone }: { session: Session; zone: ZoneDef }) {
   );
 }
 
+type ShopTab = 'table' | 'machine' | 'deco' | 'zones';
+const SHOP_TABS: { id: ShopTab; label: string }[] = [
+  { id: 'table', label: '🃏 Tables' },
+  { id: 'machine', label: '🎰 Machines' },
+  { id: 'deco', label: '🪴 Décoration' },
+  { id: 'zones', label: '🧱 Emplacements' },
+];
+/** Dernier onglet ouvert de la boutique (gardé quand on la referme). */
+let lastShopTab: ShopTab = 'table';
+
 function Shop({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
+  const [tab, setTabState] = useState<ShopTab>(lastShopTab);
+  const setTab = (t: ShopTab) => {
+    lastShopTab = t;
+    setTabState(t);
+  };
   const zones = G.venueOf(s, c).zones.filter((z) => z.prix > 0);
   const items = session.shopItems();
   const mult = G.decoMult(s, c);
@@ -248,19 +263,34 @@ function Shop({ session }: { session: Session }) {
   };
   return (
     <Panel title="Boutique" onClose={() => session.panel.set('none')}>
-      {items.filter((d) => d.categorie !== 'deco').map(card)}
-      <p class="hint">Après l'achat, touche la salle pour choisir l'emplacement, puis « Poser ».</p>
-      <p class="hint">
-        Jackpot : un client gagne gros et le casino paie (jamais en dessous de 0 $). Ça n'arrive que quand tu joues, jamais pendant ton absence.
-      </p>
-      <h3>Décoration</h3>
-      <p class="hint">
-        La décoration fait venir du monde, rend les clients plus patients et monte les étoiles. En mode Aménager, les effets s'affichent au-dessus
-        des jeux.
-      </p>
-      {items.filter((d) => d.categorie === 'deco').map(card)}
-      {zones.length > 0 && <h3>Agrandir la cave</h3>}
-      {zones.map((z) => {
+      <div class="tabs shop-tabs" role="tablist">
+        {SHOP_TABS.map((o) => (
+          <button role="tab" key={o.id} aria-selected={tab === o.id} class={tab === o.id ? 'on' : ''} onClick={() => setTab(o.id)} data-testid={`onglet-${o.id}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {(tab === 'table' || tab === 'machine') && (
+        <>
+          {items.filter((d) => d.categorie === tab).map(card)}
+          {!items.some((d) => d.categorie === tab) && <p class="hint">Rien de ce genre ici pour l'instant : ça viendra dans un prochain lieu.</p>}
+          <p class="hint">Après l'achat, touche la salle pour choisir l'emplacement, puis « Poser ».</p>
+          <p class="hint">
+            Jackpot : un client gagne gros et le casino paie (jamais en dessous de 0 $). Ça n'arrive que quand tu joues, jamais pendant ton absence.
+          </p>
+        </>
+      )}
+      {tab === 'deco' && (
+        <>
+          <p class="hint">
+            La décoration fait venir du monde, rend les clients plus patients et monte les étoiles. En mode Aménager, les effets s'affichent au-dessus
+            des jeux.
+          </p>
+          {items.filter((d) => d.categorie === 'deco').map(card)}
+        </>
+      )}
+      {tab === 'zones' && (zones.length ? <p class="hint">Agrandis la salle : plus de place pour les jeux et pour les clients qui se baladent.</p> : <p class="hint">Pas d'emplacement à acheter dans ce lieu.</p>)}
+      {tab === 'zones' && zones.map((z) => {
         const owned = G.zoneOwned(s, z);
         const available = G.zoneAvailable(s, c, z);
         const can = available && s.money >= z.prix;
