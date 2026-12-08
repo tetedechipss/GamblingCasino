@@ -180,3 +180,9 @@ Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, géran
 - [x] Clients : **Les Mariés Express** (amènent des invités), **Le Grand Zapatini** (magicien raté qui met l'ambiance), **Cow-boy Milliardaire** (très rare, gros budget, pourboires énormes)
 - [x] Mécanique : **les spectacles** — bouton 🎤 en haut à gauche : 4 spectacles à payer (magicien, roi du rock, ballet des mamies, feu d'artifice), prix selon ton revenu, chacun avec son effet ; 2 minutes de repos pour la troupe entre deux spectacles. Le patron fait l'animateur pendant le spectacle.
 - [x] Objectifs : arriver à Las Vegas, lancer 3 spectacles, acheter la Roue du Million, 5 étoiles (la fin du voyage arrive à l'étape « fin »)
+
+## Étape 2 — Effets de clients et de cartes en attente
+
+- [x] Vérifié : aucun comportement de client, aucune carte, aucun trait ni nœud de l'arbre n'est marqué `"actif": false` ; chacun des 30 codes d'effet (`src/sim/mods.ts`) est bien utilisé par la simulation.
+- [x] Les répliques `jackpot`, `grossePerte`, `jackpotVoisin` et `sortie` (qui « attendaient les événements » en phase 3) servent maintenant aux jackpots et aux grosses mises.
+- [x] Nouveaux comportements ajoutés avec les lieux : `pourboire`, `ambiance`, `attire-foule`, `intimide`, `livreur` (tous actifs, réglables dans `comportements.json`, choisissables dans l'atelier PNJ).
