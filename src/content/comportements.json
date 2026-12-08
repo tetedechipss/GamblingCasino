@@ -88,5 +88,19 @@
       "Ma moustache et moi, on s'en va.",
       "Je n'ai rien vu, rien triché, rien de rien !"
     ]
+  },
+  {
+    "id": "livreur",
+    "nom": "Livreur",
+    "description": "Sert à boire aux clients assoiffés à moins de « rayon » cases de lui, comme un serveur (gratuitement).",
+    "joueur": "Sert à boire aux clients assoiffés autour de lui.",
+    "actif": true,
+    "rayon": 2.5,
+    "textes": [
+      "Livraison ! Signez ici. Non, là.",
+      "Un bubble tea, perles en plus !",
+      "J'ai pris un raccourci par les cuisines.",
+      "Commande pour… vous ! Enfin, pour quelqu'un."
+    ]
   }
 ]

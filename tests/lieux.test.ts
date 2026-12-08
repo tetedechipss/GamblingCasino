@@ -183,4 +183,30 @@ describe('lieux 3 à 6', () => {
     expect(t.triche).toBe(false);
     expect(['leve', 'depart']).toContain(t.phase);
   });
+
+  it('grande ville : l’heure de pointe revient régulièrement et attire du monde', () => {
+    const s = arriverDirectement(newGame(), c, 'grande-ville');
+    const m = venueOf(s, c).mecanique;
+    expect(m?.type).toBe('pointe');
+    if (m?.type !== 'pointe') return;
+    advance(s, c, m.periode + 1);
+    expect(s.meca.enCours).toBeGreaterThan(0);
+    expect(s.stats.pointes).toBe(1);
+    advance(s, c, m.duree + m.periode);
+    expect(s.stats.pointes).toBe(2);
+  });
+
+  it('le livreur sert à boire aux clients assoiffés autour de lui', () => {
+    const s = arriverDirectement(newGame(), c, 'grande-ville');
+    const ev: SimEvent[] = [];
+    const q = spawnClient(s, c, ev, 'mamie-startup')!;
+    const l = spawnClient(s, c, ev, 'livreur-bubble-tea')!;
+    q.assoiffe = true;
+    l.x = q.x + 1;
+    l.y = q.y;
+    const avant = s.stats.boissons;
+    advance(s, c, 0.1);
+    expect(q.assoiffe).toBe(false);
+    expect(s.stats.boissons).toBe(avant + 1);
+  });
 });

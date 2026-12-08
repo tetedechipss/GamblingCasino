@@ -495,5 +495,111 @@
         }
       ]
     }
+  },
+  {
+    "id": "grande-ville",
+    "numero": 5,
+    "nom": "Le Métropole, à Bétonville",
+    "description": "Un casino au pied des tours de bureaux. Le jour, tout est calme. Mais à l'heure de pointe, toute la ville sort du métro et vient « jouer une seule partie avant le train ».",
+    "qualiteMax": 4,
+    "multiplicateur": 120,
+    "multPrix": 70,
+    "largeur": 36,
+    "hauteur": 20,
+    "entree": 18,
+    "allees": [[18, 19], [18, 18]],
+    "zones": [
+      {
+        "id": "salle",
+        "nom": "Le grand hall",
+        "description": "Marbre blanc, plafond haut, écho garanti. Un « chut » y dure trois secondes.",
+        "x": 10,
+        "y": 9,
+        "largeur": 16,
+        "hauteur": 11,
+        "prix": 0
+      },
+      {
+        "id": "metro",
+        "nom": "La sortie de métro",
+        "description": "Le casino a racheté un couloir du métro. Les clients arrivent directement, encore avec leur ticket.",
+        "x": 0,
+        "y": 9,
+        "largeur": 10,
+        "hauteur": 11,
+        "prix": 300000
+      },
+      {
+        "id": "vip",
+        "nom": "Le salon VIP",
+        "description": "Fauteuils en cuir blanc. Interdit de s'y asseoir avec un jean.",
+        "x": 26,
+        "y": 9,
+        "largeur": 10,
+        "hauteur": 11,
+        "prix": 600000
+      },
+      {
+        "id": "mezzanine",
+        "nom": "La mezzanine",
+        "description": "Vue imprenable sur les tables, et sur les crânes dégarnis des joueurs.",
+        "x": 10,
+        "y": 0,
+        "largeur": 16,
+        "hauteur": 9,
+        "prix": 1200000
+      },
+      {
+        "id": "open-space",
+        "nom": "L'ancien open space",
+        "description": "Il reste une machine à café, une plante verte et un stagiaire oublié.",
+        "x": 0,
+        "y": 0,
+        "largeur": 10,
+        "hauteur": 9,
+        "prix": 2200000
+      },
+      {
+        "id": "conference",
+        "nom": "La salle de conférence",
+        "description": "Le tableau blanc dit encore : « Objectif : doubler le chiffre ». C'est fait.",
+        "x": 26,
+        "y": 0,
+        "largeur": 10,
+        "hauteur": 9,
+        "prix": 4000000
+      }
+    ],
+    "argentDepart": 25000,
+    "equipementsDepart": [{"id": "blackjack", "x": 33, "y": 30, "rot": 0}],
+    "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 14},
+    "paliersCartes": [200000, 1200000, 4500000, 12000000],
+    "bail": 2000000,
+    "remplissageDemenagement": 0.6,
+    "palette": {"fond": "#0a0e1a", "lumiere": "#f0f4ff"},
+    "decor": {"sols": ["marble_floor_0", "marble_floor_1", "marble_floor_2"], "mur": "city_wall", "tuyaux": false, "lampe": "spot"},
+    "mecanique": {
+      "type": "pointe",
+      "nom": "Heure de pointe",
+      "description": "Toutes les 4 minutes, les bureaux ferment et le métro déverse toute la ville chez toi : pendant une minute, trois fois plus de clients, pressés et généreux. Prépare des places libres !",
+      "periode": 240,
+      "duree": 60,
+      "effets": [
+        {"code": "arrivees", "mult": 3},
+        {"code": "vitesse-clients", "mult": 1.3},
+        {"code": "generosite", "mult": 1.2}
+      ],
+      "actions": [{"code": "clients", "nombre": 8}],
+      "textesDebut": [
+        "Ding dong ! « Le métro de 18 h 02 arrive en casino. »",
+        "Les bureaux ferment ! Une marée de cravates déferle dans le hall.",
+        "Heure de pointe ! Tout le monde a « juste cinq minutes avant le train »."
+      ],
+      "textesFin": [
+        "Le dernier train part. Le hall se vide, il reste des tickets de métro partout.",
+        "Fin de l'heure de pointe. Un comptable a oublié sa mallette sur la roulette.",
+        "Les clients repartent en courant. Ils ont tous raté leur train."
+      ]
+    }
   }
 ]

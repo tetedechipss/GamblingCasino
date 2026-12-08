@@ -31,5 +31,15 @@
   {"id": "baccara", "texte": "Achète une table de baccara", "type": "posseder", "equipement": "baccara", "cible": 1},
   {"id": "faveurs", "texte": "Rends 3 faveurs au parrain (refuser n'est jamais grave)", "type": "stat", "stat": "faveurs", "cible": 3},
   {"id": "quatre-etoiles", "texte": "Atteins 4 étoiles : baccara, piano, lustres…", "type": "etoiles", "cible": 4},
-  {"id": "suite-mafia", "texte": "Porto Bastone te respecte ! La suite du voyage arrive bientôt.", "type": "jamais"}
+  {"id": "demenager-metropole", "texte": "Déménage au Métropole, à Bétonville", "type": "lieu", "cible": 5},
+  {"id": "sic-bo", "texte": "Achète une table de sic bo", "type": "posseder", "equipement": "sic-bo", "cible": 1},
+  {"id": "pointes", "texte": "Survis à 3 heures de pointe", "type": "stat", "stat": "pointes", "cible": 3},
+  {
+    "id": "fontaine",
+    "texte": "Installe une fontaine lumineuse (les jeux autour rapportent plus)",
+    "type": "posseder",
+    "equipement": "fontaine",
+    "cible": 1
+  },
+  {"id": "suite-metropole", "texte": "Bétonville ne dort plus ! La suite du voyage arrive bientôt.", "type": "jamais"}
 ]

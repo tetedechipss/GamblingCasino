@@ -164,3 +164,11 @@ Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, géran
 - [x] Mécanique : **les faveurs du parrain** — Don Cannelloni vient en personne demander un service (6 faveurs différentes). Accepter coûte un peu (une petite somme limitée, ou un petit malus) ; toutes les 3 faveurs, la famille offre une enveloppe et un paquet de cartes. **Refuser n'est jamais grave** : un petit malus de 1 à 2 minutes. Sans réponse en 30 s, c'est un refus poli.
 - [x] Objectifs : déménager à Porto Bastone, acheter un baccara, rendre 3 faveurs, 4 étoiles
 - [x] Rangement automatique (simulateur, menu de test) 20 fois plus rapide dans les grandes salles, mêmes résultats
+
+## Lieu 5 — Le Métropole, à Bétonville (grande ville)
+
+- [x] 36 × 20 cases, sol en marbre blanc, baies vitrées sur la ville la nuit, spots ; 5 salles voisines (sortie de métro, salon VIP, mezzanine, ancien open space, salle de conférence)
+- [x] Équipements : **Table de sic bo** (trois dés sous cloche), **Machine double « Gratte-ciel »** (2 joueurs), **Fontaine lumineuse** (décoration : les jeux autour rapportent +5 %)
+- [x] Clients : **Le Trader Pressé** (très rapide, gros pourboire), **Mamie Startup** (ramène des « investisseurs »), **Le Livreur de Bubble Tea** (nouveau comportement « livreur » : sert à boire aux clients assoiffés autour de lui)
+- [x] Mécanique : **l'heure de pointe** — toutes les 4 minutes, pendant 1 minute : 3 fois plus de clients, plus pressés et plus généreux, plus 8 d'un coup à la sortie du métro
+- [x] Objectifs : déménager à Bétonville, acheter un sic bo, survivre à 3 heures de pointe, installer une fontaine

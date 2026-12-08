@@ -1007,6 +1007,19 @@ function intimidate(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void 
   }
 }
 
+/** Livreur : sert à boire aux clients assoiffés à moins de « rayon » cases, comme un serveur bénévole. */
+function deliver(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void {
+  const def = c.comportements['livreur'];
+  if (!def?.actif) return;
+  const r = def.rayon ?? 2.5;
+  for (const q of s.clients) {
+    if (q === cl || !q.assoiffe || Math.hypot(q.x - cl.x, q.y - cl.y) > r) continue;
+    serve(s, c, q, 'patron', ev);
+    const line = pick(s, def.textes ?? []);
+    if (line && random(s) < 0.5) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
+  }
+}
+
 /** Délai (secondes) avant l'arrivée d'un client amené par un autre. */
 export const FRIEND_DELAY = 1.2;
 
@@ -1060,6 +1073,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   const standing = !!cl.seat && cl.seat.index >= STANDING;
   if (npc?.comportement === 'plombier') plumberPass(s, c, cl, ev);
   if (npc?.comportement === 'intimide' && cl.phase === 'joue') intimidate(s, c, cl, ev);
+  if (npc?.comportement === 'livreur' && cl.phase !== 'depart') deliver(s, c, cl, ev);
   if (cl.phase === 'flane') {
     if (npc) updateStroller(s, c, cl, npc, dt, ev);
     else leave(s, c, cl);

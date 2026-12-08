@@ -90,6 +90,12 @@ out(`${A}/equipment/baccara.png`, L.baccara);
 outSet('machine-coffre', L.machineCoffre);
 out(`${A}/equipment/piano_0.png`, L.pianoFront);
 out(`${A}/equipment/piano_1.png`, L.pianoSide);
+for (const v of [0, 1, 2]) out(`${A}/tiles/marble_floor_${v}.png`, () => L.marbleFloor(v));
+out(`${A}/tiles/city_wall.png`, L.cityWall);
+out(`${A}/tiles/spot.png`, L.spot);
+out(`${A}/equipment/sic-bo.png`, L.sicBo);
+outSet('machine-gratte-ciel', L.machineGratteCiel);
+out(`${A}/equipment/fontaine_0.png`, L.fontaine);
 
 // Argent
 out(`${A}/fx/coin.png`, P.coin);

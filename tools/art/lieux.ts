@@ -392,3 +392,153 @@ export function pianoSide(): Pix {
   p.outline(OUT);
   return p;
 }
+
+// ---------- Lieu 5 : casino de grande ville ----------
+
+/** Marbre blanc veiné en grands carreaux ; variantes : veines différentes, ticket de métro. */
+export function marbleFloor(variant: number): Pix {
+  seed = 1501 + variant * 29;
+  const p = new Pix(32, 32);
+  const a = hex(variant === 1 ? '#d8d4cc' : '#e4e0d8');
+  p.rect(0, 0, 32, 32, a);
+  for (let i = 0; i < 30; i++) p.set(Math.floor(rnd() * 32), Math.floor(rnd() * 32), shade(a, -0.05));
+  // veines grises
+  let x = Math.floor(rnd() * 32);
+  for (let y = 0; y < 32; y++) {
+    x = (x + (rnd() < 0.5 ? -1 : 1) + 32) % 32;
+    p.set(x, y, shade(a, -0.22));
+    if (rnd() < 0.3) p.set((x + 1) % 32, y, shade(a, -0.12));
+  }
+  // joints des carreaux
+  p.rect(0, 31, 32, 1, shade(a, -0.3));
+  p.rect(31, 0, 1, 32, shade(a, -0.3));
+  p.rect(0, 0, 32, 1, shade(a, 0.1));
+  if (variant === 2) {
+    p.rect(8, 10, 7, 4, hex('#f0e8a0'));
+    p.rect(8, 12, 7, 1, hex('#6a6a6a'));
+  }
+  return p;
+}
+
+/** Grande baie vitrée sur la ville la nuit : immeubles et fenêtres allumées. */
+export function cityWall(): Pix {
+  seed = 1555;
+  const p = new Pix(32, 32);
+  p.rect(0, 0, 32, 32, hex('#141a34'));
+  p.rect(0, 0, 32, 6, hex('#1e2650'));
+  // immeubles
+  let x = 0;
+  while (x < 32) {
+    const w = 4 + Math.floor(rnd() * 5);
+    const h = 8 + Math.floor(rnd() * 14);
+    const c = hex(rnd() < 0.5 ? '#232a44' : '#2a3150');
+    p.rect(x, 28 - h, w, h, c);
+    for (let yy = 30 - h; yy < 26; yy += 3) for (let xx = x + 1; xx < x + w - 1; xx += 2) if (rnd() < 0.45) p.set(xx, yy, hex(rnd() < 0.8 ? '#ffd870' : '#8ad8ff'));
+    x += w;
+  }
+  // montants de la vitre et allège
+  p.rect(0, 0, 1, 28, hex('#5a6478'));
+  p.rect(16, 0, 1, 28, hex('#5a6478'));
+  p.rect(0, 28, 32, 4, hex('#3a4254'));
+  p.rect(0, 28, 32, 1, hex('#8a94a8'));
+  // reflet
+  p.line(4, 20, 12, 4, hex('#ffffff', 40));
+  return p;
+}
+
+/** Spot design au plafond. */
+export function spot(): Pix {
+  const p = new Pix(18, 12);
+  p.rect(8, 0, 2, 4, hex('#3a3a44'));
+  p.rect(4, 4, 10, 4, hex('#2a2a34'));
+  p.rect(5, 8, 8, 2, hex('#fff6d8'));
+  p.rect(6, 10, 6, 1, hex('#fff6d8', 140));
+  return p;
+}
+
+/** Table de sic bo : tapis bleu nuit et doré, trois gros dés sous cloche. 10×5 cases. */
+export function sicBo(): Pix {
+  const p = tableBase(160, 80, hex('#2a2a34'), hex('#1a2a5a'));
+  const gold = hex('#d8b04a');
+  // grille de cases de mise (décorative)
+  for (let i = 0; i < 8; i++)
+    for (let j = 0; j < 2; j++) {
+      const x = 14 + i * 17;
+      const y = 32 + j * 13;
+      p.rect(x, y, 15, 11, shade(hex('#1a2a5a'), j ? 0.1 : -0.08));
+      p.rect(x, y, 15, 1, gold);
+      p.rect(x, y + 10, 15, 1, gold);
+    }
+  // cloche avec trois dés
+  p.ellipse(80, 19, 14, 8, hex('#c8e0f0', 200));
+  for (const [dx, n] of [[-8, 3], [0, 5], [8, 6]] as const) {
+    p.rect(80 + dx - 3, 16, 7, 7, hex('#f4f0e6'));
+    p.rect(80 + dx - 3, 22, 7, 1, hex('#b8b0a0'));
+    p.set(80 + dx, 19, hex('#c4373b'));
+    if (n >= 3) {
+      p.set(80 + dx - 2, 17, hex('#1a1a1a'));
+      p.set(80 + dx + 2, 21, hex('#1a1a1a'));
+    }
+    if (n >= 5) {
+      p.set(80 + dx + 2, 17, hex('#1a1a1a'));
+      p.set(80 + dx - 2, 21, hex('#1a1a1a'));
+    }
+  }
+  p.ellipse(80, 12, 2, 1.5, hex('#ffffff'));
+  p.outline(OUT);
+  return p;
+}
+
+/** Machine double « Gratte-ciel » : deux écrans, un néon en forme de tours. 4 images ; de côté, elle est deux fois plus longue. */
+export function machineGratteCiel(): [Pix, Pix, Pix, Pix] {
+  const t: SlotTheme = {
+    body: '#2a3a6a',
+    gold: '#8ad8ff',
+    symboles: ['#f0d040', '#e84ab8', '#4ae88a'],
+    largeur: 2,
+    fronton: (p, x, y) => {
+      for (const [dx, h] of [[-8, 3], [-4, 5], [0, 4], [4, 6], [8, 3]] as const) p.rect(x + dx - 1, y + 2 - h, 3, h, hex('#ffe070'));
+    },
+  };
+  const [front, , back] = slotSet(t);
+  const body = hex(t.body);
+  const side = new Pix(32, 80);
+  groundShadow(side, 16, 76, 11, 3.5);
+  side.rect(9, 8, 14, 68, shade(body, -0.1));
+  side.rect(9, 8, 14, 2, shade(body, 0.2));
+  side.rect(10, 2, 12, 7, hex(t.gold));
+  for (const y0 of [12, 44]) {
+    side.rect(9, y0, 3, 12, hex('#1a1424'));
+    side.rect(20, y0 + 4, 2, 12, hex('#9aa0a8'));
+    side.ellipse(21, y0 + 2, 2.5, 2.5, hex('#e83a3a'));
+  }
+  for (let y = 14; y < 72; y += 4) side.rect(14, y, 6, 1, shade(body, -0.3));
+  side.outline(OUT);
+  const other = new Pix(32, 80);
+  other.blit(side, 0, 0, true);
+  return [front, side, back, other];
+}
+
+/** Fontaine lumineuse (décoration, 4×4 cases). */
+export function fontaine(): Pix {
+  const p = new Pix(64, 72);
+  groundShadow(p, 32, 66, 30, 5);
+  p.ellipse(32, 56, 30, 12, hex('#c8c4bc'));
+  p.ellipse(32, 54, 27, 10, hex('#3a8ad8'));
+  p.ellipse(32, 53, 24, 8, hex('#5ab0f0'));
+  for (let i = 0; i < 8; i++) p.set(14 + i * 5, 52 + (i % 3), hex('#d8f4ff'));
+  // colonne et vasque
+  p.rect(29, 28, 6, 24, hex('#d8d4cc'));
+  p.ellipse(32, 28, 13, 5, hex('#c8c4bc'));
+  p.ellipse(32, 27, 11, 3.5, hex('#5ab0f0'));
+  // jets d'eau
+  for (const [dx, h] of [[-8, 14], [0, 24], [8, 14]] as const) {
+    p.rect(32 + dx, 27 - h, 1, h, hex('#a8e0ff'));
+    p.ellipse(32 + dx, 27 - h, 2, 1.5, hex('#ffffff'));
+  }
+  for (let i = 0; i < 6; i++) p.set(20 + i * 5, 34 + (i % 2) * 4, hex('#a8e0ff'));
+  // lumières dorées dans le bassin
+  for (const x of [12, 52]) p.ellipse(x, 56, 2, 1.5, hex('#ffe070'));
+  p.outline(OUT);
+  return p;
+}
