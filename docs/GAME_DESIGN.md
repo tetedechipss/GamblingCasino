@@ -44,7 +44,7 @@ tools/       atelier PNJ, simulateur d'équilibrage
 
 1. Un client entre, cherche une place libre qu'il aime, s'y rend en évitant les obstacles (A* sur grille) et s'assoit.
 2. Tant qu'il joue, il dépense : `revenu/s = revenu de la place × niveau × générosité du client × bonus`.
-3. Il part quand son budget est vide ou sa patience épuisée. S'il ne trouve aucune place, il râle dans une bulle et s'en va.
+3. Il part quand son budget est vide ou sa patience épuisée. S'il ne trouve aucune place, il entre quand même et **flâne** près des jeux qu'il aime, en attendant qu'une place se libère ; si sa patience s'épuise, il râle et s'en va. Au plus 1 flâneur pour 12 m² de salle (`flaneurs` dans `regles.json`) ; au-delà, plus personne n'entre (pas de client qui entre pour ressortir aussitôt).
 4. L'argent s'empile sur l'équipement, jusqu'à un plafond. Il faut le ramasser, à la main puis grâce à un employé. Au plafond, la table continue d'occuper le client mais ne rapporte plus.
 
 **Qualité de la clientèle : de 1 à 5 étoiles.** Elle dépend du lieu, du prestige moyen des équipements et de la décoration. Plus elle est haute, plus les clients riches apparaissent. Chaque lieu a une qualité maximale. Le menu doit expliquer clairement ce qui la limite.
@@ -62,13 +62,14 @@ tools/       atelier PNJ, simulateur d'équilibrage
 Autres objets : bar, toilettes, canapé, plante, néon, tableau douteux. Ils augmentent patience, attractivité ou qualité.
 
 **Jackpots et grosses mises** (ajoutés après la phase 3, réglages dans `regles.json`) :
-- **Jackpot :** chaque jeu a sa chance par minute de jeu d'un client et son montant (`jackpot` dans `equipment.json`, × multiplicateur du lieu), affichés dans la boutique. Le casino paie : l'argent descend, jamais sous 0. Pièces qui pleuvent sur le gagnant (machine) ou montagne de pièces autour de lui (table) ; il ramasse pendant 3 s puis s'en va. Le patron hurle, la tête qui gonfle, et s'arrache les cheveux ; les autres clients se retournent et commentent (`repliques.jackpotVoisin`, sinon `texts.json`). Un seul à la fois, et pas avant que la salle ait gagné 150 $.
-- **Grosse mise :** chaque client a sa chance par visite (`grosseMise` dans `npc.json`, 0 pour Gérard des Cartons, beaucoup pour le cheikh ou la baleine), affichée dans la collection. Il mise tout et perd : le casino gagne son budget ×6 (réplique `grossePerte`).
+- **Jackpot :** chaque jeu a sa chance par minute de jeu d'un client et son montant (`jackpot` dans `equipment.json`, × multiplicateur du lieu), affichés dans la boutique. Pas de jackpot au poker (son revenu est un peu plus bas pour compenser). Le casino paie : l'argent descend, jamais sous 0. Feux d'artifice au-dessus du jeu, pièces qui pleuvent sur le gagnant (machine) ou montagne de pièces autour de lui (table) ; il ramasse pendant 3 s, puis court partout (vitesse ×2, à 2 cases du jeu) en répétant sa phrase de jackpot, puis s'en va. Les clients qui jouent à 3 cases ou moins viennent voir 1 s en disant leur phrase (`repliques.jackpotVoisin`), puis retournent à leur place. Le patron hurle, la tête qui gonfle, en s'arrachant les cheveux (« PUTAIN DE MACHINE À SOUS DE MEEEEEEERDE !!!!!! » à une machine, « LE CROUPIER T'ES MOOOOOORT !!! » à une table tenue par un croupier, sinon « NOOOOOON LE CRÉDIT DE LA MAISON !!! ») ; puis il s'évanouit, allongé par terre, les yeux en croix, jusqu'à ce que le joueur le fasse bouger. Un seul à la fois, et pas avant que la salle ait gagné 150 $.
+- **Grosse mise :** chaque client a sa chance par visite (`grosseMise` dans `npc.json`, 0 pour Gérard des Cartons, beaucoup pour le cheikh ou la baleine), affichée dans la collection. Il mise tout et perd : le casino gagne son budget ×6. Il hurle sa réplique `grossePerte` en majuscules, la tête qui gonfle en s'arrachant les cheveux, s'évanouit (yeux en croix), puis le videur (sinon le patron) le raccompagne dehors, deux fois plus lentement, pendant qu'il répète sa réplique `sortie` (« Je vais devoir aller vendre mon dentier. »). Le patron, lui, court partout 3 s en riant, la tête en arrière (« MOUAHAHA ! À MOI LA RICHESSE ! »).
 - Les deux n'arrivent que quand le jeu tourne : jamais pendant l'absence.
 
 ## 5. Placement libre sur grille
 
-- Mode aménagement : choisir, placer, pivoter, déplacer, revendre (50 %). Vert si possible, rouge sinon. Déplacer est gratuit.
+- Mode aménagement : choisir, placer, pivoter, déplacer, revendre (50 %). Vert si possible, rouge sinon. Déplacer est gratuit. Toucher un objet le prend tout de suite : on le fait glisser et il est posé au lâcher (Pivoter et Revendre dans la barre).
+- Achat en série : après chaque pose, le même objet est proposé à nouveau ; si le 2e a été posé à côté du 1er (en dessous, à gauche…), le 3e est proposé avec le même décalage.
 - Interdit de bloquer l'entrée ou l'accès à une place.
 - L'agencement compte, avec un affichage visible des effets : bar proche = patience +20 % ; 3 machines à sous côte à côte = revenu +15 % ; toilettes collées à une table = patience −20 %.
 
@@ -111,43 +112,44 @@ Deux conditions : **salle remplie** (équipements sur au moins 80 % de la surfac
 - **On perd :** argent, équipements, employés.
 - **On garde :** multiplicateur du nouveau lieu, collection de clients, cartes bonus (décision du créateur après la phase 3), **Réputation** gagnée (à dépenser dans un arbre permanent : argent de départ, caissier offert, clients plus rapides, gains hors ligne…) et **1 trait de patron à choisir parmi 3**.
 
-Un écran résume tout avant de confirmer. L'automatisation doit revenir plus vite à chaque nouveau lieu.
+Dès que c'est possible, une fenêtre propose « Déménager maintenant » ou « Continuer ici » (une fois par lieu). L'écran Déménager, en plein écran, résume tout avant de confirmer et montre les cartes bonus et les traits déjà possédés à côté des 3 traits proposés. Les traits sont des cartes d'héritage au format tarot, avec un dessin (croupier, machine à sous, client…) et une rareté. L'automatisation doit revenir plus vite à chaque nouveau lieu.
 
 ### Cartes bonus : la partie roguelite
 
-À 5 paliers de revenus par lieu, je choisis **1 carte parmi 3**, gratuitement, en ouvrant un paquet. Elles sont gardées pour toujours, même en déménageant. Communes, rares, légendaires. Elles doivent se combiner pour créer des stratégies différentes. Codes d'effets réutilisables, pas une carte = un code spécial.
+À 4 paliers de revenus par lieu (`paliersCartes` dans `venues.json`), je choisis **1 carte parmi 3**, gratuitement, en ouvrant un paquet (une boîte de cartes de casino ; une fenêtre « Veuillez ouvrir votre paquet » l'annonce). Elles sont gardées pour toujours, même en déménageant. Format carte de poker, couleur selon la rareté : commune (gris), rare (bleu), épique (violet), légendaire (or). Les légendaires sont très rares dans la cave et le sont de moins en moins à chaque salle (`cartes` dans `regles.json`) ; certaines cartes et traits augmentent ces chances (effet `chance` : Trèfle à quatre feuilles, Né sous une bonne étoile). Elles doivent se combiner pour créer des stratégies différentes. Codes d'effets réutilisables, pas une carte = un code spécial.
 
 | Carte | Effet |
 |---|---|
 | **Machines** | |
 | Cousin électricien | Machines à sous +40 % |
-| Effet domino | +4 % par machine voisine d'une autre |
-| Ruche à néons | Dès 10 machines : toutes ×2 (rare) |
+| Effet domino | +4 % par machine voisine d'une autre (rare) |
+| Ruche à néons | Dès 10 machines : toutes ×2 (épique) |
 | Scotch miracle | Plus aucune panne |
 | Temple du bouton | Machines ×3, tables −50 % (légendaire) |
 | **Tables** | |
 | Nappe propre | Tables +40 % |
 | Table complète | +60 % si toutes les places sont prises |
-| Chaises en plus | +1 place par table (rare) |
-| Croupier télépathe | +2 % par minute sans place vide, max +60 % |
+| Chaises en plus | +1 place par table (épique) |
+| Croupier télépathe | +2 % par minute sans place vide, max +60 % (rare) |
 | Club privé | Moins de 6 tables : chacune ×3 (légendaire) |
 | **Foule** | |
 | Tracts mal orthographiés | Arrivées +30 % |
-| Bouche-à-oreille | Un client satisfait amène parfois un ami |
-| Tout le monde debout | On peut jouer debout près des tables, à 50 % |
-| Happy hour éternelle | Arrivées ×2, générosité −30 % (rare) |
+| Bouche-à-oreille | Un client satisfait amène parfois un ami (rare) |
+| Tout le monde debout | On peut jouer debout près des tables, à 50 % (rare) |
+| Happy hour éternelle | Arrivées ×2, générosité −30 % (épique) |
 | Car de retraités | Toutes les 3 min, 12 mamies arrivent (légendaire) |
 | **Luxe** | |
 | Faux marbre | Qualité +½ étoile |
-| Tapis presque rouge | Clients rares +50 % |
+| Tapis presque rouge | Clients rares +50 % (rare) |
 | Petits fours | Patience +40 % |
-| Baleine apprivoisée | Client très riche toutes les 5 min (rare) |
+| Baleine apprivoisée | Client très riche toutes les 5 min (légendaire) |
 | Sosie de star | Décoration : effet ×3 (légendaire) |
 | **Patron** | |
 | Employé du mois | Employés +50 % de vitesse |
-| Patron tactile | Ramasser à la main rapporte ×3 |
+| Patron tactile | Ramasser à la main rapporte ×3 (rare) |
 | Tricheur repenti | Expulser un tricheur rapporte 60 s de revenus |
 | Sieste rentable | Gains hors ligne +50 % |
+| Trèfle à quatre feuilles | Cartes et traits rares, épiques et légendaires ×2 (rare) |
 
 ### Gains hors ligne
 

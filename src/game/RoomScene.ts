@@ -405,6 +405,8 @@ export class RoomScene extends Phaser.Scene {
   private setupPointer(): void {
     let start: { x: number; y: number } | null = null;
     let dragGhost = false;
+    /** Objet pris au toucher (mode aménagement) : sa place de départ. */
+    let grabbed: { x: number; y: number; cx: number; cy: number } | null = null;
     let panning = false;
     let last = { x: 0, y: 0 };
     const threshold = () => 10 * ((this.game.registry.get('dpr') as number) || 1);
@@ -415,6 +417,17 @@ export class RoomScene extends Phaser.Scene {
       last = { x: p.x, y: p.y };
       panning = false;
       dragGhost = false;
+      grabbed = null;
+      if (b.mode === 'select') {
+        // toucher un objet le prend tout de suite : on peut le faire glisser sans lâcher
+        const [cx, cy] = this.toCell(p.worldX, p.worldY);
+        if (this.session.grab(cx, cy)) {
+          dragGhost = true;
+          const nb = this.session.build.get();
+          if (nb.mode === 'place') grabbed = { x: nb.x, y: nb.y, cx, cy };
+        }
+        return;
+      }
       if (b.mode === 'place') {
         const [cx, cy] = this.toCell(p.worldX, p.worldY);
         const def = this.session.content.equipment[b.defId];
@@ -425,7 +438,8 @@ export class RoomScene extends Phaser.Scene {
       if (!start || !p.isDown) return;
       if (dragGhost) {
         const [cx, cy] = this.toCell(p.worldX, p.worldY);
-        this.session.setGhostCell(cx, cy);
+        if (grabbed) this.session.setGhostOrigin(grabbed.x + cx - grabbed.cx, grabbed.y + cy - grabbed.cy);
+        else this.session.setGhostCell(cx, cy);
         return;
       }
       if (!panning && Math.hypot(p.x - start.x, p.y - start.y) > threshold()) panning = true;
@@ -439,11 +453,13 @@ export class RoomScene extends Phaser.Scene {
       const s = this.session;
       const b = s.build.get();
       if (start && !panning && !dragGhost) {
-        // Simple toucher : déplacer le fantôme ou sélectionner un objet.
+        // Simple toucher : déplacer le fantôme.
         const [cx, cy] = this.toCell(p.worldX, p.worldY);
         if (b.mode === 'place') s.setGhostCell(cx, cy);
-        else if (b.mode === 'select') s.select(s.equipmentAt(cx, cy));
       }
+      // objet pris puis lâché ailleurs, à une place libre : il est posé (sinon il reste en main, à placer ou annuler)
+      if (grabbed && b.mode === 'place' && (b.x !== grabbed.x || b.y !== grabbed.y) && b.check.ok) s.confirmPlace();
+      grabbed = null;
       start = null;
       dragGhost = false;
       panning = false;

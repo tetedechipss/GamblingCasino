@@ -101,3 +101,23 @@ Notes :
 - Grosses mises : `grosseMise` dans chaque `npc.json` (0 à 1, par visite) ; le casino gagne budget × 6. Réplique `jackpotVoisin` (atelier PNJ : « Quand un autre gagne le jackpot »).
 - Patron : 6 tenues dans `src/content/patron.json` (une par salle), images créées par `npm run art` dans `public/assets/characters/patron/`. Anneau doré sous ses pieds et petite flèche au-dessus de la tête. Garde-robe visible dans l'onglet Cartes.
 
+# Deuxième série de demandes après la phase 3
+
+- [x] 1. Moins de clients ; salle pleine : des clients entrent quand même et flânent autour de leurs jeux (1 pour 12 m²), plus d'entrée-sortie immédiate
+- [x] 2. Jackpots et grosses mises plus rares ; pas de jackpot au poker (revenu un peu plus bas)
+- [x] 3. Jackpot : feux d'artifice ; voisins à 3 cases qui viennent voir 1 s puis se rassoient ; gagnant qui court (×2) en répétant sa phrase ; patron qui hurle (phrase selon machine / croupier) puis s'évanouit jusqu'à ce que le joueur bouge
+- [x] 4. Grosse mise : le client hurle en majuscules, tête qui gonfle, s'évanouit, puis le videur ou le patron le raccompagne (×0,5) pendant qu'il dit sa phrase de sortie ; le patron court 3 s en riant, tête en arrière
+- [x] 5. Fenêtre « Tu peux déménager ! » (maintenant ou continuer) ; Déménager en plein écran avec cartes et traits visibles
+- [x] 6. Fenêtre « Veuillez ouvrir votre paquet »
+- [x] 7. Paquet en boîte de cartes de casino ; cartes format poker gris / bleu / violet / or ; traits en cartes tarot avec dessin
+- [x] 8. Moins de cartes par salle, légendaires très rares au début puis de moins en moins ; carte et trait qui augmentent les chances
+- [x] 9. Achat en série qui suit le décalage du joueur ; toucher un objet le prend pour le déplacer
+- [x] 10. Effet ripple (et petite vibration) sur les boutons
+
+Notes :
+- Raretés des cartes : `cartes.poids` et `cartes.bonusParSalle` dans `regles.json` ; effet `chance` (multiplie les chances des raretés au-dessus de commune, plus fort pour les légendaires).
+- Flâneurs : `flaneurs.m2ParFlaneur` dans `regles.json`.
+- Réplique `sortie` dans chaque `npc.json` (atelier PNJ : « Raccompagné dehors, ruiné »).
+- Phrases du patron dans `texts.json` : `criPatron`, `criPatronMachine`, `criPatronCroupier`, `rirePatron`, `rirePatronMachine`.
+- Dessin des traits : `illustration` dans `traits.json` (`jeu:`, `perso:`, `client:`, `patron:`, `fx:`).
+- Sauvegarde v7 (fenêtre de déménagement montrée une fois par lieu).

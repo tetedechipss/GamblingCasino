@@ -3,6 +3,7 @@ import { Session } from './app/session.ts';
 import { loadContent } from './content/index.ts';
 import { startGame } from './game/index.ts';
 import { App } from './ui/App.tsx';
+import { installRipple } from './ui/ripple.ts';
 import './ui/style.css';
 
 const content = loadContent();
@@ -34,6 +35,8 @@ if (import.meta.env.DEV) {
   if (speed > 0) session.speed = Math.min(speed, 50);
   (window as unknown as { __session: Session }).__session = session;
 }
+
+installRipple();
 
 // Pas de zoom par pincement ni de double-tap (iOS ignore user-scalable=no).
 document.addEventListener('gesturestart', (e) => e.preventDefault());

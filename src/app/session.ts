@@ -33,6 +33,8 @@ export type BuildState =
       fromShop: boolean;
       /** Nombre d'objets déjà posés d'affilée (achat en série). */
       poses?: number;
+      /** Achat en série : où le précédent a été posé (le suivant est proposé avec le même décalage). */
+      prev?: { x: number; y: number; rot: Rot };
     };
 
 export interface Toast {
@@ -278,6 +280,13 @@ export class Session {
     this.build.set(this.recheck({ ...b, x, y }));
   }
 
+  /** Place le coin du fantôme (objet pris et glissé : il garde sa position sous le doigt). */
+  setGhostOrigin(x: number, y: number): void {
+    const b = this.build.get();
+    if (b.mode !== 'place' || (x === b.x && y === b.y)) return;
+    this.build.set(this.recheck({ ...b, x, y }));
+  }
+
   rotateGhost(): void {
     const b = this.build.get();
     if (b.mode !== 'place') return;
@@ -309,25 +318,50 @@ export class Session {
     }
     this.emit(ev);
     this.saveNow();
-    // Achat : on enchaîne avec le même objet tant qu'on a de quoi le payer et de la place (à côté du précédent).
+    // Achat : on enchaîne avec le même objet tant qu'on a de quoi le payer et de la place.
     if (!b.movingUid && this.state.money >= this.priceOf(b.defId)) {
-      const def = this.content.equipment[b.defId]!;
-      const [w, h] = rotatedSize(def, b.rot);
-      const next = findPlacement(this.content, G.roomOf(this.state, this.content), this.state.equipment, b.defId, [b.x + w + (w - 1) / 2, b.y + (h - 1) / 2], b.rot);
+      const next = this.nextInSeries(b);
       if (next) {
-        this.build.set(this.recheck({ ...b, ...next, poses: (b.poses ?? 0) + 1 }));
+        this.build.set(this.recheck({ ...b, ...next, poses: (b.poses ?? 0) + 1, prev: { x: b.x, y: b.y, rot: b.rot } }));
         this.notify();
         return;
       }
     }
-    this.build.set(b.fromShop ? { mode: 'off' } : { mode: 'select', selectedUid: b.movingUid ?? this.state.equipment[this.state.equipment.length - 1]!.uid });
+    this.build.set(b.fromShop ? { mode: 'off' } : { mode: 'select', selectedUid: null });
     this.notify();
+  }
+
+  /**
+   * Où proposer l'objet suivant d'un achat en série : le joueur a posé le 2e à côté du 1er (même sens) ?
+   * Le 3e est proposé avec le même décalage (juste en dessous, à droite…). Sinon, à droite du dernier.
+   */
+  private nextInSeries(b: Extract<BuildState, { mode: 'place' }>): Candidate | null {
+    const c = this.content;
+    const room = G.roomOf(this.state, c);
+    const def = c.equipment[b.defId]!;
+    const [w, h] = rotatedSize(def, b.rot);
+    if (b.prev && b.prev.rot === b.rot && (b.prev.x !== b.x || b.prev.y !== b.y)) {
+      const guess: Candidate = { defId: b.defId, x: b.x + (b.x - b.prev.x), y: b.y + (b.y - b.prev.y), rot: b.rot };
+      if (canPlace(c, room, this.state.equipment, guess).ok) return guess;
+      const near = findPlacement(c, room, this.state.equipment, b.defId, [guess.x + (w - 1) / 2, guess.y + (h - 1) / 2], b.rot, 0, true);
+      if (near) return near;
+    }
+    return findPlacement(c, room, this.state.equipment, b.defId, [b.x + w + (w - 1) / 2, b.y + (h - 1) / 2], b.rot);
   }
 
   cancelPlace(): void {
     const b = this.build.get();
     if (b.mode !== 'place') return;
-    this.build.set(b.fromShop ? { mode: 'off' } : { mode: 'select', selectedUid: b.movingUid });
+    this.build.set(b.fromShop ? { mode: 'off' } : { mode: 'select', selectedUid: null });
+  }
+
+  /** Aménagement : toucher un objet le prend tout de suite pour le déplacer (Pivoter et Revendre restent dans la barre). */
+  grab(cx: number, cy: number): boolean {
+    if (this.build.get().mode !== 'select') return false;
+    const uid = this.equipmentAt(cx, cy);
+    if (uid === null) return false;
+    this.startMove(uid);
+    return true;
   }
 
   equipmentAt(cx: number, cy: number): number | null {
@@ -376,6 +410,8 @@ export class Session {
     if (!r.ok) return;
     this.emit(ev);
     this.toast(`Revendu pour ${formatMoney(value)}`, 'info');
+    const b = this.build.get();
+    if (b.mode === 'place' && b.movingUid === uid) this.build.set({ mode: 'select', selectedUid: null });
     this.select(null);
     this.saveNow();
     this.notify();

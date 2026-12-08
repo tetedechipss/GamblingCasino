@@ -914,11 +914,20 @@ function BuildBar({ session }: { session: Session }) {
       <div class="buildbar">
         <div class="build-info">
           <b>{def.nom}</b>
-          <span class={b.check.ok ? 'ok' : 'bad'}>{b.check.ok ? (b.movingUid ? 'Déplacement gratuit' : formatMoney(price)) : b.check.reason}</span>
+          <span class={b.check.ok ? 'ok' : 'bad'}>
+            {!b.check.ok
+              ? b.check.reason
+              : b.movingUid === null
+                ? formatMoney(price)
+                : def.categorie === 'deco'
+                  ? decoDescription(def, G.decoMult(s, c))
+                  : G.layoutBonus(s, c, b.movingUid).labels.map((l) => l.texte).join(' · ') || 'Fais-le glisser, puis Poser (gratuit)'}
+          </span>
         </div>
         <button onClick={() => session.rotateGhost()} data-testid="btn-rotate">
           <span class="ico">↻</span>Pivoter
         </button>
+        {b.movingUid !== null && <MovingSell session={session} uid={b.movingUid} />}
         <button class="primary" disabled={!b.check.ok} onClick={() => session.confirmPlace()} data-testid="btn-poser">
           <span class="ico">✔</span>Poser
         </button>
@@ -937,41 +946,26 @@ function BuildBar({ session }: { session: Session }) {
     );
   }
   if (b.mode !== 'select') return null;
-  const e = b.selectedUid !== null ? s.equipment.find((q) => q.uid === b.selectedUid) : undefined;
-  const def = e && c.equipment[e.defId];
   return (
     <div class="buildbar">
       <div class="build-info">
-        <b>{def ? def.nom : 'Aménagement'}</b>
-        <span>
-          {def
-            ? def.categorie === 'deco'
-              ? decoDescription(def, G.decoMult(s, c))
-              : G.layoutBonus(s, c, e!.uid).labels.map((l) => l.texte).join(' · ') || 'Que faire de cet objet ?'
-            : `Touche un objet pour le modifier · salle remplie à ${fillPct} %`}
-        </span>
+        <b>Aménagement</b>
+        <span>Touche un objet pour le déplacer, le pivoter ou le revendre · salle remplie à {fillPct} %</span>
       </div>
-      {e && def && (
-        <>
-          <button onClick={() => session.startMove(e.uid)} data-testid="btn-move">
-            <span class="ico">✥</span>Déplacer
-          </button>
-          <button onClick={() => session.rotateInPlace(e.uid)}>
-            <span class="ico">↻</span>Pivoter
-          </button>
-          <SellButton session={session} uid={e.uid} value={G.resaleValue(e)} />
-        </>
-      )}
-      {!e && (
-        <button onClick={() => session.panel.set('boutique')}>
-          <span class="ico">🛒</span>Acheter
-        </button>
-      )}
+      <button onClick={() => session.panel.set('boutique')}>
+        <span class="ico">🛒</span>Acheter
+      </button>
       <button class="primary" onClick={() => session.closeBuild()} data-testid="btn-fin-amenager">
         <span class="ico">✔</span>Terminer
       </button>
     </div>
   );
+}
+
+/** Revendre l'objet qu'on est en train de déplacer. */
+function MovingSell({ session, uid }: { session: Session; uid: number }) {
+  const e = session.state.equipment.find((q) => q.uid === uid);
+  return e ? <SellButton session={session} uid={uid} value={G.resaleValue(e)} /> : null;
 }
 
 function SellButton({ session, uid, value }: { session: Session; uid: number; value: number }) {

@@ -1066,6 +1066,9 @@ button.bonus-card:focus-visible {
 }
 
 .pack-brand {
+  padding: 0 10px;
+  text-align: center;
+  line-height: 1.15;
   font-size: 10px;
   font-weight: bold;
   letter-spacing: 1px;
@@ -1689,6 +1692,10 @@ button.tarot:focus-visible {
     width: 76px;
     height: 106px;
   }
+  .popup-pack .pack.mini .pack-brand,
+  .popup-pack .pack.mini .pack-suits {
+    display: none;
+  }
   .popup-pack .pack.mini .pack-emblem {
     width: 30px;
     height: 30px;
@@ -1700,4 +1707,40 @@ button.tarot:focus-visible {
   background: linear-gradient(180deg, #ffe07a, #e0a828);
   border-color: #fff2b0;
   color: #2a1808;
+}
+
+/* ---------- Effet « ripple » des boutons (src/ui/ripple.ts) ---------- */
+
+.ripple-box {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 0%, rgba(255, 240, 200, 0.3) 45%, transparent 70%);
+  transform: scale(0);
+  animation: ripple 0.6s ease-out forwards;
+}
+
+@keyframes ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* survol (souris) : le bouton s'éclaire un peu ; appui : il s'enfonce */
+@media (hover: hover) {
+  button:not(:disabled):not(.poker):not(.tarot):not(.pack):hover {
+    filter: brightness(1.15);
+  }
+}
+
+button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
+  transform: translateY(2px) scale(0.97);
 }
