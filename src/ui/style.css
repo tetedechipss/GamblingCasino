@@ -1960,3 +1960,87 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   padding: 4px 8px;
   max-width: 100%;
 }
+
+/* ---------- Gérant : priorités ---------- */
+
+.gerant {
+  margin: 12px 0;
+  padding: 10px;
+  border: 2px solid #4a3a58;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.gerant h3 {
+  margin: 0 0 4px;
+}
+
+.prio-list {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prio-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prio-list li.off .prio-name {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.prio-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-weight: bold;
+}
+
+.prio-name small {
+  font-weight: normal;
+  opacity: 0.75;
+  font-size: 12px;
+}
+
+.prio-toggle,
+.prio-move {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.prio-toggle.on {
+  border-color: #4ac88a;
+  color: #8af0b8;
+}
+
+.prio-move:disabled {
+  opacity: 0.3;
+}
+
+.prio-reserve {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.prio-reserve input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.gerant-journal {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  opacity: 0.8;
+}

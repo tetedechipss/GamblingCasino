@@ -8,7 +8,7 @@ import { nextMilestone } from '../sim/cards.ts';
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
 import type { CarteDef, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, RareteCarte, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
-import { DemandeCard, Spectacles, StatusColumn } from './Lieux.tsx';
+import { DemandeCard, GerantPriorites, Spectacles, StatusColumn } from './Lieux.tsx';
 
 export function App({ session }: { session: Session }) {
   useStore(session.version);
@@ -355,6 +355,7 @@ function Staff({ session }: { session: Session }) {
         const lvl = G.staffLevel(s, d.id);
         const up = G.staffUpgradePrice(s, c, d.id);
         const lvlMax = !Number.isFinite(up);
+        const dispo = G.staffAvailable(s, c, d);
         return (
           <article class="card card-staff" key={d.id}>
             <CharThumb src={`${BASE}assets/characters/${d.image}`} />
@@ -377,7 +378,8 @@ function Staff({ session }: { session: Session }) {
               <p class="stats dim">Embauché une fois pour toutes, sans salaire.</p>
             </div>
             <div class="buttons">
-              {!full && (
+              {!dispo && <span class="owned-tag small">Arrive plus tard dans le voyage</span>}
+              {dispo && !full && (
                 <button class={`buy ${s.money >= price ? '' : 'disabled'}`} onClick={() => session.hire(d.id)} data-testid={`hire-${d.id}`}>
                   Embaucher
                   <br />
@@ -394,6 +396,7 @@ function Staff({ session }: { session: Session }) {
           </article>
         );
       })}
+      <GerantPriorites session={session} />
       <p class="hint">
         Sans employés, c'est toi qui fais tout : va sur le tapis vert derrière une table pour distribuer, reste à côté d'une machine en panne pour la
         réparer, passe près d'un client assoiffé pour le servir, ou reste un instant à côté d'un tricheur pour le mettre dehors.

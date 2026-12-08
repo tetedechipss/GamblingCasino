@@ -894,6 +894,14 @@ export class RoomScene extends Phaser.Scene {
         else this.floatText(`${e.texte} : −${formatMoney(-e.amount)}`, this.player.sprite.x, this.player.sprite.y - 34, '#ff8a8a');
         sfx.coin();
         break;
+      case 'gerant': {
+        // petit « ✔ achat » au-dessus du gérant (le détail est dans le menu Employés)
+        const m = this.session.state.staff.find((q) => q.id === 'gerant');
+        const v = m && this.chars.get(`s${m.uid}`);
+        if (v) this.floatText(`✔ ${e.texte.replace(/^Le gérant /, '')}`, v.sprite.x, v.sprite.y - 34, '#9af0c0');
+        sfx.gerant();
+        break;
+      }
       case 'pourboire': {
         const v = this.chars.get(`c${e.clientId}`);
         if (v) this.coinsTo(v.sprite.x, v.sprite.y - 14, this.player, e.amount, true);

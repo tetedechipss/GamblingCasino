@@ -2044,7 +2044,15 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
     else if (tache === 'distribuer') updateDealer(s, c, m, dt);
     else if (tache === 'reparer') updateRepairer(s, c, m, dt, ev);
     else if (tache === 'servir') updateWorker(s, c, m, dt, clientTask(s, c, m, isThirsty, (cl) => serve(s, c, cl, m.uid, ev)));
-    else if (tache === 'gerer') updateGerant(s, c, m, dt, ev);
+    else if (tache === 'gerer') {
+      // le gérant décide des achats, et attend à son poste près de l'entrée
+      updateGerant(s, c, m, dt, ev);
+      if (m.path.length) walk(m, staffSpeed(s, c, m.id), dt);
+      else if ((m.timer -= dt) <= 0) {
+        m.timer = 1;
+        goToPost(s, c, m);
+      }
+    }
     else if (tache === 'expulser')
       updateWorker(
         s,

@@ -83,5 +83,22 @@
     "bonusVitesseParNiveau": 0.3,
     "bonusRevenuParNiveau": 0,
     "image": "videur.png"
+  },
+  {
+    "id": "gerant",
+    "nom": "Gérant",
+    "description": "Achète tout seul selon TES priorités (à régler juste en dessous) : embauches, formations, jeux, salles, décoration. Ne prend jamais de vacances. Ni de décisions folles.",
+    "tache": "gerer",
+    "lieuMin": 3,
+    "prix": 3000,
+    "plusieurs": false,
+    "multPrixEmbauche": 1,
+    "vitesse": 1.0,
+    "niveauMax": 5,
+    "prixAmelioration": 2000,
+    "multPrixAmelioration": 2.2,
+    "bonusVitesseParNiveau": 0.4,
+    "bonusRevenuParNiveau": 0,
+    "image": "gerant.png"
   }
 ]

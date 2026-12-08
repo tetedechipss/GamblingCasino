@@ -26,6 +26,7 @@
   {"id": "demenager-ville", "texte": "Déménage vers la salle des fêtes de Saint-Glinglin", "type": "lieu", "cible": 3},
   {"id": "roue", "texte": "Achète une roue de la kermesse (elle monte les étoiles)", "type": "posseder", "equipement": "roue-kermesse", "cible": 1},
   {"id": "fete", "texte": "Fais la fête au village : 30 clients repartis contents", "type": "stat", "stat": "fetes", "cible": 1},
+  {"id": "gerant", "texte": "Embauche un gérant et règle ses priorités (menu Employés)", "type": "employe", "employe": "gerant"},
   {"id": "trois-etoiles", "texte": "Atteins 3 étoiles : jeux prestigieux et décoration", "type": "etoiles", "cible": 3},
   {"id": "demenager-mafia", "texte": "Déménage au Trèfle Noir, à Porto Bastone", "type": "lieu", "cible": 4},
   {"id": "baccara", "texte": "Achète une table de baccara", "type": "posseder", "equipement": "baccara", "cible": 1},

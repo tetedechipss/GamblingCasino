@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
+import { NOMS_PRIORITES } from '../sim/gerant.ts';
 import { demandeDef, spectacleBlocked, spectaclePrice } from '../sim/mecaniques.ts';
 import { useStore } from './hooks.ts';
 
@@ -147,5 +148,74 @@ export function Spectacles({ session }: { session: Session }) {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Menu Employés : les priorités du gérant (ordre, activées ou non) et la réserve du déménagement. */
+export function GerantPriorites({ session }: { session: Session }) {
+  const s = session.state;
+  const c = session.content;
+  const def = c.staff['gerant'];
+  if (!def) return null;
+  const g = s.meta.gerant;
+  const there = G.staffCount(s, 'gerant') > 0;
+  const change = (f: () => void) => {
+    f();
+    session.notify();
+  };
+  const move = (i: number, d: number) =>
+    change(() => {
+      const p = [...g.priorites];
+      const j = i + d;
+      if (j < 0 || j >= p.length) return;
+      [p[i], p[j]] = [p[j]!, p[i]!];
+      g.priorites = p;
+    });
+  return (
+    <section class="gerant" data-testid="gerant">
+      <h3>🧑‍💼 Priorités du gérant</h3>
+      <p class="hint">
+        {there
+          ? 'Toutes les quelques secondes, il achète la première chose utile de cette liste qu’il peut payer. Si celle du haut est presque abordable, il patiente.'
+          : G.staffAvailable(s, c, def)
+            ? 'Embauche le gérant (ci-dessus) : il achètera tout seul, dans cet ordre.'
+            : 'Le gérant arrive à partir de la salle des fêtes (lieu 3). Tu peux déjà préparer ses priorités.'}
+      </p>
+      <ol class="prio-list">
+        {g.priorites.map((p, i) => {
+          const n = NOMS_PRIORITES[p];
+          if (!n) return null;
+          const on = g.actives[p] !== false;
+          return (
+            <li key={p} class={on ? '' : 'off'}>
+              <button class={`prio-toggle ${on ? 'on' : ''}`} onClick={() => change(() => (g.actives = { ...g.actives, [p]: !on }))} aria-pressed={on} data-testid={`prio-${p}`}>
+                {on ? '✔' : '✖'}
+              </button>
+              <span class="prio-name">
+                {n.icone} {n.nom}
+                <small>{n.aide}</small>
+              </span>
+              <button class="prio-move" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Monter">
+                ▲
+              </button>
+              <button class="prio-move" onClick={() => move(i, 1)} disabled={i === g.priorites.length - 1} aria-label="Descendre">
+                ▼
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <label class="prio-reserve">
+        <input type="checkbox" checked={g.reserve} onChange={(e) => change(() => (g.reserve = e.currentTarget.checked))} />
+        Garder l'argent du déménagement (dès que la salle est assez remplie, il ne dépense plus le bail)
+      </label>
+      {there && s.gerant.journal.length > 0 && (
+        <ul class="gerant-journal">
+          {[...s.gerant.journal].reverse().map((t, i) => (
+            <li key={i}>{t}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

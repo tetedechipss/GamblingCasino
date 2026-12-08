@@ -193,3 +193,12 @@ Ordre demandé : lieux 3 à 6 un par un, effets en attente, événements, géran
 - [x] Jamais bloquants : une carte en bas à droite, le jeu continue ; sans réponse en 30 s, le choix par défaut s'applique. Les pertes sont limitées (une petite part de l'argent, jamais sous 0)
 - [x] Le premier arrive après 15 minutes de jeu, puis un toutes les 3 à 5 minutes, jamais deux fois le même de suite (`regles.json` → `evenements`)
 - [x] Menu de test : déclencher n'importe quel événement
+
+## Étape 4 — Le gérant
+
+- [x] Nouvel employé **Gérant** (`staff.json`, à partir de la salle des fêtes, `lieuMin: 3`) : toutes les 6 s (plus vite s'il est formé), il achète la première chose utile de la liste de priorités qu'il peut payer
+- [x] 5 priorités, dans l'ordre choisi (flèches ▲▼) et activables une à une (✔/✖) : embaucher, former les employés, acheter des jeux (bien rangés), agrandir la salle, décorer (tant que les étoiles peuvent monter)
+- [x] Si la priorité du haut est presque payable (moins de 45 s de revenu), il patiente au lieu de dépenser ailleurs
+- [x] Option « garder l'argent du déménagement » : dès que la salle est assez remplie, il ne touche plus au bail
+- [x] Les priorités sont gardées d'un lieu à l'autre ; journal des 8 derniers achats dans le menu Employés ; petit « ✔ » au-dessus de lui à chaque achat
+- [x] Objectif à Saint-Glinglin : embaucher un gérant
