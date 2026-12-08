@@ -156,6 +156,23 @@ const TREFLE_NOIR: Conversion = {
   rembourses: ['machine-terroir', 'plante', 'neon', 'toilettes', 'canape', 'roue-kermesse', 'barbe-a-papa', 'baccara', 'piano'],
 };
 
+const MIRAGE_DORE: Conversion = {
+  lieu: 'las-vegas',
+  nom: 'Le Mirage Doré',
+  remplacants: {
+    blackjack: 'blackjack-vegas',
+    roulette: 'roulette-vegas',
+    poker: 'poker-vegas',
+    craps: 'craps-vegas',
+    baccara: 'baccara',
+    'machine-a-sous': 'machine-sept',
+    'machine-flamant': 'machine-flamant',
+    'machine-gratte-ciel': 'machine-gratte-ciel',
+    fontaine: 'fontaine',
+  },
+  rembourses: ['machine-terroir', 'machine-coffre', 'plante', 'neon', 'tableau', 'toilettes', 'canape', 'roue-kermesse', 'barbe-a-papa', 'piano', 'sic-bo', 'roue-million'],
+};
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -163,6 +180,7 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   11: ({ objectiveIndex: _, ...s }) => s,
   12: convertir(SALLE_DES_FETES),
   13: convertir(TREFLE_NOIR),
+  14: convertir(MIRAGE_DORE),
 };
 
 export function serialize(s: GameState, now: number): string {

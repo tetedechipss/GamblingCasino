@@ -9,7 +9,7 @@
   "generosite": 2.2,
   "patience": 60,
   "vitesse": 1.6,
-  "jeuxPreferes": ["machine-gratte-ciel", "sic-bo"],
+  "jeuxPreferes": ["machine-a-sous", "craps"],
   "jeuxExclusifs": false,
   "comportement": "pourboire",
   "grosseMise": 0.15,

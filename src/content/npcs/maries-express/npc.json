@@ -9,7 +9,7 @@
   "generosite": 1.6,
   "patience": 140,
   "vitesse": 1.1,
-  "jeuxPreferes": ["machine-flamant", "roue-million"],
+  "jeuxPreferes": ["machine-a-sous", "baccara"],
   "jeuxExclusifs": false,
   "comportement": "amene-ami",
   "grosseMise": 0.1,

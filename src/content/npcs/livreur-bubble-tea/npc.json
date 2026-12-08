@@ -9,7 +9,7 @@
   "generosite": 1.2,
   "patience": 120,
   "vitesse": 1.4,
-  "jeuxPreferes": ["sic-bo", "machine-a-sous"],
+  "jeuxPreferes": ["craps", "machine-a-sous"],
   "jeuxExclusifs": false,
   "comportement": "livreur",
   "grosseMise": 0.05,

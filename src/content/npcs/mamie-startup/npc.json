@@ -9,7 +9,7 @@
   "generosite": 1.6,
   "patience": 140,
   "vitesse": 0.9,
-  "jeuxPreferes": ["machine-gratte-ciel", "roulette"],
+  "jeuxPreferes": ["machine-a-sous", "roulette"],
   "jeuxExclusifs": false,
   "comportement": "amene-ami",
   "grosseMise": 0.08,

@@ -8,7 +8,7 @@ import type { Client, Content, GameState, PlacedEquipment, Rot, SimEvent } from 
 import { vraiContenu as c } from './helpers.ts';
 
 /** Les lieux refaits par ce lot. */
-const LIEUX = ['petite-ville', 'ville-mafieuse'];
+const LIEUX = ['petite-ville', 'ville-mafieuse', 'las-vegas'];
 
 const ROTATIONS: Rot[] = [0, 1, 2, 3];
 const du = (lieu: string) => Object.values(c.equipment).filter((d) => d.lieux.includes(lieu));
@@ -188,6 +188,11 @@ describe('sauvegardes d’avant le lot 3', () => {
       ['peinture-classe', 200, 1],
     ]);
     expect(r.state.money).toBe(1000 + 900 + 5000);
+  });
+  it('Las Vegas : la Roue du Million et le sic bo sont remboursés, le baccara et la fontaine restent', () => {
+    const r = charger(ancienne('las-vegas', [['craps', 0], ['baccara', 5000], ['fontaine', 4000], ['roue-million', 100, 2], ['sic-bo', 200]]));
+    expect(r.state.equipment.map((e) => e.defId)).toEqual(['craps-vegas', 'baccara', 'fontaine']);
+    expect(r.state.money).toBe(1000 + 100 + 200 + 60000 * 12000 * c.regles.niveaux.prix);
   });
   it('on peut continuer à jouer après la conversion', () => {
     const r = charger(ancienne('petite-ville', [['blackjack', 0], ['craps', 100]]));

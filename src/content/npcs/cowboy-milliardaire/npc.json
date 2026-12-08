@@ -9,7 +9,7 @@
   "generosite": 3,
   "patience": 150,
   "vitesse": 0.8,
-  "jeuxPreferes": ["roue-million", "craps"],
+  "jeuxPreferes": ["baccara", "craps"],
   "jeuxExclusifs": false,
   "comportement": "pourboire",
   "grosseMise": 0.2,

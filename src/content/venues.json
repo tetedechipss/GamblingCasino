@@ -480,7 +480,7 @@
       }
     ],
     "argentDepart": 12000000,
-    "equipementsDepart": [{"id": "blackjack", "x": 20, "y": 23, "rot": 0}],
+    "equipementsDepart": [{"id": "blackjack-vegas", "x": 20, "y": 23, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 16},
     "paliersCartes": [250000, 1500000, 5500000, 15000000],
     "bail": 140000000,

@@ -13,6 +13,7 @@ import * as C from './art/caves.ts';
 import * as T from './art/tables.ts';
 import * as F from './art/fetes.ts';
 import * as M from './art/mafia.ts';
+import * as V from './art/vegas.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const force = process.argv.includes('--force');
@@ -50,32 +51,11 @@ for (const v of [0, 1, 2]) out(`${A}/tiles/bar_floor_${v}.png`, () => P.barFloor
 out(`${A}/tiles/bar_wall.png`, P.barWall);
 out(`${A}/equipment/stool.png`, P.stool);
 
-// Équipements
-out(`${A}/equipment/blackjack.png`, P.blackjack);
-out(`${A}/equipment/roulette.png`, P.roulette);
-out(`${A}/equipment/poker.png`, P.poker);
-out(`${A}/equipment/craps.png`, P.craps);
-out(`${A}/equipment/machine-a-sous_0.png`, P.slotFront);
-out(`${A}/equipment/machine-a-sous_1.png`, P.slotSide);
-out(`${A}/equipment/machine-a-sous_2.png`, P.slotBack);
-out(`${A}/equipment/machine-a-sous_3.png`, () => {
-  const side = P.slotSide();
-  const flipped = new Pix(side.w, side.h);
-  flipped.blit(side, 0, 0, true);
-  return flipped;
-});
-
-// Décoration
-out(`${A}/equipment/plante_0.png`, P.plant);
-out(`${A}/equipment/neon_0.png`, P.neon);
-out(`${A}/equipment/tableau_0.png`, P.painting);
-out(`${A}/equipment/toilettes_0.png`, P.toilets);
-out(`${A}/equipment/canape_0.png`, P.sofaFront);
-out(`${A}/equipment/canape_1.png`, P.sofaSide);
+// Comptoir de bar (lieux 3 à 5)
 out(`${A}/equipment/bar_0.png`, P.barFront);
 out(`${A}/equipment/bar_1.png`, P.barSide);
 
-// Lieux 3 à 6 : décor, jeux et décoration
+// Lieux 3 à 5 : décor
 /** Une machine (ou un objet) en 4 images, une par orientation : nom_0.png … nom_3.png. */
 function outSet(id: string, make: () => Pix[]): void {
   let set: Pix[] | null = null;
@@ -84,21 +64,12 @@ function outSet(id: string, make: () => Pix[]): void {
 for (const v of [0, 1, 2]) out(`${A}/tiles/gym_floor_${v}.png`, () => L.gymFloor(v));
 out(`${A}/tiles/gym_wall.png`, L.gymWall);
 out(`${A}/tiles/neon_tube.png`, L.neonTube);
-out(`${A}/equipment/roue-kermesse.png`, L.roueKermesse);
 for (const v of [0, 1, 2]) out(`${A}/tiles/velvet_floor_${v}.png`, () => L.velvetFloor(v));
 out(`${A}/tiles/velvet_wall.png`, L.velvetWall);
 out(`${A}/tiles/lustre.png`, L.lustre);
-out(`${A}/equipment/baccara.png`, L.baccara);
-out(`${A}/equipment/piano_0.png`, L.pianoFront);
-out(`${A}/equipment/piano_1.png`, L.pianoSide);
-out(`${A}/equipment/sic-bo.png`, L.sicBo);
-outSet('machine-gratte-ciel', L.machineGratteCiel);
-out(`${A}/equipment/fontaine_0.png`, L.fontaine);
 for (const v of [0, 1, 2]) out(`${A}/tiles/vegas_floor_${v}.png`, () => L.vegasFloor(v));
 out(`${A}/tiles/vegas_wall.png`, L.vegasWall);
 out(`${A}/tiles/disco.png`, L.disco);
-out(`${A}/equipment/roue-million.png`, L.roueMillion);
-outSet('machine-flamant', L.machineFlamant);
 out(`${A}/equipment/chapelle_0.png`, L.chapelle);
 
 // Lieux 1 et 2 : décor de la cave, puis les objets propres à chaque lieu
@@ -154,6 +125,25 @@ out(`${A}/equipment/coin-fumeur-v.png`, M.coinFumeurV);
 out(`${A}/equipment/coin-fumeur-sol.png`, M.coinFumeurSol);
 out(`${A}/equipment/tapis-bordeaux.png`, M.tapisBordeaux);
 out(`${A}/equipment/tapis-ours.png`, M.tapisOurs);
+
+// Lieu 5 : le Mirage Doré
+out(`${A}/equipment/fauteuil-vegas.png`, T.fauteuilVegas);
+out(`${A}/equipment/blackjack-vegas.png`, () => T.blackjack(T.VEGAS));
+out(`${A}/equipment/roulette-vegas.png`, () => T.roulette(T.VEGAS));
+out(`${A}/equipment/poker-vegas.png`, () => T.poker(T.VEGAS));
+out(`${A}/equipment/craps-vegas.png`, () => T.craps(T.VEGAS));
+out(`${A}/equipment/baccara-vegas.png`, () => T.baccara(T.VEGAS));
+outSet('machine-sept', V.machineSept);
+outSet('machine-flamant', V.machineFlamant);
+outSet('machine-gratte-ciel', V.machineGratteCiel);
+outSet('machine-pharaon', V.machinePharaon);
+out(`${A}/equipment/statue_0.png`, V.statue);
+out(`${A}/equipment/bonsai_0.png`, V.bonsai);
+for (const f of [0, 1, 2, 3]) out(`${A}/equipment/danseuse_${f}.png`, () => V.danseuse(f));
+for (const f of [0, 1, 2, 3]) out(`${A}/equipment/fontaine-marbre_${f}.png`, () => V.fontaine(f));
+out(`${A}/equipment/tapis-rouge.png`, V.tapisRouge);
+out(`${A}/equipment/tapis-etoile.png`, V.tapisEtoile);
+out(`${A}/equipment/tapis-zebre.png`, V.tapisZebre);
 
 // Argent
 out(`${A}/fx/coin.png`, P.coin);

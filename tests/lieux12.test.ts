@@ -74,8 +74,8 @@ describe('anciennes sauvegardes', () => {
     expect(r.state.money).toBe(1000 + 3200 + 400 * 8 * c.regles.niveaux.prix);
   });
   it('le lot 2 ne touche pas aux lieux 3 à 5', () => {
-    const r = charger(ancienne('las-vegas', [['blackjack', 0], ['bar', 350]]));
-    expect(r.state.equipment.map((e) => e.defId)).toEqual(['blackjack', 'bar']);
+    const r = charger(ancienne('las-vegas', [['bar', 350]]));
+    expect(r.state.equipment.map((e) => e.defId)).toEqual(['bar']);
     expect(r.state.money).toBe(1000);
     expect(r.notice).toBeUndefined();
   });

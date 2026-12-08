@@ -9,7 +9,7 @@
   "generosite": 1.2,
   "patience": 130,
   "vitesse": 1,
-  "jeuxPreferes": ["roue-million", "blackjack"],
+  "jeuxPreferes": ["baccara", "blackjack"],
   "jeuxExclusifs": false,
   "comportement": "ambiance",
   "grosseMise": 0.06,
