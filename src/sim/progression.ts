@@ -1,9 +1,9 @@
 // Progression d'un lieu à l'autre : déménagement, Réputation et son arbre, traits de patron.
 // Tout ce qui survit au déménagement est dans `s.meta` (et la collection `s.seen`).
-import { checkObjectives, createGame, fill, hireFree, venueOf } from './game.ts';
+import { createGame, fill, hireFree, venueOf } from './game.ts';
 import { modsOf } from './mods.ts';
 import { drawWeighted } from './cards.ts';
-import type { Content, GameState, NoeudDef, SimEvent, VenueDef } from './types.ts';
+import type { Content, GameState, NoeudDef, VenueDef } from './types.ts';
 
 type Result = { ok: true } | { ok: false; reason: string };
 
@@ -55,7 +55,7 @@ export function traitOffer(s: GameState, c: Content): string[] {
  * on garde la collection, les cartes bonus (et les paquets pas encore ouverts), la Réputation (+ celle gagnée ici),
  * l'arbre, les traits (+ celui choisi).
  */
-export function demenager(s: GameState, c: Content, traitId: string | null, ev: SimEvent[] = []): { ok: true; state: GameState } | { ok: false; reason: string } {
+export function demenager(s: GameState, c: Content, traitId: string | null): { ok: true; state: GameState } | { ok: false; reason: string } {
   const st = moveStatus(s, c);
   if (!st.next) return { ok: false, reason: 'Pas encore de lieu suivant' };
   if (!st.fillOk) return { ok: false, reason: `Salle remplie à ${Math.floor(st.fill * 100)} % (il faut ${Math.round(st.fillNeeded * 100)} %)` };
@@ -66,7 +66,6 @@ export function demenager(s: GameState, c: Content, traitId: string | null, ev: 
   n.time = s.time;
   n.nextUid = Math.max(n.nextUid, s.nextUid);
   n.seen = { ...s.seen };
-  n.objectiveIndex = s.objectiveIndex;
   n.cartes = [...s.cartes];
   n.offreCartes = s.offreCartes ? [...s.offreCartes] : null;
   n.cartesEnAttente = s.cartesEnAttente;
@@ -85,7 +84,6 @@ export function demenager(s: GameState, c: Content, traitId: string | null, ev: 
   const m = modsOf(n, c);
   n.money = st.next.argentDepart + Math.round(m.argentDepart * st.next.multiplicateur);
   for (const id of m.employesOfferts) hireFree(n, c, id);
-  checkObjectives(n, c, ev);
   return { ok: true, state: n };
 }
 
@@ -109,13 +107,9 @@ export function arriverDirectement(s: GameState, c: Content, venueId: string): G
     arriveeLieu: s.time,
     totaux: addTotaux(s.meta.totaux, s.stats),
   };
-  // objectifs : on reprend à celui qui suit l'arrivée dans ce lieu
-  const i = c.objectives.findIndex((o) => o.type === 'lieu' && o.cible === v.numero);
-  n.objectiveIndex = i >= 0 ? i + 1 : s.objectiveIndex;
   const m = modsOf(n, c);
   n.money = v.argentDepart + Math.round(m.argentDepart * v.multiplicateur);
   for (const id of m.employesOfferts) hireFree(n, c, id);
-  checkObjectives(n, c, []);
   return n;
 }
 

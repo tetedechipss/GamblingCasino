@@ -190,28 +190,6 @@ button.disabled {
   padding: 8px 10px;
 }
 
-.hud-objective {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 42vw;
-  background: rgba(20, 12, 24, 0.82);
-  border: 2px solid #6a4a20;
-  border-radius: 10px;
-  padding: 6px 12px;
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.obj-label {
-  color: var(--gold);
-  font-weight: bold;
-  text-transform: uppercase;
-  font-size: 11px;
-  margin-right: 4px;
-}
-
 /* ---------- Menus ---------- */
 
 .menubar {
@@ -641,6 +619,73 @@ textarea {
   color: var(--gold);
 }
 
+/* Téléphone à l'horizontale : le menu est en bas à droite, sur deux colonnes, sous le pouce droit.
+   (« rtl » met le premier bouton, la Boutique, dans la colonne la plus à droite.) */
+@media (max-height: 500px) and (pointer: coarse) {
+  .menubar {
+    top: auto;
+    bottom: calc(6px + var(--safe-b));
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    direction: rtl;
+    gap: 5px;
+  }
+  .menubar button {
+    direction: ltr;
+  }
+  /* la demande du parrain se place à côté du menu */
+  #ui .demande {
+    right: calc(168px + var(--safe-r));
+  }
+  /* plus de menu en haut : le paquet à ouvrir reste sur la ligne de l'argent */
+  #ui .hud-card-offer {
+    position: static;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+
+/* petit téléphone : menu en icônes seules, donc moins large */
+@media (max-height: 500px) and (max-width: 760px) and (pointer: coarse) {
+  #ui .demande {
+    right: calc(118px + var(--safe-r));
+  }
+}
+
+/* Téléphone à l'horizontale : petits messages à gauche, sous l'argent, pour laisser voir la salle. */
+@media (max-height: 500px) {
+  .toasts {
+    left: calc(8px + var(--safe-l));
+    transform: none;
+    top: calc(60px + var(--safe-t));
+    width: min(210px, 28vw);
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .toast {
+    padding: 3px 7px;
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: left;
+    border-width: 1px;
+    border-radius: 7px;
+  }
+  /* les trois derniers seulement */
+  .toast:nth-last-child(n + 4) {
+    display: none;
+  }
+  /* lieux 3 à 5 : sous la jauge du lieu et les effets en cours */
+  .status-col ~ .toasts {
+    top: calc(112px + var(--safe-t));
+  }
+  .status-col:has(> :nth-child(2)) ~ .toasts {
+    top: calc(140px + var(--safe-t));
+  }
+  .status-col:has(> :nth-child(3)) ~ .toasts {
+    top: calc(168px + var(--safe-t));
+  }
+}
+
 /* ---------- Téléphone ---------- */
 
 .rotate-hint {
@@ -692,10 +737,6 @@ textarea {
     min-width: 56px;
     font-size: 11px;
   }
-  .hud-objective {
-    font-size: 12px;
-    max-width: 30vw;
-  }
 }
 
 @media (max-width: 760px) {
@@ -705,9 +746,6 @@ textarea {
   }
   .menubar .ico {
     font-size: 20px;
-  }
-  .hud-objective {
-    max-width: 34vw;
   }
 }
 

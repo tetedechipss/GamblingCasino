@@ -25,7 +25,6 @@ export function loadContentFromDisk(): Content {
     equipment: json('equipment.json'),
     venues: json('venues.json'),
     staff: json('staff.json'),
-    objectives: json('objectives.json'),
     texts: json('texts.json'),
     comportements: json('comportements.json'),
     regles: json('regles.json'),

@@ -19,9 +19,6 @@ describe('lieux 3 à 5', () => {
       const s = arriverDirectement(newGame(), c, v.id);
       expect(s.venueId).toBe(v.id);
       expect(s.money).toBeGreaterThanOrEqual(v.argentDepart);
-      // l'objectif suivant n'est pas l'arrivée dans ce lieu
-      const o = c.objectives[s.objectiveIndex];
-      if (o?.type === 'lieu') expect(o.cible).toBeGreaterThan(v.numero);
       // au moins 2 équipements propres à ce lieu (à partir du lieu 3)
       const propres = Object.values(c.equipment).filter((d) => d.lieux[0] === v.id);
       if (v.numero >= 3) expect(propres.length, v.id).toBeGreaterThanOrEqual(2);
@@ -188,18 +185,17 @@ describe('lieux 3 à 5', () => {
     expect(s.stats.spectacles).toBe(2);
   });
 
-  it('la fin à Las Vegas : dernier objectif, écran de fin une fois, puis on continue', () => {
+  it('la fin à Las Vegas : assez d’argent gagné, écran de fin une fois, puis on continue', () => {
     const s = arriverDirectement(newGame(), c, 'las-vegas');
-    const i = c.objectives.findIndex((o) => o.type === 'fin');
-    expect(i).toBeGreaterThan(0);
-    expect(c.objectives[i + 1]?.type).toBe('jamais'); // après la fin, le jeu continue
-    s.objectiveIndex = i;
-    const cible = (c.objectives[i] as { cible: number }).cible;
-    s.stats.totalEarned = cible;
+    expect(advance(s, c, 1).some((e) => e.type === 'fin')).toBe(false);
+    s.stats.totalEarned = c.fin.gain;
     const ev = advance(s, c, 1);
     expect(ev.some((e) => e.type === 'fin')).toBe(true);
     expect(s.meta.fin).toEqual({ temps: expect.any(Number), vue: false });
-    expect(s.objectiveIndex).toBe(i + 1);
+    // dans un lieu précédent, la même somme ne termine rien
+    const avant = arriverDirectement(newGame(), c, 'ville-mafieuse');
+    avant.stats.totalEarned = c.fin.gain;
+    expect(advance(avant, c, 1).some((e) => e.type === 'fin')).toBe(false);
     // une seule fois
     expect(advance(s, c, 5).some((e) => e.type === 'fin')).toBe(false);
     const r = deserialize(serialize(s, 0), c);
@@ -287,6 +283,5 @@ describe('lot 1 : lieux, salles, nettoyage', () => {
 
   it('plus de gérant', () => {
     expect(c.staff['gerant']).toBeUndefined();
-    expect(c.objectives.some((o) => o.type === 'employe' && o.employe === 'gerant')).toBe(false);
   });
 });

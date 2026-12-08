@@ -73,7 +73,11 @@ function versLot2(s: Raw, c: Content): Raw {
 }
 
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
-const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = { 10: versLot2 };
+const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
+  10: versLot2,
+  // les objectifs ont été retirés du jeu
+  11: ({ objectiveIndex: _, ...s }) => s,
+};
 
 export function serialize(s: GameState, now: number): string {
   const file: SaveFile = { format: SAVE_FORMAT, savedAt: now, state: s };
@@ -223,7 +227,6 @@ export function sanitize(s: GameState, c: Content): GameState {
   const l = buildLayout({ venue, zones: out.zones }, c, out.equipment);
   const [px, py] = cellAt(num(out.player?.x, -1), num(out.player?.y, -1));
   if (!out.player || !isPatronFree(l, px, py)) out.player = base.player;
-  out.objectiveIndex = Math.min(Math.max(0, num(out.objectiveIndex, 0)), c.objectives.length);
   out.version = STATE_VERSION;
   return out;
 }

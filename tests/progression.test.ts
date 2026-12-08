@@ -58,8 +58,6 @@ describe('déménagement', () => {
     s.cartes = ['tracts'];
     s.seen = { 'mamie-jackpot': 3 };
     s.time = 1500;
-    const idx = c.objectives.findIndex((o) => o.id === 'demenager');
-    s.objectiveIndex = idx; // objectif en cours : « déménager »
     const gain = reputationGain(s, c);
     expect(gain).toBeGreaterThan(c.regles.reputation.base);
     const offer = traitOffer(s, c);
@@ -83,8 +81,6 @@ describe('déménagement', () => {
     expect(n.meta.demenagements).toBe(1);
     expect(n.meta.historique).toEqual([{ lieu: 'cave', duree: 1500, gagne: 40_000 }]);
     expect(n.time).toBe(1500);
-    // l'objectif « déménager » est validé
-    expect(n.objectiveIndex).toBeGreaterThan(idx);
     // le lieu suivant est la petite ville
     expect(nextVenue(n, c)?.numero).toBe(3);
     // le jeu continue normalement dans le nouveau lieu

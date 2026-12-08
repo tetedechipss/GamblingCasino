@@ -30,7 +30,7 @@ import { pick, pickWeighted, random, randRange } from './rng.ts';
 import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
 import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 11;
+export const STATE_VERSION = 12;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -495,7 +495,6 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     patronAction: null,
     nextUid: 1,
     spawnTimer: 2,
-    objectiveIndex: 0,
     seen: {},
     cartes: [],
     offreCartes: null,
@@ -628,7 +627,7 @@ export function distanceTo(c: Content, e: PlacedEquipment, x: number, y: number)
   return Math.hypot(dx, dy);
 }
 
-export function hire(s: GameState, c: Content, staffId: string, ev: SimEvent[] = []): Result {
+export function hire(s: GameState, c: Content, staffId: string): Result {
   const def = c.staff[staffId];
   if (!def) return { ok: false, reason: 'Employé inconnu' };
   if (!staffAvailable(s, c, def)) return { ok: false, reason: `Disponible à partir de « ${c.venues[Object.keys(c.venues).find((k) => c.venues[k]!.numero === def.lieuMin) ?? '']?.nom ?? 'plus tard'} »` };
@@ -640,7 +639,6 @@ export function hire(s: GameState, c: Content, staffId: string, ev: SimEvent[] =
   const v = venueOf(s, c);
   const door = center(doorCell(v));
   s.staff.push({ uid: s.nextUid++, id: staffId, x: door.x, y: door.y, path: [entranceCell(v)], targetUid: null, timer: 0, facing: 1, sit: 0 });
-  checkObjectives(s, c, ev);
   return { ok: true };
 }
 
@@ -706,7 +704,6 @@ function layoutChanged(s: GameState, c: Content, ev: SimEvent[], changedUid: num
   const i = py * l.w + px;
   if (!isPatronFree(l, px, py) || (!reach[i] && !l.dealer[i])) s.player = center(nearestWalkable(l, s.player.x, s.player.y));
   ev.push({ type: 'layout' });
-  checkObjectives(s, c, ev);
 }
 
 function unstick(l: Layout, p: { x: number; y: number }): void {
@@ -1999,50 +1996,15 @@ function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): voi
   }
 }
 
-// ---------- Objectifs ----------
+// ---------- Fin du voyage ----------
 
-export function objectiveDone(s: GameState, c: Content, index: number): boolean {
-  const o = c.objectives[index];
-  if (!o) return false;
-  switch (o.type) {
-    case 'ramasser':
-      return s.stats.manualCollected + s.stats.staffCollected >= o.cible;
-    case 'croupier-patron':
-      return s.stats.patronDealTime >= o.cible;
-    case 'posseder':
-      return s.equipment.filter((e) => genreOf(c, e.defId) === o.equipement).length >= o.cible;
-    case 'employe':
-      return staffCount(s, o.employe) > 0;
-    case 'zones':
-      return venueOf(s, c).zones.filter((z) => z.prix > 0 && zoneOwned(s, z)).length >= o.cible;
-    case 'revenu':
-      return s.stats.incomeRate >= o.cible;
-    case 'remplissage':
-      return fill(s, c) >= o.cible;
-    case 'lieu':
-      return venueOf(s, c).numero >= o.cible;
-    case 'etoiles':
-      return quality(s, c).stars >= o.cible;
-    case 'stat':
-      return ((s.stats as unknown as Record<string, number>)[o.stat] ?? 0) >= o.cible;
-    case 'gagne':
-    case 'fin':
-      return s.stats.totalEarned >= o.cible;
-    case 'jamais':
-      return false;
-  }
-}
-
-export function checkObjectives(s: GameState, c: Content, ev: SimEvent[]): void {
-  while (s.objectiveIndex < c.objectives.length && objectiveDone(s, c, s.objectiveIndex)) {
-    // dernier objectif : la fin du voyage (une seule fois)
-    if (c.objectives[s.objectiveIndex]?.type === 'fin' && !s.meta.fin) {
-      s.meta.fin = { temps: s.time, vue: false };
-      ev.push({ type: 'fin' });
-    }
-    s.objectiveIndex++;
-    ev.push({ type: 'objective', index: s.objectiveIndex });
-  }
+/** Assez d'argent gagné dans le dernier lieu (fin.json → gain) : l'écran de fin, une seule fois. */
+function checkFin(s: GameState, c: Content, ev: SimEvent[]): void {
+  if (s.meta.fin || s.stats.totalEarned < c.fin.gain) return;
+  const n = venueOf(s, c).numero;
+  if (Object.values(c.venues).some((v) => v.numero > n)) return;
+  s.meta.fin = { temps: s.time, vue: false };
+  ev.push({ type: 'fin' });
 }
 
 // ---------- Pas de simulation ----------
@@ -2107,7 +2069,7 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
   s.stats.ramassageCaissiers += (staffCollectedThisTick / dt - s.stats.ramassageCaissiers) * kc;
   if (s.money < 0) s.money = 0;
   checkMilestones(s, c, ev);
-  checkObjectives(s, c, ev);
+  checkFin(s, c, ev);
   return ev;
 }
 

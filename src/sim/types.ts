@@ -20,8 +20,7 @@ export interface EquipmentDef {
   description: string;
   categorie: 'table' | 'machine' | 'deco';
   /**
-   * Jeu dont cet objet est une version (« poker-cave » est un « poker ») : les goûts des clients et les objectifs
-   * portent sur le genre. Absent : l'objet est son propre genre.
+   * Jeu dont cet objet est une version (« poker-cave » est un « poker ») : les goûts des clients portent sur le genre. Absent : l'objet est son propre genre.
    */
   genre?: string;
   /** Image des tabourets de ce jeu (dossier public/assets/equipment). Absent : stool.png. */
@@ -418,24 +417,6 @@ export interface ComportementDef {
   arrivees?: number;
 }
 
-export type ObjectiveDef =
-  | { id: string; texte: string; type: 'ramasser'; cible: number }
-  | { id: string; texte: string; type: 'croupier-patron'; cible: number }
-  | { id: string; texte: string; type: 'posseder'; equipement: string; cible: number }
-  | { id: string; texte: string; type: 'employe'; employe: string }
-  | { id: string; texte: string; type: 'zones'; cible: number }
-  | { id: string; texte: string; type: 'revenu'; cible: number }
-  | { id: string; texte: string; type: 'remplissage'; cible: number }
-  | { id: string; texte: string; type: 'lieu'; cible: number }
-  | { id: string; texte: string; type: 'etoiles'; cible: number }
-  /** Une statistique de la partie (stats.<stat>) atteint la cible. */
-  | { id: string; texte: string; type: 'stat'; stat: string; cible: number }
-  /** Argent gagné dans le lieu actuel. */
-  | { id: string; texte: string; type: 'gagne'; cible: number }
-  /** Dernier objectif : la fin du voyage (écran de fin), argent gagné dans le lieu. */
-  | { id: string; texte: string; type: 'fin'; cible: number }
-  | { id: string; texte: string; type: 'jamais' };
-
 export interface Texts {
   aucunePlace: string[];
   tableDeplacee: string[];
@@ -573,7 +554,6 @@ export interface Content {
   staff: Record<string, StaffDef>;
   npcs: Record<string, NpcDef>;
   comportements: Record<string, ComportementDef>;
-  objectives: ObjectiveDef[];
   texts: Texts;
   regles: Regles;
   cartes: Record<string, CarteDef>;
@@ -589,6 +569,8 @@ export interface Content {
 
 /** Écran de fin (fin.json) : textes drôles selon les statistiques. */
 export interface FinDef {
+  /** Argent à gagner dans le dernier lieu pour terminer le voyage. */
+  gain: number;
   titre: string;
   sousTitre: string;
   /**
@@ -772,7 +754,6 @@ export interface GameState {
   patronEscorte?: number | null;
   nextUid: number;
   spawnTimer: number;
-  objectiveIndex: number;
   /** Clients déjà vus (début de la collection). */
   seen: Record<string, number>;
   /** Cartes bonus choisies dans ce lieu. */
@@ -837,7 +818,6 @@ export type SimEvent =
   /** by : 'patron' ou l'uid de l'employé. */
   | { type: 'collect'; uid: number; amount: number; by: 'patron' | number }
   | { type: 'pile-full'; uid: number }
-  | { type: 'objective'; index: number }
   | { type: 'zone'; zoneId: string }
   | { type: 'carte-offre' }
   | { type: 'carte'; carteId: string }
@@ -864,6 +844,6 @@ export type SimEvent =
   | { type: 'reponse'; titre: string; texte: string; bon: boolean }
   /** Pourboire laissé par un client. */
   | { type: 'pourboire'; clientId: number; amount: number }
-  /** Dernier objectif atteint : la fin du voyage. */
+  /** La fin du voyage est atteinte. */
   | { type: 'fin' }
   | { type: 'layout' };

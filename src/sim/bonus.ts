@@ -36,7 +36,7 @@ export function isGame(def: EquipmentDef | undefined): def is EquipmentDef {
   return !!def && def.categorie !== 'deco';
 }
 
-/** Genre d'un objet : « poker-cave » est un « poker » (goûts des clients, objectifs). */
+/** Genre d'un objet : « poker-cave » est un « poker » (goûts des clients). */
 export function genreOf(c: Content, defId: string): string {
   return c.equipment[defId]?.genre ?? defId;
 }

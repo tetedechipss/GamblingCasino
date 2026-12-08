@@ -89,7 +89,7 @@ Le joueur se déplace (ZQSD, WASD, flèches ou joystick tactile). Près d'un obj
 
 On voit les employés travailler. Ils s'achètent une fois (pas de salaire) et s'améliorent. Un **gérant**, plus tard, achète les améliorations selon mes priorités.
 
-**Menus :** Boutique, Employés, Améliorations, Clients (collection), Déménager, Options. Plus un bandeau permanent : argent, revenu/s, étoiles, objectif en cours. Tous les achats sont possibles sans déplacer le personnage.
+**Menus :** Boutique, Employés, Améliorations, Clients (collection), Déménager, Options. Plus un bandeau permanent : argent, revenu/s, étoiles (pas d'objectif affiché : retiré à la demande du créateur après le lot 2). Tous les achats sont possibles sans déplacer le personnage.
 
 ## 7. Progression
 
@@ -226,7 +226,7 @@ Documente tout dans `docs/AJOUTER_UN_PNJ.md`.
 | Premier déménagement | 20 à 30 min |
 | Arrivée à Las Vegas | 8 à 12 h de jeu |
 
-Crée `npm run balance` : un joueur automatique joue des dizaines de parties accélérées avec plusieurs stratégies, et affiche le temps pour chaque objectif ainsi que les cartes trop fortes ou inutiles. **Utilise-le pour régler les valeurs** plutôt que de deviner. Pas de long texte d'introduction : un objectif court à la fois.
+Crée `npm run balance` : un joueur automatique joue des dizaines de parties accélérées avec plusieurs stratégies, et affiche le temps pour chaque objectif ainsi que les cartes trop fortes ou inutiles. **Utilise-le pour régler les valeurs** plutôt que de deviner. Pas de long texte d'introduction.
 
 ## 11. Phases
 

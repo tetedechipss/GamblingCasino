@@ -58,7 +58,6 @@ function Hud({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
   const q = G.quality(s, c);
-  const obj = c.objectives[s.objectiveIndex];
   const [showStars, setShowStars] = useState(false);
   return (
     <div class="hud">
@@ -81,16 +80,10 @@ function Hud({ session }: { session: Session }) {
         )}
       </button>
       <SpeedButton session={session} />
-      {s.offreCartes ? (
+      {s.offreCartes && (
         <button class="hud-card-offer" onClick={() => session.panel.set('cartes')} data-testid="carte-a-choisir">
           🎁 Paquet de cartes à ouvrir !{packsToOpen(session) > 1 && ` ×${packsToOpen(session)}`}
         </button>
-      ) : (
-        obj && (
-          <div class="hud-objective" data-testid="objective">
-            <span class="obj-label">Objectif</span> {obj.texte}
-          </div>
-        )
       )}
     </div>
   );

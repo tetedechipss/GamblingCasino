@@ -61,8 +61,8 @@ export const content: Content = {
   equipment: equipementsEssai,
   venues: { ...vraiContenu.venues, cave: { ...vraiContenu.venues['cave']!, ...CAVE_ESSAI } },
 };
-/** Objectif « Remplis la cave » (lu dans objectives.json). */
-export const FILL_GOAL = (content.objectives.find((o) => o.type === 'remplissage') as { cible: number } | undefined)?.cible ?? 0.6;
+/** Part de la cave à remplir avant de pouvoir déménager (venues.json). */
+export const FILL_GOAL = content.venues['cave']!.remplissageDemenagement;
 
 export function newGame(seed = 42): GameState {
   return createGame(content, seed);

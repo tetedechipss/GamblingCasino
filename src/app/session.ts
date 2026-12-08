@@ -160,11 +160,7 @@ export class Session {
 
   private emit(ev: SimEvent[]): void {
     for (const e of ev) {
-      if (e.type === 'objective') {
-        const o = this.content.objectives[e.index];
-        if (o) this.toast(`Nouvel objectif : ${o.texte}`, 'succes');
-        if (e.index > 0) sfx.objectif();
-      } else if (e.type === 'nouveau-client') {
+      if (e.type === 'nouveau-client') {
         const npc = this.content.npcs[e.npcId];
         if (npc) this.toast(`Nouveau client : ${npc.nom} ! Il rejoint ta collection (menu Clients).`, 'succes');
         this.discovered.update((l) => (l.includes(e.npcId) ? l : [...l, e.npcId]));
@@ -496,10 +492,9 @@ export class Session {
   }
 
   demenager(traitId: string | null): boolean {
-    const ev: SimEvent[] = [];
     const from = G.venueOf(this.state, this.content).nom;
     const tenueAvant = G.tenueOf(this.state, this.content)?.id;
-    const r = demenager(this.state, this.content, traitId, ev);
+    const r = demenager(this.state, this.content, traitId);
     if (!r.ok) {
       this.toast(r.reason, 'erreur');
       this.notify();
@@ -509,7 +504,7 @@ export class Session {
     this.build.set({ mode: 'off' });
     this.panel.set('none');
     this.saveNow();
-    this.emit([{ type: 'layout' }, ...ev]);
+    this.emit([{ type: 'layout' }]);
     this.toast(`Adieu ${from} ! Bienvenue : ${G.venueOf(this.state, this.content).nom}.`, 'succes');
     const tenue = G.tenueOf(this.state, this.content);
     if (tenue && tenue.id !== tenueAvant) this.toast(`Nouvelle tenue pour le patron : ${tenue.nom} !`, 'succes');
@@ -553,11 +548,9 @@ export class Session {
   // ---------- Employés ----------
 
   hire(id: string): void {
-    const ev: SimEvent[] = [];
-    const r = G.hire(this.state, this.content, id, ev);
+    const r = G.hire(this.state, this.content, id);
     if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
     else {
-      this.emit(ev);
       this.toast(`${this.content.staff[id]?.nom ?? 'Employé'} embauché !`, 'succes');
       this.saveNow();
     }

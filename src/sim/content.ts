@@ -1,7 +1,7 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
 import { CODES_EFFETS } from './mods.ts';
-import type { CarteDef, ComportementDef, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, ObjectiveDef, Rarete, Regles, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
+import type { CarteDef, ComportementDef, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -14,7 +14,6 @@ export interface RawContent {
   equipment: unknown;
   venues: unknown;
   staff: unknown;
-  objectives: unknown;
   texts: unknown;
   comportements: unknown;
   /** Facultatif : les valeurs par défaut ci-dessous servent pour ce qui manque. */
@@ -31,7 +30,7 @@ export interface RawContent {
 /** Numéro du dernier lieu (Las Vegas), comme dans salles.json. */
 export const DERNIER_LIEU = 5;
 
-export const FIN_PAR_DEFAUT: FinDef = { titre: 'Fin du voyage', sousTitre: '', lignes: [], conclusion: [], titres: [] };
+export const FIN_PAR_DEFAUT: FinDef = { gain: 1_500_000_000, titre: 'Fin du voyage', sousTitre: '', lignes: [], conclusion: [], titres: [] };
 
 export const STATISTIQUES_PAR_DEFAUT: Content['statistiques'] = {
   revenu: { emoji: '💰', nom: 'Revenus' },
@@ -261,7 +260,6 @@ export function buildContent(raw: RawContent): Content {
     ),
     staff: byId<StaffDef>(raw.staff, 'staff.json'),
     npcs,
-    objectives: raw.objectives as ObjectiveDef[],
     texts: {
       panne: [],
       soif: [],

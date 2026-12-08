@@ -264,3 +264,8 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 - [x] **Sauvegardes** : version 11, converties. Cave et arrière-salle : les objets qui ont un équivalent sont remplacés, les autres remboursés en entier (achat, améliorations, argent pas ramassé) ; une fenêtre l'annonce. La partie d'avant est gardée en copie dans le navigateur (clé `cave-a-vegas/sauvegarde-v10`). Les lieux 3 à 5 ne changent pas.
 - [x] Remplissage (`node tools/remplissage.ts`) : au mieux 63 à 70 % dans la cave, 66 à 68 % dans l'arrière-salle : le seuil de 60 % reste atteignable.
 - [x] **Rythme** (joueur automatique, 24 parties) : cave 21 min (23 avant). Sans le craps et avec le billard et le flipper, l'arrière-salle devenait 30 % plus rapide : le bail de la salle des fêtes (lieu 3) passe de 800 000 $ à **1 200 000 $** (arrière-salle ≈ 73 min en médiane, 81 en moyenne, contre 97 et 89 avant). Réglage fin au lot 7.
+
+## Retouches demandées après le lot 2 (à garder dans les lots suivants)
+
+- [x] **Plus d'objectifs** : système et `objectives.json` supprimés. L'écran de fin apparaît toujours à 1,5 milliard gagné à Las Vegas (`gain` dans `fin.json`). Sauvegardes : version 12, converties.
+- [x] **Téléphone à l'horizontale** : menu en bas à droite sur deux colonnes (Boutique sous le pouce droit), bouton vitesse et paquet de cartes sur la ligne de l'argent, messages petits en haut à gauche. Le PC ne change pas.

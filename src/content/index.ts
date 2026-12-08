@@ -5,7 +5,6 @@ import type { Content } from '../sim/types.ts';
 import equipment from './equipment.json';
 import venues from './venues.json';
 import staff from './staff.json';
-import objectives from './objectives.json';
 import texts from './texts.json';
 import comportements from './comportements.json';
 import regles from './regles.json';
@@ -40,7 +39,7 @@ export function loadContent(): Content {
     const spriteUrl = sprites.get(folder);
     npcs.push(spriteUrl ? { folder, json, spriteUrl } : { folder, json });
   }
-  const content = buildContent({ equipment, venues, staff, objectives, texts, comportements, regles, cartes, traits, arbre, patron, fin, statistiques, npcs });
+  const content = buildContent({ equipment, venues, staff, texts, comportements, regles, cartes, traits, arbre, patron, fin, statistiques, npcs });
   content.warnings.unshift(...parseErrors);
   return content;
 }

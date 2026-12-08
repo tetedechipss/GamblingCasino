@@ -9,7 +9,6 @@ import { inflateSync } from 'node:zlib';
 import equipment from '../src/content/equipment.json';
 import venues from '../src/content/venues.json';
 import staff from '../src/content/staff.json';
-import objectives from '../src/content/objectives.json';
 import texts from '../src/content/texts.json';
 import comportements from '../src/content/comportements.json';
 import { content, newGame } from './helpers.ts';
@@ -113,7 +112,7 @@ describe('contenu', () => {
     }
   });
   it('un comportement inconnu donne un message et le client joue normalement', () => {
-    const raw = { equipment, venues, staff, objectives, texts, comportements, npcs: [{ folder: 'x', json: { ...c.npcs['mamie-jackpot']!, id: 'x', comportement: 'danseur' } }] };
+    const raw = { equipment, venues, staff, texts, comportements, npcs: [{ folder: 'x', json: { ...c.npcs['mamie-jackpot']!, id: 'x', comportement: 'danseur' } }] };
     const built = buildContent(raw);
     expect(built.npcs['x']!.comportement).toBe('normal');
     expect(built.warnings.join('\n')).toMatch(/danseur/);
