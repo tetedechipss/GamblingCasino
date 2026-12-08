@@ -1,0 +1,9 @@
+{
+  "revenu": {"emoji": "💰", "nom": "Revenus"},
+  "places": {"emoji": "🪑", "nom": "Places"},
+  "clients": {"emoji": "👥", "nom": "Nombre de clients"},
+  "machines": {"emoji": "🎰", "nom": "Bonus aux machines proches"},
+  "qualite": {"emoji": "⭐", "nom": "Qualité des clients"},
+  "patience": {"emoji": "⏳", "nom": "Patience"},
+  "attrait": {"emoji": "✨", "nom": "Attrait"}
+}

@@ -70,7 +70,7 @@ describe('déménagement', () => {
     const n = r.state;
     expect(n.venueId).toBe('arriere-salle');
     expect(n.money).toBe(c.venues['arriere-salle']!.argentDepart);
-    expect(n.equipment.map((e) => e.defId)).toEqual(['blackjack']);
+    expect(n.equipment.map((e) => e.defId)).toEqual(['blackjack-salon']);
     expect(n.staff).toEqual([]);
     expect(n.cartes).toEqual(['tracts']);
     // le patron change de tenue avec la salle
@@ -103,17 +103,17 @@ describe('déménagement', () => {
     expect(b).toBeGreaterThan(a);
     expect(d - a).toBeCloseTo(2 * (b - a), 0);
   });
-  it('poker et craps seulement dans l’arrière-salle', () => {
+  it('les objets de l’arrière-salle ne s’achètent pas à la cave', () => {
     const s = newGame();
     ownAll(s);
-    expect(packedPlacement(c, roomOf(s, c), s.equipment, 'poker')).toBeTruthy();
-    const spot = packedPlacement(c, roomOf(s, c), s.equipment, 'poker')!;
+    expect(packedPlacement(c, roomOf(s, c), s.equipment, 'poker-salon')).toBeTruthy();
+    const spot = packedPlacement(c, roomOf(s, c), s.equipment, 'poker-salon')!;
     expect(buy(s, c, spot).ok).toBe(false);
     const r = demenager(readyToMove(), c, traitOffer(readyToMove(), c)[0]!);
     if (!r.ok) throw new Error(r.reason);
     const n = r.state;
     ownAll(n);
-    for (const id of ['poker', 'craps']) {
+    for (const id of ['poker-salon', 'billard']) {
       const sp = packedPlacement(c, roomOf(n, c), n.equipment, id);
       expect(sp).toBeTruthy();
       expect(buy(n, c, sp!).ok).toBe(true);

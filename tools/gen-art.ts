@@ -9,6 +9,7 @@ import { drawCharacter, drawSheet, drawSingle, type CharSpec } from './art/chara
 import { toPNG } from './art/png.ts';
 import * as P from './art/props.ts';
 import * as L from './art/lieux.ts';
+import * as C from './art/caves.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const force = process.argv.includes('--force');
@@ -99,6 +100,30 @@ out(`${A}/tiles/disco.png`, L.disco);
 out(`${A}/equipment/roue-million.png`, L.roueMillion);
 outSet('machine-flamant', L.machineFlamant);
 out(`${A}/equipment/chapelle_0.png`, L.chapelle);
+
+// Lieux 1 et 2 : décor de la cave, puis les objets propres à chaque lieu
+for (const v of [0, 1, 2, 3, 4]) out(`${A}/tiles/cave_floor_${v}.png`, () => C.caveFloor(v));
+for (const v of [0, 1, 2, 3]) out(`${A}/tiles/cave_wall_${v}.png`, () => C.caveWall(v));
+out(`${A}/tiles/cave_wall_top.png`, C.caveWallTop);
+out(`${A}/tiles/cobweb.png`, C.cobweb);
+out(`${A}/tiles/cave_pipe.png`, C.cavePipe);
+out(`${A}/tiles/cave_bulb.png`, C.caveBulb);
+out(`${A}/equipment/tabouret-bois.png`, C.woodStool);
+out(`${A}/equipment/tabouret-vert.png`, C.greenStool);
+out(`${A}/equipment/poker-cave.png`, C.pokerCave);
+out(`${A}/equipment/poker-salon.png`, C.pokerSalon);
+out(`${A}/equipment/blackjack-salon.png`, C.blackjackSalon);
+outSet('machine-pourrie', () => [C.rottenFront(), C.rottenSide(), C.rottenBack(), C.mirror(C.rottenSide())]);
+outSet('machine-occasion', () => [C.usedSlotFront(), C.usedSlotSide(), C.usedSlotBack(), C.mirror(C.usedSlotSide())]);
+outSet('flipper', () => [C.pinballFront(), C.pinballSide(), C.pinballBack(), C.mirror(C.pinballSide())]);
+outSet('vieille-tele', () => [C.oldTvFront(), C.oldTvSide(), C.oldTvBack(), C.mirror(C.oldTvSide())]);
+outSet('tele-moderne', () => [C.bigTvFront(), C.bigTvSide(), C.bigTvBack(), C.mirror(C.bigTvSide())]);
+out(`${A}/equipment/radio_0.png`, C.radio);
+out(`${A}/equipment/billard_0.png`, C.billiardH);
+out(`${A}/equipment/billard_1.png`, C.billiardV);
+out(`${A}/equipment/vieux-canape_0.png`, C.oldSofaFront);
+out(`${A}/equipment/vieux-canape_1.png`, C.oldSofaSide);
+out(`${A}/equipment/flechettes_0.png`, C.darts);
 
 // Argent
 out(`${A}/fx/coin.png`, P.coin);

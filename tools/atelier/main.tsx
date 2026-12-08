@@ -28,7 +28,8 @@ function recentSave(): string | null {
   }
 }
 const comportements = comportementsData as ComportementDef[];
-const jeux = (equipmentData as { id: string; nom: string; categorie: string }[]).filter((e) => e.categorie !== 'deco');
+// les jeux préférés portent sur le genre (« poker »), pas sur chaque version d'un lieu (« poker-cave »)
+const jeux = (equipmentData as { id: string; nom: string; categorie: string; genre?: string }[]).filter((e) => e.categorie !== 'deco' && !e.genre);
 const salles = sallesData as { numero: number; nom: string }[];
 const RARETE_NOM: Record<Rarete, string> = { commun: 'Commun', rare: 'Rare', legendaire: 'Légendaire' };
 

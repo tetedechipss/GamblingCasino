@@ -23,14 +23,14 @@ import {
   type Layout,
   type Room,
 } from './grid.ts';
-import { computeQuality, decoTotals, layoutBonuses, rectOf, touching, type LayoutBonus, type Quality } from './bonus.ts';
+import { computeQuality, decoTotals, genreOf, layoutBonuses, rectOf, touching, type LayoutBonus, type Quality } from './bonus.ts';
 import { checkMilestones } from './cards.ts';
 import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
 import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
 import type { Cell, Client, Content, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -793,9 +793,9 @@ function slideTo(p: { x: number; y: number }, target: { x: number; y: number }, 
 // ---------- Clients ----------
 
 /** Places libres (assises), ou places debout autour des tables si `standing`. */
-function freeSeats(s: GameState, c: Content, standing = false): { uid: number; index: number; defId: string }[] {
+function freeSeats(s: GameState, c: Content, standing = false): { uid: number; index: number; genre: string }[] {
   const taken = new Set(s.clients.filter((q) => q.seat).map((q) => `${q.seat!.uid}:${q.seat!.index}`));
-  const out: { uid: number; index: number; defId: string }[] = [];
+  const out: { uid: number; index: number; genre: string }[] = [];
   const k = cached(s, c);
   const l = layoutOf(s, c);
   for (const e of s.equipment) {
@@ -803,7 +803,7 @@ function freeSeats(s: GameState, c: Content, standing = false): { uid: number; i
     if (!def) continue;
     if (standing) {
       (k.standing.get(e.uid) ?? []).forEach((_, j) => {
-        if (!taken.has(`${e.uid}:${STANDING + j}`)) out.push({ uid: e.uid, index: STANDING + j, defId: e.defId });
+        if (!taken.has(`${e.uid}:${STANDING + j}`)) out.push({ uid: e.uid, index: STANDING + j, genre: genreOf(c, e.defId) });
       });
       continue;
     }
@@ -811,16 +811,16 @@ function freeSeats(s: GameState, c: Content, standing = false): { uid: number; i
       if (taken.has(`${e.uid}:${index}`)) return;
       // une chaise en plus n'est utilisable que si l'on peut s'y rendre
       if (index >= def.places.length && !approachCells(def, e.x, e.y, e.rot, p).some(([x, y]) => inReach(l, k.reach, x, y))) return;
-      out.push({ uid: e.uid, index, defId: e.defId });
+      out.push({ uid: e.uid, index, genre: genreOf(c, e.defId) });
     });
   }
   return out;
 }
 
 /** Choisit une place selon les goûts du client (null : rien ne lui convient). */
-function chooseSeat(s: GameState, npc: NpcDef, free: { uid: number; index: number; defId: string }[]): { uid: number; index: number } | null {
+function chooseSeat(s: GameState, npc: NpcDef, free: { uid: number; index: number; genre: string }[]): { uid: number; index: number } | null {
   // Sans jeu préféré, il joue partout. Avec « jeuxExclusifs », il ne s'assoit qu'à ses jeux préférés.
-  const liked = npc.jeuxPreferes.length ? free.filter((f) => npc.jeuxPreferes.includes(f.defId)) : free;
+  const liked = npc.jeuxPreferes.length ? free.filter((f) => npc.jeuxPreferes.includes(f.genre)) : free;
   const seat = pick(s, liked.length || npc.jeuxExclusifs ? liked : free);
   return seat ? { uid: seat.uid, index: seat.index } : null;
 }
@@ -834,7 +834,7 @@ export function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: s
   const m = modsOf(s, c);
   const stars = quality(s, c).stars;
   // Un client qui ne joue qu'à certains jeux ne vient pas si le casino n'en a aucun.
-  const games = new Set(s.equipment.map((e) => e.defId));
+  const games = new Set(s.equipment.map((e) => genreOf(c, e.defId)));
   const dark = darkEnough(s, c);
   const eligible = Object.values(c.npcs).filter(
     (n) =>
@@ -951,7 +951,7 @@ export function maxFlaneurs(s: GameState, c: Content): number {
 /** Un petit tour près d'un jeu qu'il aime (à 2 cases au plus). */
 function strollPath(s: GameState, c: Content, cl: Client, npc: NpcDef): Cell[] {
   const games = s.equipment.filter((e) => c.equipment[e.defId]?.categorie !== 'deco');
-  const liked = games.filter((e) => npc.jeuxPreferes.includes(e.defId));
+  const liked = games.filter((e) => npc.jeuxPreferes.includes(genreOf(c, e.defId)));
   const e = pick(s, liked.length ? liked : games);
   const l = layoutOf(s, c);
   const reach = cached(s, c).reach;
@@ -2010,7 +2010,7 @@ export function objectiveDone(s: GameState, c: Content, index: number): boolean 
     case 'croupier-patron':
       return s.stats.patronDealTime >= o.cible;
     case 'posseder':
-      return countOwned(s, o.equipement) >= o.cible;
+      return s.equipment.filter((e) => genreOf(c, e.defId) === o.equipement).length >= o.cible;
     case 'employe':
       return staffCount(s, o.employe) > 0;
     case 'zones':

@@ -325,6 +325,40 @@ button.disabled {
   color: var(--ink);
 }
 
+.stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+/* statistique en émoji : un appui affiche son nom */
+.stat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 2px 9px;
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.stat-ico {
+  font-size: 17px;
+}
+
+.stat small {
+  color: var(--gold);
+  font-size: 11px;
+}
+
+.stat.bad {
+  color: var(--red);
+}
+
 .lvl {
   font-size: 12px;
   color: var(--gold);

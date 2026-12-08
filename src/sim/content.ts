@@ -24,6 +24,7 @@ export interface RawContent {
   arbre?: unknown;
   patron?: unknown;
   fin?: unknown;
+  statistiques?: unknown;
   npcs: RawNpc[];
 }
 
@@ -31,6 +32,16 @@ export interface RawContent {
 export const DERNIER_LIEU = 5;
 
 export const FIN_PAR_DEFAUT: FinDef = { titre: 'Fin du voyage', sousTitre: '', lignes: [], conclusion: [], titres: [] };
+
+export const STATISTIQUES_PAR_DEFAUT: Content['statistiques'] = {
+  revenu: { emoji: '💰', nom: 'Revenus' },
+  places: { emoji: '🪑', nom: 'Places' },
+  clients: { emoji: '👥', nom: 'Nombre de clients' },
+  machines: { emoji: '🎰', nom: 'Bonus aux machines proches' },
+  qualite: { emoji: '⭐', nom: 'Qualité des clients' },
+  patience: { emoji: '⏳', nom: 'Patience' },
+  attrait: { emoji: '✨', nom: 'Attrait' },
+};
 
 export const REGLES_PAR_DEFAUT: Regles = {
   soif: { premiere: 30, ensuite: 45, vidage: 2, bonusPatience: 15 },
@@ -239,6 +250,7 @@ export function buildContent(raw: RawContent): Content {
       npc.comportement = 'normal';
     }
   const content: Content = {
+    statistiques: { ...STATISTIQUES_PAR_DEFAUT, ...(isObj(raw.statistiques) ? (raw.statistiques as Partial<Content['statistiques']>) : {}) },
     comportements,
     equipment: Object.fromEntries(Object.entries(byId<EquipmentDef>(raw.equipment, 'equipment.json')).map(([id, d]) => [id, prepareEquipment(d)])),
     venues: Object.fromEntries(
@@ -298,6 +310,8 @@ export function buildContent(raw: RawContent): Content {
     checkEffets(`Réputation « ${n.id} »`, n.effets);
     if (n.requis && !content.arbre[n.requis]) warnings.push(`Réputation « ${n.id} » : la case requise « ${n.requis} » n'existe pas.`);
   }
+  for (const d of Object.values(content.equipment))
+    if (d.genre && !content.equipment[d.genre]) warnings.push(`equipment.json, « ${d.id} » : le genre « ${d.genre} » n'existe pas.`);
   for (const npc of Object.values(npcs))
     for (const jeu of npc.jeuxPreferes)
       if (!content.equipment[jeu])

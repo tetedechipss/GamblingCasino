@@ -227,7 +227,7 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 | Lot | Contenu | État |
 |---|---|---|
 | 1 | Nettoyage, lieux et caméra | fait |
-| 2 | Boutique en icônes, lieux 1 et 2 | à faire |
+| 2 | Boutique en icônes, lieux 1 et 2 | fait |
 | 3 | Lieux 3, 4 et 5 | à faire |
 | 4 | Boissons et serveurs | à faire |
 | 5 | Spectacles et mariage | à faire |
@@ -253,3 +253,14 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 - [x] **Remplissage pour déménager** : compté seulement sur la salle de départ (les espaces achetés ne comptent pas). Mesuré avec un rangement automatique très serré (`node tools/remplissage.ts`) : au mieux 63 à 70 % dans la cave, 66 à 72 % dans l'arrière-salle, 65 à 71 % dans les lieux 3 à 5. **80 % n'est pas atteignable** (chaque place doit rester accessible depuis l'entrée), donc le seuil reste à **60 %**. Les tapis n'existent pas encore : ils seront exclus du calcul quand ils arriveront (lot 2 ou 3), et la mesure sera refaite avec les nouveaux objets.
 - [x] **Sauvegardes** : version 10. Une partie plus ancienne n'est pas chargée : elle est copiée telle quelle dans le navigateur (clé `cave-a-vegas/sauvegarde-avant-retouches`) et un message explique le redémarrage. Pour les lots suivants, les sauvegardes seront converties.
 - [x] Atelier PNJ : corrigé un bug où cliquer très vite sur « Nouveau » rouvrait le premier client de la liste.
+
+## Lot 2 — Boutique en icônes, lieux 1 et 2
+
+- [x] **Statistiques en émojis** (`src/content/statistiques.json`) : 💰 Revenus, 🪑 Places, 👥 Nombre de clients, 🎰 Bonus aux machines proches, ⭐ Qualité des clients, ⏳ Patience, ✨ Attrait. Un appui ou un survol affiche le mot. Les mêmes dans la boutique, l'aménagement, les étiquettes au-dessus des jeux et la collection. **✨ Attrait = le « prestige » d'un jeu** (ce qui fait monter les étoiles). Le jackpot passe à l'icône 💥 pour ne pas le confondre avec 🎰. Les cartes bonus ne changent pas (lot 6).
+- [x] **La cave** : table de poker en bois (4 places, offerte au départ, remplace le blackjack), machine à sous pourrie, vieille télévision (🎰), radio (⏳, 👥). Décor refait : briques sales, lézardes, humidité, tuyau rouillé, toiles d'araignée, flaques, gravats.
+- [x] **L'arrière-salle** : poker et blackjack à nappe verte, machine à sous d'occasion, flipper (on y joue debout, rapporte plus), grande télé, billard, vieux canapé, fléchettes (1 case).
+- [x] Les anciens objets (blackjack bancal, roulette, plante, néon, bar…) ne se vendent plus que dans les lieux 3 à 5, en attendant le lot 3. Aucune carte ne dépendait des objets retirés. Objectifs remplacés : « roulette » → vieille télé, « craps » → billard.
+- [x] Nouveaux champs d'`equipment.json` : `genre` (« poker-cave » compte comme « poker » pour les goûts des clients et les objectifs), `tabouret`, `debout`, `aura.machines`.
+- [x] **Sauvegardes** : version 11, converties. Cave et arrière-salle : les objets qui ont un équivalent sont remplacés, les autres remboursés en entier (achat, améliorations, argent pas ramassé) ; une fenêtre l'annonce. La partie d'avant est gardée en copie dans le navigateur (clé `cave-a-vegas/sauvegarde-v10`). Les lieux 3 à 5 ne changent pas.
+- [x] Remplissage (`node tools/remplissage.ts`) : au mieux 63 à 70 % dans la cave, 66 à 68 % dans l'arrière-salle : le seuil de 60 % reste atteignable.
+- [x] **Rythme** (joueur automatique, 24 parties) : cave 21 min (23 avant). Sans le craps et avec le billard et le flipper, l'arrière-salle devenait 30 % plus rapide : le bail de la salle des fêtes (lieu 3) passe de 800 000 $ à **1 200 000 $** (arrière-salle ≈ 73 min en médiane, 81 en moyenne, contre 97 et 89 avant). Réglage fin au lot 7.

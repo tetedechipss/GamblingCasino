@@ -73,6 +73,8 @@ export class Session {
   readonly fin = new Store(false);
   /** Fenêtre « Nouvelle partie » : l'ancienne partie venait d'avant les grandes retouches (gardée en copie). */
   readonly redemarrage = new Store(false);
+  /** Fenêtre « Du nouveau ! » après la conversion d'une sauvegarde (null = fermée). */
+  readonly nouveautes = new Store<string | null>(null);
   /** L'onglet Cartes ouvre le paquet tout de suite (bouton « Ouvrir » de la fenêtre du paquet). */
   ouvrirPaquet = false;
   /** Paquets déjà annoncés par la fenêtre (on n'annonce que les nouveaux). */
@@ -206,7 +208,7 @@ export class Session {
   private checkPopups(): void {
     const paquets = this.paquets();
     if (paquets < this.paquetsVus) this.paquetsVus = paquets;
-    if (this.popup.get() || this.panel.get() !== 'none' || this.build.get().mode !== 'off' || this.absence.get() || this.redemarrage.get()) return;
+    if (this.popup.get() || this.panel.get() !== 'none' || this.build.get().mode !== 'off' || this.absence.get() || this.redemarrage.get() || this.nouveautes.get()) return;
     const s = this.state;
     if (!s.demenagementPropose && moveStatus(s, this.content).ok) {
       s.demenagementPropose = true;
@@ -588,7 +590,10 @@ export class Session {
     if (text) {
       const r = deserialize(text, this.content);
       if (r.ok) {
-        if (r.notice) queueMicrotask(() => this.toast(r.notice!, 'succes'));
+        // conversion d'une ancienne version : la partie d'avant est gardée de côté (une seule fois)
+        const copie = `${this.saveKey}-v${r.ancienneVersion}`;
+        if (r.ancienneVersion && this.safeGet(copie) === null) this.safeSet(copie, text);
+        if (r.notice) this.nouveautes.set(r.notice);
         // horloge incohérente (sauvegarde « dans le futur ») : absence ignorée, gain 0
         if (r.savedAt > 0) queueMicrotask(() => this.welcomeBack((Date.now() - r.savedAt) / 1000, false));
         return r.state;
@@ -646,6 +651,7 @@ export class Session {
     this.saveNow();
     this.emit([{ type: 'layout' }]);
     this.toast('Partie importée !', 'succes');
+    if (r.notice) this.nouveautes.set(r.notice);
     this.notify();
     return true;
   }

@@ -19,6 +19,15 @@ export interface EquipmentDef {
   nomCourt?: string;
   description: string;
   categorie: 'table' | 'machine' | 'deco';
+  /**
+   * Jeu dont cet objet est une version (« poker-cave » est un « poker ») : les goûts des clients et les objectifs
+   * portent sur le genre. Absent : l'objet est son propre genre.
+   */
+  genre?: string;
+  /** Image des tabourets de ce jeu (dossier public/assets/equipment). Absent : stool.png. */
+  tabouret?: string;
+  /** Jeu auquel on joue debout (flipper) : pas de tabouret. */
+  debout?: boolean;
   prix: number;
   revenuParPlace: number;
   plafond: number;
@@ -49,8 +58,8 @@ export interface EquipmentDef {
   attractivite?: number;
   /** Décoration : lumière (une salle trop éclairée fait fuir certains clients). */
   lumiere?: number;
-  /** Décoration : effet sur les jeux proches (rayon en cases du décor, 0 = collé). */
-  aura?: { rayon: number; patience?: number; revenu?: number };
+  /** Décoration : effet sur les jeux proches (rayon en cases du décor, 0 = collé). machines : revenu des seules machines. */
+  aura?: { rayon: number; patience?: number; revenu?: number; machines?: number };
 }
 
 /** Partie de la salle : la cave de départ ou une cave voisine à acheter. */
@@ -93,7 +102,19 @@ export interface VenueDef {
   remplissageDemenagement: number;
   palette: { fond: string; lumiere: string };
   /** Images du décor (dossier public/assets/tiles). Absent : celles de la cave. lampe : image des lampes du mur (bulb par défaut). */
-  decor?: { sols: string[]; mur: string; tuyaux: boolean; lampe?: string };
+  decor?: {
+    sols: string[];
+    mur: string;
+    tuyaux: boolean;
+    lampe?: string;
+    /** Variantes de mur mélangées à « mur » (lézardes, humidité…). */
+    murs?: string[];
+    /** Haut des murs et tuyau propres au lieu. */
+    haut?: string;
+    tuyau?: string;
+    /** Toile d'araignée dans les coins hauts de la salle. */
+    toile?: string;
+  };
   /** Prix des équipements et des employés dans ce lieu : prix de equipment.json / staff.json × multPrix (1 par défaut). */
   multPrix?: number;
   /** Mécanique propre au lieu (fête du village, parrain, spectacle…). */
@@ -542,7 +563,11 @@ export interface Regles {
   };
 }
 
+/** Statistiques affichées en émojis (statistiques.json) : les mêmes partout dans le jeu. */
+export type StatId = 'revenu' | 'places' | 'clients' | 'machines' | 'qualite' | 'patience' | 'attrait';
+
 export interface Content {
+  statistiques: Record<StatId, { emoji: string; nom: string }>;
   equipment: Record<string, EquipmentDef>;
   venues: Record<string, VenueDef>;
   staff: Record<string, StaffDef>;

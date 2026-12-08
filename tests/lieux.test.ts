@@ -268,7 +268,7 @@ describe('lot 1 : lieux, salles, nettoyage', () => {
     s.money = 1e15;
     // une machine posée dans l'espace acheté ne change pas le remplissage
     const autre = venueOf(s, c).zones.find((z) => z.prix > 0)!;
-    const spot = findPlacement(c, roomOf(s, c), s.equipment, 'machine-a-sous', [(autre.x + autre.largeur / 2) * 2, (autre.y + autre.hauteur / 2) * 2])!;
+    const spot = findPlacement(c, roomOf(s, c), s.equipment, 'machine-occasion', [(autre.x + autre.largeur / 2) * 2, (autre.y + autre.hauteur / 2) * 2])!;
     expect(spot.x).toBeGreaterThanOrEqual(autre.x * 2);
     expect(buy(s, c, spot).ok).toBe(true);
     expect(fill(s, c)).toBeCloseTo(avant, 9);

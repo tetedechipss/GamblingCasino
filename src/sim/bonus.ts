@@ -1,7 +1,7 @@
 // Effets d'agencement (décoration, objets côte à côte) et qualité de la clientèle (étoiles).
 // Pur : ne dépend que du contenu et de la liste des objets posés.
 import { footprintCells, SUB } from './grid.ts';
-import type { Content, EquipmentDef, PlacedEquipment, VenueDef } from './types.ts';
+import type { Content, EquipmentDef, PlacedEquipment, StatId, VenueDef } from './types.ts';
 
 /** Rectangle occupé par un objet, en petites cases (bornes incluses). */
 export interface Rect {
@@ -34,6 +34,11 @@ export function touching(a: Rect, b: Rect): boolean {
 
 export function isGame(def: EquipmentDef | undefined): def is EquipmentDef {
   return !!def && def.categorie !== 'deco';
+}
+
+/** Genre d'un objet : « poker-cave » est un « poker » (goûts des clients, objectifs). */
+export function genreOf(c: Content, defId: string): string {
+  return c.equipment[defId]?.genre ?? defId;
 }
 
 export function pct(x: number): string {
@@ -86,7 +91,7 @@ export function layoutBonuses(c: Content, equipment: readonly PlacedEquipment[],
     for (const m of group) {
       const b = out.get(m.e.uid)!;
       b.revenu *= 1 + g.revenu;
-      b.labels.push({ texte: `${group.length} côte à côte : ${pct(g.revenu)}`, bon: true });
+      b.labels.push({ texte: `${group.length} côte à côte : ${c.statistiques.revenu.emoji} ${pct(g.revenu)}`, bon: true });
     }
   }
 
@@ -104,11 +109,15 @@ export function layoutBonuses(c: Content, equipment: readonly PlacedEquipment[],
       const name = shortName(d.def);
       if (aura.patience) {
         b.patience *= Math.max(0.1, 1 + k(aura.patience));
-        b.labels.push({ texte: `${name} : patience ${pct(k(aura.patience))}`, bon: aura.patience > 0 });
+        b.labels.push({ texte: `${name} : ${c.statistiques.patience.emoji} ${pct(k(aura.patience))}`, bon: aura.patience > 0 });
       }
       if (aura.revenu) {
         b.revenu *= Math.max(0.1, 1 + k(aura.revenu));
-        b.labels.push({ texte: `${name} : revenu ${pct(k(aura.revenu))}`, bon: aura.revenu > 0 });
+        b.labels.push({ texte: `${name} : ${c.statistiques.revenu.emoji} ${pct(k(aura.revenu))}`, bon: aura.revenu > 0 });
+      }
+      if (aura.machines && q.def.categorie === 'machine') {
+        b.revenu *= Math.max(0.1, 1 + k(aura.machines));
+        b.labels.push({ texte: `${name} : ${c.statistiques.machines.emoji} ${pct(k(aura.machines))}`, bon: aura.machines > 0 });
       }
     }
   }
@@ -120,19 +129,34 @@ export function shortName(def: EquipmentDef): string {
   return def.nomCourt ?? def.nom;
 }
 
-/** Ce que fait une décoration, en une phrase (boutique, aménagement). */
-export function decoDescription(def: EquipmentDef, decoMult = 1): string {
-  const parts: string[] = [];
-  if (def.qualite) parts.push(`qualité +${String(Math.round(def.qualite * decoMult * 100) / 100).replace('.', ',')}`);
-  if (def.attractivite) parts.push(`clients ${pct(def.attractivite * decoMult)}`);
-  if (def.aura) {
-    const where = def.aura.rayon <= 0 ? 'aux jeux collés' : `aux jeux à ${def.aura.rayon} case${def.aura.rayon > 1 ? 's' : ''} ou moins`;
-    const k = (v: number) => (v > 0 ? v * decoMult : v);
-    if (def.aura.patience) parts.push(`patience ${pct(k(def.aura.patience))} ${where}`);
-    if (def.aura.revenu) parts.push(`revenu ${pct(k(def.aura.revenu))} ${where}`);
-  }
-  if (def.lumiere) parts.push('éclaire la salle');
-  return parts.length ? parts.join(' · ') : 'Purement décoratif.';
+export interface StatEffect {
+  stat: StatId;
+  valeur: string;
+  bon: boolean;
+}
+
+/** Ce que fait une décoration, statistique par statistique (boutique, aménagement). */
+export function decoStats(def: EquipmentDef, decoMult = 1): StatEffect[] {
+  const out: StatEffect[] = [];
+  const add = (stat: StatId, v: number | undefined, valeur: (v: number) => string) => {
+    if (!v) return;
+    const k = v > 0 ? v * decoMult : v;
+    out.push({ stat, valeur: valeur(k), bon: v > 0 });
+  };
+  add('qualite', def.qualite, (v) => `+${String(Math.round(v * 100) / 100).replace('.', ',')}`);
+  add('clients', def.attractivite, pct);
+  add('patience', def.aura?.patience, pct);
+  add('revenu', def.aura?.revenu, pct);
+  add('machines', def.aura?.machines, pct);
+  return out;
+}
+
+/** À quelle distance agit une décoration (« » : pas d'effet de proximité). */
+export function decoReach(def: EquipmentDef): string {
+  const a = def.aura;
+  if (!a) return '';
+  const what = [a.patience && 'patience', a.revenu && 'revenus', a.machines && 'bonus aux machines'].filter(Boolean).join(' et ');
+  return `${what} : ${a.rayon <= 0 ? 'jeux collés' : `jeux à ${a.rayon} case${a.rayon > 1 ? 's' : ''} ou moins`}`;
 }
 
 // ---------- Décoration et qualité ----------

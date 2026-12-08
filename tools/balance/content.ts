@@ -34,6 +34,7 @@ export function loadContentFromDisk(): Content {
     arbre: json('reputation.json'),
     patron: json('patron.json'),
     fin: json('fin.json'),
+    statistiques: json('statistiques.json'),
     npcs,
   });
 }

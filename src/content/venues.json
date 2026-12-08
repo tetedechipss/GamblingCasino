@@ -24,13 +24,22 @@
       }
     ],
     "argentDepart": 20,
-    "equipementsDepart": [{"id": "blackjack", "x": 6, "y": 1, "rot": 0}],
+    "equipementsDepart": [{"id": "poker-cave", "x": 6, "y": 1, "rot": 0}],
     "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 6},
     "palette": {"fond": "#120c14", "lumiere": "#ffd890"},
     "paliersCartes": [100, 900, 3000, 7000],
     "bail": 0,
     "remplissageDemenagement": 0.6,
-    "decor": {"sols": ["floor_0", "floor_1", "floor_2"], "mur": "wall_brick", "tuyaux": true},
+    "decor": {
+      "sols": ["cave_floor_0", "cave_floor_1", "cave_floor_2", "cave_floor_3", "cave_floor_4"],
+      "mur": "cave_wall_0",
+      "murs": ["cave_wall_1", "cave_wall_2", "cave_wall_3"],
+      "haut": "cave_wall_top",
+      "tuyaux": true,
+      "tuyau": "cave_pipe",
+      "lampe": "cave_bulb",
+      "toile": "cobweb"
+    },
     "musique": {
       "tempo": 80,
       "tonique": 57,
@@ -80,7 +89,7 @@
       }
     ],
     "argentDepart": 1500,
-    "equipementsDepart": [{"id": "blackjack", "x": 7, "y": 2, "rot": 0}],
+    "equipementsDepart": [{"id": "blackjack-salon", "x": 7, "y": 2, "rot": 0}],
     "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 8},
     "paliersCartes": [800, 6000, 20000, 55000],
     "bail": 9000,
@@ -149,7 +158,7 @@
     "equipementsDepart": [{"id": "blackjack", "x": 16, "y": 1, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 10},
     "paliersCartes": [8000, 60000, 200000, 550000],
-    "bail": 800000,
+    "bail": 1200000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#0c1214", "lumiere": "#e8fff4"},
     "decor": {"sols": ["gym_floor_0", "gym_floor_1", "gym_floor_2"], "mur": "gym_wall", "tuyaux": false, "lampe": "neon_tube"},

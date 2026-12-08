@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeQuality, decoDescription, gapBetween, layoutBonuses, rectOf, touching } from '../src/sim/bonus.ts';
+import { computeQuality, decoReach, decoStats, gapBetween, layoutBonuses, rectOf, touching } from '../src/sim/bonus.ts';
 import { attractivite, buy, layoutBonus, newEquipment, quality, seatRate, dealerSpot } from '../src/sim/game.ts';
 import type { PlacedEquipment, Rot } from '../src/sim/types.ts';
 import { content, newGame } from './helpers.ts';
@@ -37,9 +37,20 @@ describe('effets d’agencement', () => {
     expect(layoutBonuses(c, [at(1, 'machine-a-sous', 10, 10), at(2, 'bar', 10, 15)], 3).get(1)!.patience).toBeCloseTo(1.6);
     expect(layoutBonuses(c, [at(1, 'machine-a-sous', 10, 10), at(2, 'toilettes', 12, 10)], 3).get(1)!.patience).toBeCloseTo(0.8);
   });
-  it('la description d’une décoration se lit facilement', () => {
-    expect(decoDescription(c.equipment['bar']!)).toBe('qualité +0,2 · patience +20 % aux jeux à 3 cases ou moins');
-    expect(decoDescription(c.equipment['toilettes']!)).toMatch(/patience −20 % aux jeux collés/);
+  it('les statistiques d’une décoration, symbole par symbole', () => {
+    expect(decoStats(c.equipment['bar']!)).toEqual([
+      { stat: 'qualite', valeur: '+0,2', bon: true },
+      { stat: 'patience', valeur: '+20 %', bon: true },
+    ]);
+    expect(decoReach(c.equipment['bar']!)).toBe('patience : jeux à 3 cases ou moins');
+    expect(decoStats(c.equipment['toilettes']!)).toContainEqual({ stat: 'patience', valeur: '−20 %', bon: false });
+    expect(decoReach(c.equipment['toilettes']!)).toMatch(/jeux collés/);
+  });
+  it('la télé n’aide que les machines', () => {
+    const tele = layoutBonuses(c, [at(1, 'machine-pourrie', 10, 10), at(2, 'vieille-tele', 12, 10), at(3, 'poker-cave', 14, 10)]);
+    expect(tele.get(1)!.revenu).toBeCloseTo(1.15);
+    expect(tele.get(1)!.labels[0]!.texte).toBe('Vieille télé : 🎰 +15 %');
+    expect(tele.get(3)!.revenu).toBe(1);
   });
   it('dans la partie : le revenu et la patience tiennent compte de l’agencement', () => {
     const s = newGame();

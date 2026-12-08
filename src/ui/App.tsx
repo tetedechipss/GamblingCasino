@@ -3,10 +3,10 @@ import { useEffect, useState } from 'preact/hooks';
 import { TEST_SAVE_KEY, type Session } from '../app/session.ts';
 import { formatMoney, formatNumber } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
-import { decoDescription } from '../sim/bonus.ts';
+import { decoReach, decoStats } from '../sim/bonus.ts';
 import { nextMilestone } from '../sim/cards.ts';
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
-import type { CarteDef, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, RareteCarte, TraitDef, ZoneDef } from '../sim/types.ts';
+import type { CarteDef, Content, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, RareteCarte, StatId, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 import { FinScreen } from './Fin.tsx';
 import { DemandeCard, Spectacles, StatusColumn } from './Lieux.tsx';
@@ -32,6 +32,7 @@ export function App({ session }: { session: Session }) {
       {import.meta.env.DEV && panel === 'test' && <DevTestMenu session={session} />}
       <AbsenceModal session={session} />
       <RedemarrageModal session={session} />
+      <NouveautesModal session={session} />
       <PopupWindow session={session} />
       <FinScreen session={session} />
       <Toasts session={session} />
@@ -69,7 +70,9 @@ function Hud({ session }: { session: Session }) {
         <Stars n={q.stars} />
         {showStars && (
           <div class="stars-pop">
-            <b>Qualité de la clientèle : {String(q.stars).replace('.', ',')} / 5</b>
+            <b>
+              {c.statistiques.qualite.emoji} {c.statistiques.qualite.nom} : {String(q.stars).replace('.', ',')} / 5
+            </b>
             <br />
             {q.limite}
             <br />
@@ -225,6 +228,21 @@ function ZoneMap({ session, zone }: { session: Session; zone: ZoneDef }) {
   );
 }
 
+/** Une statistique en émoji. Un appui (ou le survol à la souris) affiche son nom. */
+function Stat({ c, id, bon = true, children }: { c: Content; id: StatId; bon?: boolean; children: preact.ComponentChildren }) {
+  const [open, setOpen] = useState(false);
+  const st = c.statistiques[id];
+  return (
+    <button type="button" class={`stat ${bon ? '' : 'bad'} ${open ? 'open' : ''}`} title={st.nom} aria-label={st.nom} onClick={() => setOpen(!open)} data-testid={`stat-${id}`}>
+      <span class="stat-ico" aria-hidden="true">
+        {st.emoji}
+      </span>
+      {children}
+      {open && <small>{st.nom}</small>}
+    </button>
+  );
+}
+
 type ShopTab = 'table' | 'machine' | 'deco' | 'zones';
 const SHOP_TABS: { id: ShopTab; label: string }[] = [
   { id: 'table', label: '🃏 Tables' },
@@ -262,28 +280,55 @@ function Shop({ session }: { session: Session }) {
               <h3>{d.nom}</h3>
               <p class="desc">{d.description}</p>
               {d.categorie === 'deco' ? (
-                <p class="stats">
-                  {decoDescription(d, mult)}
-                  {owned > 0 && <> · possédé : {owned}</>}
-                </p>
+                <>
+                  <div class="stat-row">
+                    {decoStats(d, mult).map((e) => (
+                      <Stat key={e.stat} c={c} id={e.stat} bon={e.bon}>
+                        {e.valeur}
+                      </Stat>
+                    ))}
+                  </div>
+                  <p class="stats dim">
+                    {decoReach(d) || 'Agit sur toute la salle.'}
+                    {d.lumiere ? ' · éclaire la salle' : ''}
+                    {owned > 0 && <> · possédé : {owned}</>}
+                  </p>
+                </>
               ) : (
-                <p class="stats">
-                  {d.places.length} place{d.places.length > 1 ? 's' : ''} · {formatNumber(d.revenuParPlace * G.venueOf(s, c).multiplicateur)} $/s par place
-                  {d.croupier ? ' · il faut un croupier' : ' · tourne toute seule'}
-                  {d.groupe && <> · {d.groupe.min} côte à côte : +{Math.round(d.groupe.revenu * 100)} %</>}
-                  {d.panneApres && ' · tombe parfois en panne'}
-                  {owned > 0 && <> · possédé : {owned}</>}
-                  {lvl > 1 && (
-                    <>
-                      {' '}
-                      · <b>niveau {lvl}</b> : +{Math.round((G.levelMult(c, lvl) - 1) * 100)} % de gains
-                    </>
-                  )}
-                </p>
+                <>
+                  <div class="stat-row">
+                    <Stat c={c} id="revenu">
+                      {formatNumber(d.revenuParPlace * G.venueOf(s, c).multiplicateur)} $/s/place
+                    </Stat>
+                    <Stat c={c} id="places">
+                      {d.places.length}
+                    </Stat>
+                    <Stat c={c} id="attrait">
+                      {formatNumber(d.prestige ?? 1)}
+                    </Stat>
+                  </div>
+                  <p class="stats dim">
+                    {d.croupier ? 'il faut un croupier' : d.debout ? 'on y joue debout' : 'tourne toute seule'}
+                    {d.groupe && (
+                      <>
+                        {' '}
+                        · {d.groupe.min} côte à côte : {c.statistiques.revenu.emoji} +{Math.round(d.groupe.revenu * 100)} %
+                      </>
+                    )}
+                    {d.panneApres && ' · tombe parfois en panne'}
+                    {owned > 0 && <> · possédé : {owned}</>}
+                    {lvl > 1 && (
+                      <>
+                        {' '}
+                        · <b>niveau {lvl}</b> : {c.statistiques.revenu.emoji} +{Math.round((G.levelMult(c, lvl) - 1) * 100)} %
+                      </>
+                    )}
+                  </p>
+                </>
               )}
               {d.jackpot && (
                 <p class="stats risk" data-testid={`jackpot-${d.id}`}>
-                  🎰 Risque de jackpot : {pctText(d.jackpot.chance)} par minute de jeu de chaque client · le casino paie{' '}
+                  💥 Risque de jackpot : {pctText(d.jackpot.chance)} par minute de jeu de chaque client · le casino paie{' '}
                   {formatMoney(d.jackpot.montant * G.venueOf(s, c).multiplicateur)}
                 </p>
               )}
@@ -335,8 +380,9 @@ function Shop({ session }: { session: Session }) {
       {tab === 'deco' && (
         <>
           <p class="hint">
-            La décoration fait venir du monde, rend les clients plus patients et monte les étoiles. En mode Aménager, les effets s'affichent au-dessus
-            des jeux.
+            La décoration fait venir du monde ({c.statistiques.clients.emoji}), rend les clients plus patients ({c.statistiques.patience.emoji}), aide les
+            machines ({c.statistiques.machines.emoji}) ou monte les étoiles ({c.statistiques.qualite.emoji}). Touche un symbole pour voir son nom. En mode
+            Aménager, les effets s'affichent au-dessus des jeux.
           </p>
           {items.filter((d) => d.categorie === 'deco').map(card)}
         </>
@@ -406,7 +452,12 @@ function Staff({ session }: { session: Session }) {
                       ? 'Embauché'
                       : 'Un seul suffit'}
                 {count > 0 && <> · vitesse {formatNumber(G.staffSpeed(s, c, d.id))} cases/s</>}
-                {count > 0 && lvl > 1 && d.bonusRevenuParNiveau > 0 && <> · +{Math.round(d.bonusRevenuParNiveau * (lvl - 1) * 100)} % de revenu</>}
+                {count > 0 && lvl > 1 && d.bonusRevenuParNiveau > 0 && (
+                  <>
+                    {' '}
+                    · {c.statistiques.revenu.emoji} +{Math.round(d.bonusRevenuParNiveau * (lvl - 1) * 100)} %
+                  </>
+                )}
               </p>
               <p class="stats dim">Embauché une fois pour toutes, sans salaire.</p>
             </div>
@@ -486,8 +537,8 @@ function Collection({ session }: { session: Session }) {
                 <>
                   <p class="desc">{n.description}</p>
                   <p class="stats">
-                    Budget {formatMoney(n.budget * G.venueOf(s, c).multiplicateur)} · Générosité ×{formatNumber(n.generosite)} · Patience {Math.round(n.patience)} s ·
-                    Vitesse ×{formatNumber(n.vitesse)}
+                    Budget {formatMoney(n.budget * G.venueOf(s, c).multiplicateur)} · Générosité ×{formatNumber(n.generosite)} ·{' '}
+                    {c.statistiques.patience.emoji} Patience {Math.round(n.patience)} s · Vitesse ×{formatNumber(n.vitesse)}
                   </p>
                   {n.jeuxPreferes.length > 0 && (
                     <p class="stats dim">
@@ -1004,7 +1055,9 @@ function BuildBar({ session }: { session: Session }) {
               : b.movingUid === null
                 ? formatMoney(price)
                 : def.categorie === 'deco'
-                  ? decoDescription(def, G.decoMult(s, c))
+                  ? decoStats(def, G.decoMult(s, c))
+                      .map((e) => `${c.statistiques[e.stat].emoji} ${e.valeur}`)
+                      .join(' · ')
                   : G.layoutBonus(s, c, b.movingUid).labels.map((l) => l.texte).join(' · ') || 'Fais-le glisser, puis Poser (gratuit)'}
           </span>
         </div>
@@ -1154,6 +1207,24 @@ function RedemarrageModal({ session }: { session: Session }) {
         <p class="hint">Ton ancienne partie n'est pas effacée : elle est gardée en copie sur cet appareil.</p>
         <button class="big-action primary" onClick={close} data-testid="redemarrage-ok">
           C'est parti !
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function NouveautesModal({ session }: { session: Session }) {
+  const text = useStore(session.nouveautes);
+  const absence = useStore(session.absence);
+  if (!text || absence) return null;
+  return (
+    <div class="panel-backdrop center">
+      <section class="panel popup" role="dialog" aria-label="Du nouveau" data-testid="nouveautes">
+        <div class="popup-icon">📦</div>
+        <h2>Du nouveau !</h2>
+        <p>{text}</p>
+        <button class="big-action primary" onClick={() => session.nouveautes.set(null)} data-testid="nouveautes-ok">
+          D’accord
         </button>
       </section>
     </div>

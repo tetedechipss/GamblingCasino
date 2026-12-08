@@ -20,6 +20,7 @@ Jeu web de gestion de casino en pixel art (Phaser 4 + Preact + TypeScript strict
 - `src/game/` : affichage Phaser (salle, personnages, caméra) ; contrôles clavier/joystick ; sons.
 - `src/ui/` : menus Preact en HTML par-dessus le canevas.
 - `src/content/` : données (JSON). `npcs/<id>/npc.json` + `sprite.png`, détectés automatiquement ; `comportements.json` (effets spéciaux des clients, `actif: false` = pas encore actif) ; `patron.json` (tenues du patron par salle, images par `npm run art`). Un client vient dans ses `lieux` (numéros de `salles.json`) ; sa rareté est calculée depuis `poids`.
+- Chaque lieu a ses objets (`lieux` dans `equipment.json`) ; une version d'un jeu porte son `genre` (« poker-cave » → « poker ») : goûts des clients et objectifs portent sur le genre. Images des lieux 1 et 2 : `tools/art/caves.ts`.
 - Deux échelles : cases du décor (32 px : lieu, caves, porte, positions des personnages) et petites cases (16 px, `SUB = 2` dans `src/sim/grid.ts` : `forme` des objets dans `equipment.json`, placement, chemins). Les clients s'assoient au bord des meubles (`places`, points en petites cases).
 - `tools/balance/` : simulateur d'équilibrage (contenu lu sur le disque, parties en parallèle).
 - `public/assets/` : images (remplacer une image = remplacer le fichier). `tools/` : générateur d'images (`art/`, dessin des personnages partagé avec l'atelier), vérification navigateur.

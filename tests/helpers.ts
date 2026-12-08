@@ -45,8 +45,22 @@ const CAVE_ESSAI = {
   equipementsDepart: [{ id: 'blackjack', x: 16, y: 13, rot: 0 as const }],
 };
 
+/** Jeux et décorations de la cave d'essai (ceux des lieux 3 à 5), à la place des objets propres à la vraie cave. */
+const OBJETS_ESSAI = ['blackjack', 'machine-a-sous', 'roulette', 'plante', 'neon', 'tableau', 'toilettes', 'canape', 'bar'];
+
+const equipementsEssai = Object.fromEntries(
+  Object.entries(vraiContenu.equipment).map(([id, d]) => {
+    const lieux = OBJETS_ESSAI.includes(id) ? ['cave', ...d.lieux] : d.lieux.filter((l) => l !== 'cave');
+    return [id, { ...d, lieux }];
+  }),
+);
+
 /** Contenu des tests de mécanique : le vrai contenu, avec la cave d'essai à la place de la cave. */
-export const content: Content = { ...vraiContenu, venues: { ...vraiContenu.venues, cave: { ...vraiContenu.venues['cave']!, ...CAVE_ESSAI } } };
+export const content: Content = {
+  ...vraiContenu,
+  equipment: equipementsEssai,
+  venues: { ...vraiContenu.venues, cave: { ...vraiContenu.venues['cave']!, ...CAVE_ESSAI } },
+};
 /** Objectif « Remplis la cave » (lu dans objectives.json). */
 export const FILL_GOAL = (content.objectives.find((o) => o.type === 'remplissage') as { cible: number } | undefined)?.cible ?? 0.6;
 

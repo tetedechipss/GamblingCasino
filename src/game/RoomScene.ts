@@ -68,6 +68,8 @@ interface Pose {
   fete?: 'jackpot' | 'grosse-mise';
   /** Ruiné : tout gris, voûté. */
   ruine?: boolean;
+  /** Joue debout (flipper). */
+  debout?: boolean;
   /** Évanoui par terre : plus aucun mouvement (ni animation, ni rebond). */
   ko?: boolean;
 }
@@ -154,7 +156,7 @@ export class RoomScene extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => this.failed.add(file.key));
     const tiles = new Set(['floor_0', 'floor_1', 'floor_2', 'wall_brick', 'wall_top', 'doorway', 'pipe_h', 'bulb', 'dealer_mat']);
     for (const v of Object.values(c.venues))
-      for (const f of [...(v.decor?.sols ?? []), ...(v.decor?.mur ? [v.decor.mur] : []), ...(v.decor?.lampe ? [v.decor.lampe] : [])]) tiles.add(f);
+      for (const f of [...(v.decor?.sols ?? []), ...(v.decor?.murs ?? []), v.decor?.mur, v.decor?.lampe, v.decor?.haut, v.decor?.tuyau, v.decor?.toile]) if (f) tiles.add(f);
     for (const f of tiles) this.load.image(f, `${BASE}assets/tiles/${f}.png`);
     for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'soif', 'panne']) this.load.image(f, `${BASE}assets/fx/${f}.png`);
     this.load.image('stool', `${BASE}assets/equipment/stool.png`);
@@ -162,8 +164,9 @@ export class RoomScene extends Phaser.Scene {
     for (const t of c.tenues) this.load.image(`char:patron-${t.id}`, `${BASE}assets/characters/patron/${t.id}.png`);
     this.load.image('char:fallback', `${BASE}assets/characters/fallback.png`);
     for (const s of Object.values(c.staff)) this.load.image(`char:${s.id}`, `${BASE}assets/characters/${s.image}`);
-    for (const def of Object.values(c.equipment))
-      for (const file of def.imagesParRotation ?? (def.image ? [def.image] : [])) this.load.image(`eq:${file}`, `${BASE}assets/equipment/${file}`);
+    const files = new Set<string>();
+    for (const def of Object.values(c.equipment)) for (const f of [...(def.imagesParRotation ?? []), def.image, def.tabouret]) if (f) files.add(f);
+    for (const file of files) this.load.image(`eq:${file}`, `${BASE}assets/equipment/${file}`);
     for (const npc of Object.values(c.npcs)) if (npc.sprite) this.load.image(`npc:${npc.id}`, npc.sprite);
   }
 
@@ -253,6 +256,10 @@ export class RoomScene extends Phaser.Scene {
     const tex = (k: string, fallback: string) => (this.textures.exists(k) ? k : fallback);
     const sols = (v.decor?.sols.length ? v.decor.sols : ['floor_0', 'floor_1', 'floor_2']).map((k, i) => tex(k, `floor_${Math.min(i, 2)}`));
     const mur = tex(v.decor?.mur ?? 'wall_brick', 'wall_brick');
+    const murs = (v.decor?.murs ?? []).map((k) => tex(k, mur));
+    const haut = tex(v.decor?.haut ?? 'wall_top', 'wall_top');
+    const tuyau = tex(v.decor?.tuyau ?? 'pipe_h', 'pipe_h');
+    const toile = v.decor?.toile && this.textures.exists(v.decor.toile) ? v.decor.toile : null;
     const tuyaux = v.decor?.tuyaux ?? true;
     const lampe = tex(v.decor?.lampe ?? 'bulb', 'bulb');
     // case du décor possédée = ses petites cases le sont
@@ -285,15 +292,23 @@ export class RoomScene extends Phaser.Scene {
         const px = this.ox + x * T;
         const py = this.oy + y * T;
         if (isOwned(x, y)) {
-          const hsh = Math.abs((x * 73856093) ^ (y * 19349663)) % 10;
-          const k = hsh < 7 ? 0 : hsh < 9 ? 1 : 2;
-          add(this.add.image(px, py, sols[Math.min(k, sols.length - 1)]!).setOrigin(0).setDepth(0));
+          // surtout le premier sol ; les autres (fissures, taches…) de temps en temps
+          const hsh = Math.abs((x * 73856093) ^ (y * 19349663)) % 997;
+          const k = hsh % 20 < 15 || sols.length < 2 ? 0 : 1 + (Math.floor(hsh / 20) % (sols.length - 1));
+          add(this.add.image(px, py, sols[k]!).setOrigin(0).setDepth(0));
         } else if (x === v.entree && y === H) {
           add(this.add.image(px, py, 'doorway').setOrigin(0).setDepth(0));
         } else if (isOwned(x, y + 1)) {
           // mur face à la salle (avec tuyau dans la cave) et parfois une ampoule
-          add(this.add.image(px, py, mur).setOrigin(0).setDepth(1));
-          if (tuyaux) add(this.add.image(px, py + 8, 'pipe_h').setOrigin(0).setDepth(2));
+          const m = Math.abs(x * 5 + y * 3) % 7;
+          add(this.add.image(px, py, murs.length && m < murs.length ? murs[m]! : mur).setOrigin(0).setDepth(1));
+          if (tuyaux) add(this.add.image(px, py + 8, tuyau).setOrigin(0).setDepth(2));
+          // toiles d'araignée dans les coins, et une de temps en temps au milieu d'un mur
+          if (toile) {
+            if (!isOwned(x - 1, y + 1)) add(this.add.image(px, py, toile).setOrigin(0).setDepth(4));
+            if (!isOwned(x + 1, y + 1)) add(this.add.image(px + T, py, toile).setOrigin(1, 0).setFlipX(true).setDepth(4));
+            else if (Math.abs(x * 11 + y) % 9 === 6) add(this.add.image(px, py, toile).setOrigin(0).setScale(0.6).setDepth(4));
+          }
           if (Math.abs(x * 7 + y * 13) % 4 === 1) {
             add(this.add.image(px + 16, py + 4, lampe).setOrigin(0.5, 0).setDepth(3));
             const glow = add(
@@ -310,7 +325,7 @@ export class RoomScene extends Phaser.Scene {
           }
         } else if (nearOwned(x, y)) {
           // Haut des murs autour de la partie achetée ; au-delà, tout est noir (les caves voisines s'achètent dans la Boutique).
-          add(this.add.image(px, py, 'wall_top').setOrigin(0).setDepth(1));
+          add(this.add.image(px, py, haut).setOrigin(0).setDepth(1));
         }
       }
     this.decorSig = this.roomSig();
@@ -524,6 +539,7 @@ export class RoomScene extends Phaser.Scene {
       const def = s.content.equipment[e.defId];
       if (!def) continue;
       let v = this.eqs.get(e.uid);
+      const stool = def.tabouret && this.textures.exists(`eq:${def.tabouret}`) ? `eq:${def.tabouret}` : 'stool';
       if (!v) {
         v = {
           sprite: this.add.image(0, 0, '__DEFAULT'),
@@ -531,8 +547,8 @@ export class RoomScene extends Phaser.Scene {
           full: this.makeText('PLEIN !', 10, '#ff5a5a').setOrigin(0.5, 1).setVisible(false),
           noDealer: this.makeText('Pas de croupier !', 11, '#ffb84a').setOrigin(0.5, 1).setVisible(false),
           broken: this.add.image(0, 0, 'panne').setOrigin(0.5, 1).setVisible(false).setDepth(9450),
-          stools: def.places.map(() => this.add.image(0, 0, 'stool').setOrigin(0.5, 1)),
-          dealerStool: def.croupier ? this.add.image(0, 0, 'stool').setOrigin(0.5, 1) : null,
+          stools: [],
+          dealerStool: def.croupier ? this.add.image(0, 0, stool).setOrigin(0.5, 1) : null,
           mat: def.croupier ? this.add.image(0, 0, 'dealer_mat').setDepth(0.5) : null,
           sig: '',
         };
@@ -544,8 +560,9 @@ export class RoomScene extends Phaser.Scene {
         v.sig = sig;
         this.placeEquipmentSprite(v.sprite, def, e.x, e.y, e.rot);
         // un tabouret sous chaque place, au bord du meuble (chaises en plus comprises)
-        while (v.stools.length < seats.length) v.stools.push(this.add.image(0, 0, 'stool').setOrigin(0.5, 1));
-        while (v.stools.length > seats.length) v.stools.pop()!.destroy();
+        const n = def.debout ? 0 : seats.length;
+        while (v.stools.length < n) v.stools.push(this.add.image(0, 0, stool).setOrigin(0.5, 1));
+        while (v.stools.length > n) v.stools.pop()!.destroy();
         seats.forEach((p, i) => {
           const w = this.subToWorld(p);
           v.stools[i]?.setPosition(w.x, w.y + STOOL_BASE).setDepth(this.seatDepth(def, e, p, v.sprite.depth, i) - 0.005);
@@ -747,6 +764,7 @@ export class RoomScene extends Phaser.Scene {
         ko: cl.phase === 'ko',
         ...(cl.fete ? { fete: cl.fete.type } : cl.phase === 'court' ? { fete: 'jackpot' as const } : {}),
         ...(depth !== undefined ? { depth } : {}),
+        ...(seat && s.content.equipment[s.state.equipment.find((q) => q.uid === seat.uid)?.defId ?? '']?.debout ? { debout: true } : {}),
       });
       const view = this.chars.get(`c${cl.id}`)!;
       if (cl.earning) this.clientFx(cl.npcId, view);
@@ -785,10 +803,11 @@ export class RoomScene extends Phaser.Scene {
   private poseChar(v: CharView, x: number, y: number, facing: number, pose: Pose, now: number): void {
     const w = this.toWorld(x, y);
     const feetY = w.y + FEET;
-    const sitting = pose.sit >= 0.5;
-    const installing = pose.sit > 0 && pose.sit < 1;
+    // jeu joué debout (flipper) : ni tabouret, ni posture assise
+    const sitting = pose.sit >= 0.5 && !pose.debout;
+    const installing = pose.sit > 0 && pose.sit < 1 && !pose.debout;
     // monte sur le tabouret, avec un petit saut pendant qu'il s'installe
-    const lift = Math.round(SIT_RAISE * Math.min(1, pose.sit) + (installing ? Math.sin(Math.PI * pose.sit) * 5 : 0));
+    const lift = pose.debout ? 0 : Math.round(SIT_RAISE * Math.min(1, pose.sit) + (installing ? Math.sin(Math.PI * pose.sit) * 5 : 0));
     let dy = -lift;
     let angle = 0;
     if (pose.ko) {
@@ -812,6 +831,8 @@ export class RoomScene extends Phaser.Scene {
         angle = Math.sin(t) * 5;
       } else if (sitting && !installing) {
         angle = Math.sin(t * 0.7) * 2;
+      } else if (pose.debout && pose.sit >= 1) {
+        angle = Math.sin(t * 2.5) * 4; // il secoue le flipper
       } else if (!installing) dy = Math.sin(t) > 0.6 ? -1 : 0;
       // Assis : on cache le bas des jambes, le corps repose sur le coussin du tabouret.
       if (sitting !== v.cropped) {
@@ -1425,7 +1446,7 @@ export class RoomScene extends Phaser.Scene {
     if (def.aura) {
       const r = rectOf(def, b);
       const k = def.aura.rayon * SUB;
-      const good = (def.aura.patience ?? 0) + (def.aura.revenu ?? 0) >= 0;
+      const good = (def.aura.patience ?? 0) + (def.aura.revenu ?? 0) + (def.aura.machines ?? 0) >= 0;
       g.fillStyle(good ? 0x6ad8ff : 0xff8a5a, 0.1);
       g.fillRect(this.ox + (r.x0 - k) * S, this.oy + (r.y0 - k) * S, (r.x1 - r.x0 + 1 + 2 * k) * S, (r.y1 - r.y0 + 1 + 2 * k) * S);
       g.lineStyle(1, good ? 0x6ad8ff : 0xff8a5a, 0.6);

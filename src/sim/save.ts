@@ -1,8 +1,9 @@
 // Sauvegarde versionnée : une mise à jour du jeu ne doit jamais casser une partie.
 // Pur (pas de localStorage ici) : la couche app/ s'occupe du stockage.
+import { formatMoney } from './format.ts';
 import { center, createGame, doorCell, newMeta, STATE_VERSION } from './game.ts';
 import { buildLayout, cellAt, entranceCell, isPatronFree } from './grid.ts';
-import type { Content, GameState } from './types.ts';
+import type { Content, GameState, PlacedEquipment } from './types.ts';
 
 export const SAVE_FORMAT = 1;
 const CODE_PREFIX = 'CAVE1:';
@@ -21,8 +22,58 @@ type Raw = Record<string, unknown>;
  */
 export const PREMIERE_VERSION_COMPATIBLE = 10;
 
+/** Lot 2 des retouches : la cave et l'arrière-salle ont leurs propres objets. Ancien objet → son remplaçant (même forme). */
+const REMPLACANTS_V10: Record<string, Record<string, string>> = {
+  cave: { 'machine-a-sous': 'machine-pourrie' },
+  'arriere-salle': { 'machine-a-sous': 'machine-occasion', blackjack: 'blackjack-salon', poker: 'poker-salon', canape: 'vieux-canape' },
+};
+
+/** Ce qu'un objet supprimé a coûté : achat, argent pas encore ramassé et améliorations. */
+function remboursement(e: PlacedEquipment, lieu: string, c: Content): number {
+  const def = c.equipment[e.defId];
+  const r = c.regles.niveaux;
+  let total = num(e.prixPaye, 0) + num(e.pile, 0);
+  for (let l = 1; l < num(e.level, 1); l++) total += (def?.prix ?? 0) * (c.venues[lieu]?.multPrix ?? 1) * r.prix * r.multPrix ** (l - 1);
+  return Math.round(total);
+}
+
+function versLot2(s: Raw, c: Content): Raw {
+  const lieu = String(s['venueId']);
+  const remplacants = REMPLACANTS_V10[lieu];
+  // lieux 3 à 5 : rien ne change pour l'instant
+  if (!remplacants || !Array.isArray(s['equipment'])) return s;
+  const equipment = s['equipment'] as PlacedEquipment[];
+  // La cave : une seule table de blackjack (de préférence celle offerte au départ) devient la table de poker en bois.
+  const offerte =
+    lieu === 'cave'
+      ? [...equipment].filter((e) => e.defId === 'blackjack').sort((a, b) => num(a.prixPaye, 0) - num(b.prixPaye, 0))[0]
+      : undefined;
+  let rendu = 0;
+  const gardes: PlacedEquipment[] = [];
+  for (const e of equipment) {
+    const neuf = e === offerte ? 'poker-cave' : remplacants[e.defId];
+    if (neuf) gardes.push({ ...e, defId: neuf });
+    else if (c.equipment[e.defId]?.lieux.includes(lieu)) gardes.push(e);
+    else rendu += remboursement(e, lieu, c);
+  }
+  const money = num(s['money'], 0) + rendu;
+  const staff = (Array.isArray(s['staff']) ? (s['staff'] as Raw[]) : []).map((m) => ({ ...m, targetUid: null, path: [], sit: 0 }));
+  const lieuNom = lieu === 'cave' ? 'La cave a' : 'L’arrière-salle a';
+  return {
+    ...s,
+    equipment: gardes,
+    money,
+    staff,
+    // les clients en salle repartent : leurs places ont changé
+    clients: [],
+    _notice: rendu > 0
+      ? `${lieuNom} de nouveaux objets. Ceux qui disparaissent t’ont été remboursés en entier : +${formatMoney(rendu)}.`
+      : `${lieuNom} de nouveaux objets : les tiens ont été remplacés par les nouveaux modèles.`,
+  };
+}
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
-const MIGRATIONS: Record<number, (s: Raw) => Raw> = {};
+const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = { 10: versLot2 };
 
 export function serialize(s: GameState, now: number): string {
   const file: SaveFile = { format: SAVE_FORMAT, savedAt: now, state: s };
@@ -30,7 +81,8 @@ export function serialize(s: GameState, now: number): string {
 }
 
 export type LoadResult =
-  | { ok: true; state: GameState; savedAt: number; notice?: string }
+  /** ancienneVersion : la sauvegarde a été convertie depuis cette version (la couche app/ en garde une copie). */
+  | { ok: true; state: GameState; savedAt: number; notice?: string; ancienneVersion?: number }
   /** trop ancienne : partie d'avant les grandes retouches, à mettre de côté (nouvelle partie). */
   | { ok: false; error: string; tropAncienne?: true };
 
@@ -49,17 +101,24 @@ export function deserialize(text: string, c: Content): LoadResult {
   if (v > STATE_VERSION) return { ok: false, error: 'Cette sauvegarde vient d’une version plus récente du jeu.' };
   if (v < PREMIERE_VERSION_COMPATIBLE)
     return { ok: false, error: 'Cette partie vient d’une ancienne version du jeu, d’avant les grandes retouches.', tropAncienne: true };
+  const depuis = v;
   while (v < STATE_VERSION) {
     const m = MIGRATIONS[v];
     if (!m) return { ok: false, error: `Sauvegarde trop ancienne (version ${v}).` };
-    raw = m(raw);
+    raw = m(raw, c);
     v++;
   }
   const notice = typeof raw['_notice'] === 'string' ? (raw['_notice'] as string) : undefined;
   delete raw['_notice'];
   try {
     const state = sanitize(raw as unknown as GameState, c);
-    return notice ? { ok: true, state, savedAt: Number(f.savedAt) || 0, notice } : { ok: true, state, savedAt: Number(f.savedAt) || 0 };
+    return {
+      ok: true,
+      state,
+      savedAt: Number(f.savedAt) || 0,
+      ...(notice ? { notice } : {}),
+      ...(depuis < STATE_VERSION ? { ancienneVersion: depuis } : {}),
+    };
   } catch (e) {
     return { ok: false, error: `Sauvegarde abîmée : ${(e as Error).message}` };
   }

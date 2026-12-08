@@ -142,8 +142,16 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await tap('[data-testid=onglet-machine]');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${name}-3-boutique.png` });
-  if (!(await page.$('[data-testid=jackpot-machine-a-sous]'))) errors.push('[test] risque de jackpot absent de la boutique');
-  await tap('[data-testid=buy-machine-a-sous]');
+  if (!(await page.$('[data-testid=jackpot-machine-pourrie]'))) errors.push('[test] risque de jackpot absent de la boutique');
+  // statistiques en émojis : un appui affiche le mot
+  await tap('[data-testid=stat-places]');
+  if (!(await page.textContent('[data-testid=stat-places]'))?.includes('Places')) errors.push('[test] un appui sur 🪑 n’affiche pas « Places »');
+  await page.screenshot({ path: `${OUT}/${name}-3b-boutique-mot.png` });
+  await tap('[data-testid=onglet-deco]');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/${name}-3c-boutique-deco-cave.png` });
+  await tap('[data-testid=onglet-machine]');
+  await tap('[data-testid=buy-machine-pourrie]');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${name}-4-placement.png` });
   await tap('[data-testid=btn-rotate]');
@@ -153,11 +161,11 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await tap('[data-testid=btn-poser]');
   await page.waitForTimeout(200);
   await tap('[data-testid=btn-annuler]');
-  const machines = await page.evaluate(() => (window as unknown as Win).__session.state.equipment.filter((e) => e.defId === 'machine-a-sous').length);
+  const machines = await page.evaluate(() => (window as unknown as Win).__session.state.equipment.filter((e) => e.defId === 'machine-pourrie').length);
   if (machines !== 2) errors.push(`[test] achat en série : ${machines} machine(s) au lieu de 2`);
   await tap('[data-testid=btn-boutique]');
   await tap('[data-testid=onglet-table]');
-  await tap('[data-testid=buy-roulette]');
+  await tap('[data-testid=buy-poker-cave]');
   await page.waitForTimeout(200);
   await tap('[data-testid=btn-poser]');
   await page.waitForTimeout(200);
@@ -269,7 +277,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
     // on range depuis une cave vide (sauf la table de départ) : la petite cave ne pardonne pas un rangement au hasard
     st.equipment = st.equipment.slice(0, 1);
     st.staff = st.staff.filter((m: { id: string }) => m.id !== 'croupier');
-    for (const id of [...Array(16).fill('roulette'), ...Array(40).fill('machine-a-sous'), ...Array(40).fill('plante')]) {
+    for (const id of [...Array(16).fill('poker-cave'), ...Array(40).fill('machine-pourrie'), ...Array(40).fill('radio')]) {
       if (G.fill(st, c) >= c.venues.cave.remplissageDemenagement) break;
       const spot = P.packedPlacement(c, G.roomOf(st, c), st.equipment, id);
       if (spot) G.buy(st, c, spot);
@@ -305,7 +313,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(300);
   await tap('[data-testid=onglet-table]');
   await page.waitForTimeout(150);
-  if (!(await page.$('[data-testid=buy-poker]'))) errors.push('[test] poker absent de la boutique de l’arrière-salle');
+  if (!(await page.$('[data-testid=buy-poker-salon]'))) errors.push('[test] poker absent de la boutique de l’arrière-salle');
   await page.screenshot({ path: `${OUT}/${name}-16-boutique-arriere-salle.png` });
   // Agrandir : l'arrière-salle a un espace à acheter
   await page.evaluate(() => ((window as unknown as Any).__session.state.money += 20000));
@@ -365,6 +373,24 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await walkTo(14.5, 9);
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/${name}-22-vegas-agrandi-en-haut.png` });
+
+  // Une partie d'avant le lot 2 (version 10) : objets remplacés ou remboursés, annonce et copie de côté
+  await page.goto(URL + 'atelier');
+  await page.evaluate(() => {
+    localStorage.clear();
+    const eq = (uid: number, defId: string, x: number, prixPaye: number) => ({ uid, defId, x, y: 1, rot: 0, level: 1, pile: 0, prixPaye });
+    const state = { version: 10, venueId: 'cave', money: 100, nextUid: 10, equipment: [eq(1, 'blackjack', 6, 0), eq(2, 'roulette', 0, 400)] };
+    localStorage.setItem('cave-a-vegas/sauvegarde', JSON.stringify({ format: 1, savedAt: Date.now(), state }));
+  });
+  await page.goto(URL);
+  if (!(await page.waitForSelector('[data-testid=nouveautes]', { timeout: 5000 }).catch(() => null))) errors.push('[test] pas d’annonce après conversion de la sauvegarde');
+  await page.screenshot({ path: `${OUT}/${name}-23-sauvegarde-convertie.png` });
+  await tap('[data-testid=nouveautes-ok]');
+  const conv = await page.evaluate(() => {
+    const s = (window as unknown as Win).__session;
+    return { eq: s.state.equipment.map((e) => e.defId).join(','), money: s.state.money, copie: localStorage.getItem('cave-a-vegas/sauvegarde-v10') !== null };
+  });
+  if (conv.eq !== 'poker-cave' || conv.money < 500 || !conv.copie) errors.push(`[test] conversion de la sauvegarde : ${JSON.stringify(conv)}`);
 
   // Fluidité (images par seconde)
   const fps = await page.evaluate(async () => {
