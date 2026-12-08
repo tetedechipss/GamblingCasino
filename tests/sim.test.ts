@@ -13,6 +13,7 @@ import {
   hirePrice,
   seatSpot,
   move,
+  movePlayer,
   pileCap,
   priceOf,
   sell,
@@ -399,12 +400,33 @@ describe('pannes, boissons et tricheurs', () => {
     patronDeals(s);
     for (let i = 0; i < 4000 && !s.clients.some((q) => q.triche && q.phase === 'joue'); i++) step(s, only);
     expect(s.clients.some((q) => q.triche && q.phase === 'joue')).toBe(true);
+    s.money = 100;
     advance(s, only, 10);
     expect(s.stats.totalEarned).toBe(0);
+    // il vole le casino : 1,5 × le revenu d'une place, chaque seconde
+    expect(s.stats.vole).toBeGreaterThan(0);
+    expect(s.money).toBeLessThan(100);
+    // jamais sous 0
+    s.money = 0.01;
+    advance(s, only, 5);
+    expect(s.money).toBe(0);
     s.money = 1000;
     expect(hire(s, c, 'videur').ok).toBe(true);
-    advance(s, only, 40);
+    const videur = s.staff.find((m) => m.id === 'videur')!;
+    let traine = false;
+    let escorte = false;
+    for (let i = 0; i < 800 && !s.stats.expulsions; i++) step(s, only);
     expect(s.stats.expulsions).toBeGreaterThan(0);
+    // le videur traîne le tricheur jusqu'à la porte, puis reprend son poste
+    for (let i = 0; i < 400; i++) {
+      step(s, only);
+      traine ||= s.clients.some((q) => q.phase === 'traine');
+      escorte ||= videur.escorte != null;
+    }
+    expect(traine).toBe(true);
+    expect(escorte).toBe(true);
+    expect(videur.escorte ?? null).toBeNull();
+    expect(s.clients.some((q) => q.phase === 'traine')).toBe(false);
   });
   it('le patron expulse un tricheur en restant à côté de lui', () => {
     const only = solo('tricheur-a-fausse-moustache');
@@ -415,7 +437,15 @@ describe('pannes, boissons et tricheurs', () => {
     s.player = { x: cheat.x, y: cheat.y + 0.6 };
     advance(s, only, c.regles.tricheur.dureeExpulsion + 0.5);
     expect(s.stats.expulsions).toBe(1);
-    expect(cheat.phase === 'leve' || cheat.phase === 'depart' || !s.clients.includes(cheat)).toBe(true);
+    expect(cheat.phase).toBe('traine');
+    // le patron le tient : on ne peut plus le diriger jusqu'à la porte
+    expect(s.patronEscorte).toBe(cheat.id);
+    const p0 = { ...s.player };
+    movePlayer(s, c, 1, 0);
+    expect(Math.hypot(s.player.x - p0.x - 1, s.player.y - p0.y)).toBeGreaterThan(0.5);
+    advance(s, only, 30);
+    expect(s.clients.includes(cheat)).toBe(false);
+    expect(s.patronEscorte ?? null).toBeNull();
   });
 });
 

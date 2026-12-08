@@ -86,8 +86,8 @@ Liste à suivre (cocher au fur et à mesure). Règles 1 et 2 modifiées à sa de
 
 - [x] 1. Bouton de vitesse ×1 / ×2 / ×4
 - [x] 2. Acheter un jeu : en poser plusieurs d'affilée sans repasser par la boutique
-- [ ] 3. Les tricheurs font perdre de l'argent au casino
-- [ ] 4. Expulsion : le videur (ou le patron) attrape le tricheur et le traîne dehors ; le tricheur supplie (« je vous jure que j'ai pas triché ! »)
+- [x] 3. Les tricheurs font perdre de l'argent au casino
+- [x] 4. Expulsion : le videur (ou le patron) attrape le tricheur et le traîne dehors ; le tricheur supplie (« je vous jure que j'ai pas triché ! »)
 - [ ] 5. Tabourets plus bas ; croupier collé à la table (de face : ni jambes ni tabouret ; de dos : visibles), mains sur la table
 - [ ] 6. Cartes : paquet à ouvrir (animation satisfaisante), 3 cartes au fond coloré selon la rareté, on en choisit une, les autres disparaissent ; indication à l'écran + pastille sur l'onglet Cartes ; cartes gardées au déménagement
 - [ ] 7. Onglet Cartes en plein écran : toutes les cartes + les améliorations gardées en déménageant (traits, arbre)

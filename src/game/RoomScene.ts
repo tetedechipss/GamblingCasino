@@ -56,6 +56,8 @@ interface Pose {
   sit: number;
   /** Profondeur imposée (assis à une table), sinon calculée depuis les pieds. */
   depth?: number;
+  /** Tricheur traîné dehors : penché en arrière, les pieds qui raclent le sol. */
+  traine?: boolean;
 }
 
 interface EqView {
@@ -612,7 +614,12 @@ export class RoomScene extends Phaser.Scene {
     for (const cl of s.state.clients) {
       const seat = cl.seat;
       const depth = seat && cl.sit > 0 ? this.sitterDepth(seat.uid, (_def, e) => seatPointsOf(s.state, s.content, e)[seat.index] ?? null, seat.index) : undefined;
-      update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, { moving: cl.path.length > 0 && cl.sit === 0, sit: cl.sit, ...(depth !== undefined ? { depth } : {}) });
+      update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, {
+        moving: cl.path.length > 0 && cl.sit === 0,
+        sit: cl.sit,
+        traine: cl.phase === 'traine',
+        ...(depth !== undefined ? { depth } : {}),
+      });
       const view = this.chars.get(`c${cl.id}`)!;
       if (cl.earning) this.clientFx(cl.npcId, view);
       this.clientMarks(view, isThirsty(cl), isCheating(cl), cl.expulsion);
@@ -670,6 +677,11 @@ export class RoomScene extends Phaser.Scene {
         else v.sprite.setCrop();
       }
     }
+    if (pose.traine) {
+      // tiré par le col : penché vers l'arrière, il se débat
+      angle = (facing < 0 ? 18 : -18) + Math.sin(now * 25 + v.phase) * 6;
+      dy = -2 - Math.round(Math.abs(Math.sin(now * 12)) * 2);
+    }
     const depth = pose.depth ?? feetY;
     v.sprite.setPosition(Math.round(w.x), Math.round(feetY + dy)).setAngle(angle).setFlipX(facing < 0).setDepth(depth);
     v.shadow.setVisible(pose.sit === 0).setPosition(Math.round(w.x), Math.round(feetY - 1)).setDepth(depth - 0.5);
@@ -684,7 +696,7 @@ export class RoomScene extends Phaser.Scene {
   private updatePlayer(dir: { dx: number; dy: number }): void {
     const s = this.session;
     const p = s.state.player;
-    const moving = !!(dir.dx || dir.dy);
+    const moving = !!(dir.dx || dir.dy) || s.state.patronEscorte != null;
     const v = this.player;
     let facing = dir.dx < -0.1 ? -1 : dir.dx > 0.1 ? 1 : v.sprite.flipX ? -1 : 1;
     if (!moving) {
@@ -751,9 +763,14 @@ export class RoomScene extends Phaser.Scene {
         if (v) this.floatText('Santé !', v.sprite.x, v.sprite.y - 32, '#9ad8f0');
         break;
       }
+      case 'vol': {
+        const v = this.chars.get(`c${e.clientId}`);
+        if (v) this.floatText(`−${formatMoney(e.amount)}`, v.sprite.x, v.sprite.y - 30, '#ff6a6a');
+        break;
+      }
       case 'expulse': {
         const v = this.chars.get(`c${e.clientId}`);
-        if (v) this.floatText('Dehors !', v.sprite.x, v.sprite.y - 32, '#ff8a8a');
+        if (v) this.floatText('Attrapé !', v.sprite.x, v.sprite.y - 32, '#ff8a8a');
         if (e.by === 'patron') vibrate(20);
         break;
       }

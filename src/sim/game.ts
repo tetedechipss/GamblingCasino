@@ -453,6 +453,7 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
       reparations: 0,
       boissons: 0,
       expulsions: 0,
+      vole: 0,
     },
   };
   for (const d of venue.equipementsDepart) s.equipment.push(newEquipment(s.nextUid++, d.id, d.x, d.y, d.rot, 0));
@@ -575,6 +576,7 @@ export function upgradeStaff(s: GameState, c: Content, staffId: string): Result 
 
 /** Le patron se déplace (appelé par l'affichage, avec collisions). */
 export function movePlayer(s: GameState, c: Content, dx: number, dy: number): void {
+  if (s.patronEscorte != null) return; // il traîne un tricheur dehors
   s.player = moveWithCollision(layoutOf(s, c), s.player, dx, dy);
 }
 
@@ -873,6 +875,13 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   const speed = WALK * (npc?.vitesse ?? 1) * modsOf(s, c).vitesseClients;
   const standing = !!cl.seat && cl.seat.index >= STANDING;
   if (npc?.comportement === 'plombier') plumberPass(s, c, cl, ev);
+  if (cl.phase === 'traine') {
+    if (walk(cl, WALK * 0.9, dt)) {
+      removed.add(cl.id);
+      ev.push({ type: 'client-part', clientId: cl.id });
+    }
+    return;
+  }
   if (cl.phase === 'depart' || cl.phase === 'rale') {
     if (walk(cl, speed * 1.1, dt)) {
       removed.add(cl.id);
@@ -932,7 +941,8 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
       }
     }
   }
-  // Un tricheur occupe la place sans rien dépenser.
+  // Un tricheur occupe la place sans rien dépenser… et vole le casino.
+  if (cl.triche) steal(s, c, cl, e, dt, ev);
   const rate = cl.triche ? 0 : seatRate(s, c, e, cl.npcId, standing);
   const cap = pileCap(s, c, e);
   const room = cap - e.pile;
@@ -1043,9 +1053,94 @@ export function expel(s: GameState, c: Content, cl: Client, by: 'patron' | numbe
     s.money += fine;
     ev.push({ type: 'bonus', amount: fine, texte: 'Amende du tricheur' });
   }
-  const line = pick(s, c.texts.expulse);
+  const line = pick(s, c.comportements['tricheur']?.textes?.length ? c.comportements['tricheur'].textes : c.texts.expulse);
   if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
-  leave(s, c, cl);
+  dragOut(s, c, cl, by);
+}
+
+/** Le tricheur est attrapé et traîné jusqu'à la porte par celui qui l'a expulsé. */
+function dragOut(s: GameState, c: Content, cl: Client, by: 'patron' | number): void {
+  const v = venueOf(s, c);
+  if (cl.seat) {
+    // il est tiré de sa place vers la case libre à côté
+    const l = layoutOf(s, c);
+    const reach = reachableFrom(l, l.entrance);
+    const out = seatApproaches(s, c, cl.seat).find(([x, y]) => inReach(l, reach, x, y));
+    if (out) {
+      const p = center(out);
+      cl.x = p.x;
+      cl.y = p.y;
+    }
+  }
+  cl.sit = 0;
+  cl.seat = null;
+  cl.earning = false;
+  cl.phase = 'traine';
+  const p = pathFor(s, c, cl, [entranceCell(v)]);
+  cl.path = [...(p ?? []), doorCell(v)];
+  if (by === 'patron') s.patronEscorte = cl.id;
+  else {
+    const m = s.staff.find((q) => q.uid === by);
+    if (m) {
+      m.escorte = cl.id;
+      m.targetUid = null;
+      m.path = [];
+      m.sit = 0;
+    }
+  }
+}
+
+/** Celui qui traîne le tricheur le tient par le col, juste derrière lui. */
+function followEscort(s: GameState, c: Content): void {
+  const behind = (cl: Client) => {
+    const next = cl.path[0];
+    const t = next ? center(next) : { x: cl.x, y: cl.y + 1 };
+    const dx = t.x - cl.x;
+    const dy = t.y - cl.y;
+    const d = Math.hypot(dx, dy) || 1;
+    // un peu en arrière et sur le côté : on voit qu'il le tient par le col
+    const side = Math.abs(dy) > Math.abs(dx) ? 0.5 : 0.25;
+    return { x: cl.x - (dx / d) * 0.3 - (dy / d) * side, y: cl.y - (dy / d) * 0.3 + (dx / d) * side * 0.5, facing: (dx < 0 ? -1 : 1) as 1 | -1 };
+  };
+  for (const m of s.staff) {
+    if (m.escorte == null) continue;
+    const cl = s.clients.find((q) => q.id === m.escorte && q.phase === 'traine');
+    if (!cl) {
+      m.escorte = null;
+      unstick(layoutOf(s, c), m);
+      continue;
+    }
+    const p = behind(cl);
+    m.x = p.x;
+    m.y = p.y;
+    m.facing = p.facing;
+  }
+  if (s.patronEscorte != null) {
+    const cl = s.clients.find((q) => q.id === s.patronEscorte && q.phase === 'traine');
+    if (!cl) {
+      s.patronEscorte = null;
+      s.player = center(entranceCell(venueOf(s, c)));
+    } else {
+      const p = behind(cl);
+      s.player = { x: p.x, y: p.y };
+    }
+  }
+}
+
+/** Le tricheur assis vole un peu d'argent chaque seconde (jamais sous 0). */
+function steal(s: GameState, c: Content, cl: Client, e: PlacedEquipment, dt: number, ev: SimEvent[]): void {
+  const def = c.equipment[e.defId];
+  const perSecond = (def?.revenuParPlace ?? 0) * venueOf(s, c).multiplicateur * c.regles.tricheur.vol;
+  const taken = Math.min(perSecond * dt, s.money);
+  if (taken <= 0) return;
+  s.money -= taken;
+  s.stats.vole += taken;
+  cl.vol = (cl.vol ?? 0) + taken;
+  // affiché toutes les 3 secondes environ
+  if (cl.vol >= Math.max(1, perSecond * 3)) {
+    ev.push({ type: 'vol', clientId: cl.id, amount: cl.vol });
+    cl.vol = 0;
+  }
 }
 
 /** Tricheur repéré, assis à une place. */
@@ -1274,6 +1369,7 @@ export const PATRON_CLIENT_REACH = 1.3;
 
 function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): void {
   s.patronAction = null;
+  if (s.patronEscorte != null) return;
   // Réparer : il suffit de rester à côté de la machine en panne.
   const broken = s.equipment.find((e) => e.panne && distanceTo(c, e, s.player.x, s.player.y) <= REACH);
   if (broken) {
@@ -1370,6 +1466,7 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
   updateVisits(s, c, dt, ev);
 
   for (const m of s.staff) {
+    if (m.escorte != null) continue; // occupé à traîner un tricheur dehors
     const tache = c.staff[m.id]?.tache;
     if (tache === 'ramasser') updateCashier(s, c, m, dt, ev);
     else if (tache === 'distribuer') updateDealer(s, c, m, dt);
@@ -1381,6 +1478,7 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
   const removed = new Set<number>();
   for (const cl of s.clients) updateClient(s, c, cl, dt, ev, removed);
   if (removed.size) s.clients = s.clients.filter((q) => !removed.has(q.id));
+  followEscort(s, c);
 
   updatePatron(s, c, dt, ev);
   updateFullTables(s, c, dt);

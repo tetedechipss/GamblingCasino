@@ -298,6 +298,8 @@ export interface Regles {
     patienceMult: number;
     /** Temps pour que le patron l'expulse (secondes). */
     dureeExpulsion: number;
+    /** Argent volé au casino par seconde, en multiple du revenu d'une place du jeu où il triche. */
+    vol: number;
   };
   horsLigne: {
     /** Part du revenu ramassé par les caissiers gagnée pendant l'absence (0,5 = 50 %). */
@@ -349,7 +351,8 @@ export interface PlacedEquipment {
 }
 
 /** vers-place : marche vers la table ; installe / leve : petite animation pour s'asseoir / se lever. */
-export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale';
+/** « traine » : tricheur expulsé, traîné jusqu'à la porte par le videur ou le patron. */
+export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale' | 'traine';
 
 export interface Client {
   id: number;
@@ -376,6 +379,8 @@ export interface Client {
   expulsion: number;
   /** Plombier : a déjà réparé une machine pendant cette visite. */
   aRepare?: boolean;
+  /** Tricheur : argent volé pas encore affiché. */
+  vol?: number;
 }
 
 export interface StaffMember {
@@ -390,6 +395,8 @@ export interface StaffMember {
   facing: 1 | -1;
   /** 0 = debout, 1 = assis (croupier à sa table). */
   sit: number;
+  /** Videur : client qu'il traîne dehors. */
+  escorte?: number | null;
 }
 
 /** Progression permanente (gardée en déménageant). */
@@ -428,6 +435,8 @@ export interface GameState {
   playerCollectTimer: number;
   /** Ce que fait le patron en ce moment (réparer, expulser), pour l'affichage. */
   patronAction: { type: 'reparer' | 'expulser'; progress: number } | null;
+  /** Le patron traîne ce client (tricheur) dehors : il ne se commande plus en attendant. */
+  patronEscorte?: number | null;
   nextUid: number;
   spawnTimer: number;
   objectiveIndex: number;
@@ -460,6 +469,8 @@ export interface GameState {
     reparations: number;
     boissons: number;
     expulsions: number;
+    /** Argent volé par les tricheurs. */
+    vole: number;
   };
 }
 
@@ -485,4 +496,6 @@ export type SimEvent =
   | { type: 'repare'; uid: number; by: 'patron' | 'client' | number }
   | { type: 'servi'; clientId: number; by: 'patron' | number }
   | { type: 'expulse'; clientId: number; by: 'patron' | number }
+  /** Un tricheur a volé cette somme (affichage). */
+  | { type: 'vol'; clientId: number; amount: number }
   | { type: 'layout' };

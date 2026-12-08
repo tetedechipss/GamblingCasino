@@ -31,7 +31,7 @@ export const REGLES_PAR_DEFAUT: Regles = {
   qualite: { richesseParEtoile: 0.2 },
   cartes: { poids: { commun: 60, rare: 30, legendaire: 10 }, choix: 3 },
   reputation: { base: 2, unite: 400 },
-  tricheur: { patienceMult: 2.5, dureeExpulsion: 1 },
+  tricheur: { patienceMult: 2.5, dureeExpulsion: 1, vol: 1.5 },
   horsLigne: { part: 0.5, heuresMax: 8, arrierePlanMinutes: 5, lissage: 120 },
 };
 

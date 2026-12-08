@@ -42,8 +42,16 @@
   {
     "id": "tricheur",
     "nom": "Tricheur",
-    "description": "S'assoit et bloque une place sans rien dépenser. Il finit par partir tout seul, mais bien plus tard qu'un client normal. Le videur (ou le patron, en restant à côté de lui) l'expulse.",
-    "joueur": "Bloque une place sans payer. Un videur l'expulse ; toi aussi, en restant un instant à côté de lui.",
-    "actif": true
+    "description": "S'assoit, ne dépense rien et vole le casino (« vol » dans regles.json). Il finit par partir tout seul, mais bien plus tard qu'un client normal. Le videur (ou le patron, en restant à côté de lui) l'expulse.",
+    "joueur": "Bloque une place et vole le casino. Un videur l'expulse ; toi aussi, en restant un instant à côté de lui.",
+    "actif": true,
+    "textes": [
+      "Je vous jure que j'ai pas triché !",
+      "C'est ma vraie moustache !",
+      "Pitié ! J'ai des enfants ! Enfin… un chat.",
+      "Je jouais avec mes propres cartes, c'est tout !",
+      "Erreur judiciaire ! J'appelle mon avocat !",
+      "Lâchez-moi, c'est un costume de location !"
+    ]
   }
 ]
