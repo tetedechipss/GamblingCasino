@@ -11,12 +11,14 @@
   "vitesse": 1,
   "jeuxPreferes": ["machine-a-sous"],
   "comportement": "plombier",
+  "grosseMise": 0.03,
   "repliques": {
     "arrivee": ["C'est ici, l'évier qui fuit ?", "On m'a appelé pour une fuite."],
     "attente": ["Elle fuit où, cette machine ?", "Je facture le déplacement, hein."],
     "depart": ["Bon, l'évier, c'était pas ici.", "Je repasse avec mon devis."],
     "jackpot": ["Ça coule à flots !", "Enfin un tuyau qui rapporte."],
-    "grossePerte": ["Tout est parti dans les canalisations.", "Fuite majeure dans le portefeuille."]
+    "grossePerte": ["Tout est parti dans les canalisations.", "Fuite majeure dans le portefeuille."],
+    "jackpotVoisin": ["Ça fuit de partout, les pièces !", "Il faut une serpillière pour tout ça."]
   },
   "apparence": {
     "tete": "humain",

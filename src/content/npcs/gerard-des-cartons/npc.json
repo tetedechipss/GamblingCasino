@@ -12,12 +12,14 @@
   "jeuxPreferes": ["machine-a-sous"],
   "jeuxExclusifs": true,
   "comportement": "normal",
+  "grosseMise": 0,
   "repliques": {
     "arrivee": ["Il fait plus chaud ici que dehors.", "J’ai trouvé une pièce. Je la rejoue."],
     "attente": ["J’ai tout mon temps. C’est même tout ce que j’ai.", "Je vais faire une sieste en attendant."],
     "depart": ["Je retourne à mon carton.", "Merci pour le chauffage."],
     "jackpot": ["Un carton neuf ! Avec vue !", "Ce soir, c’est sandwich ET dessert."],
-    "grossePerte": ["De rien à moins que rien. Pas de grande différence.", "Bon. Retour à la case carton."]
+    "grossePerte": ["De rien à moins que rien. Pas de grande différence.", "Bon. Retour à la case carton."],
+    "jackpotVoisin": ["Il fera tomber quelques pièces, j'espère.", "Je surveille le sol, au cas où."]
   },
   "apparence": {
     "tete": "humain",

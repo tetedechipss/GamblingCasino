@@ -1203,3 +1203,11 @@ button.bonus-card:focus-visible {
     min-height: 200px;
   }
 }
+
+.stats.risk {
+  color: #ff9a8a;
+}
+
+.stats.gain {
+  color: #8af0a8;
+}

@@ -11,12 +11,14 @@
   "vitesse": 1,
   "jeuxPreferes": ["blackjack"],
   "comportement": "normal",
+  "grosseMise": 0.04,
   "repliques": {
     "arrivee": ["J'ai fait un tableur.", "Statistiquement, je suis là."],
     "attente": ["Retenue de 1…", "Je recompte."],
     "depart": ["Bilan : négatif. Mais formateur !", "Je note ça en frais pro."],
     "jackpot": ["Je vais pouvoir payer mon stage !", "C'est statistiquement improbable, mais je prends."],
-    "grossePerte": ["Je vais devoir refaire mon tableau Excel.", "Ce mois-ci, ce sera pâtes. Sans sauce."]
+    "grossePerte": ["Je vais devoir refaire mon tableau Excel.", "Ce mois-ci, ce sera pâtes. Sans sauce."],
+    "jackpotVoisin": ["Ça ne tombe pas juste, ces comptes.", "Je note : jackpot, colonne débit."]
   },
   "apparence": {
     "format": "simple",

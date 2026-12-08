@@ -11,12 +11,14 @@
   "vitesse": 1,
   "jeuxPreferes": ["roulette", "machine-a-sous"],
   "comportement": "monnaie-bizarre",
+  "grosseMise": 0.08,
   "repliques": {
     "arrivee": ["Salutations, terriens ! C'est ici, le spa ?", "Mon guide disait « cinq étoiles »."],
     "attente": ["Sur ma planète, on joue avec les orteils.", "Vous acceptez les zorgs ?"],
     "depart": ["Je mettrai une bonne note sur Galacto-Avis.", "Bip bip, à l'année-lumière prochaine !"],
     "jackpot": ["Gloubi ! Gloubi ! Gloubi !", "Assez de zorgs pour une nouvelle soucoupe !"],
-    "grossePerte": ["Ma planète va me renier.", "Je vais devoir rentrer à pied. C’est loin."]
+    "grossePerte": ["Ma planète va me renier.", "Je vais devoir rentrer à pied. C’est loin."],
+    "jackpotVoisin": ["Sur ma planète, ça s'appelle du vol.", "Gloubi… pas pour moi."]
   },
   "apparence": {
     "tete": "alien",

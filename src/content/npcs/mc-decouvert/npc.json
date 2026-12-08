@@ -11,12 +11,14 @@
   "vitesse": 1.1,
   "jeuxPreferes": ["machine-a-sous", "blackjack"],
   "comportement": "normal",
+  "grosseMise": 0.08,
   "repliques": {
     "arrivee": ["Yo, j’ai trois euros et des rêves.", "Ma banque m’a bloqué. Je débloque ici."],
     "attente": ["J’enregistre une story en attendant.", "Mon compte est dans le rouge, comme mon flow."],
     "depart": ["MC Découvert, à découvert !", "On se capte."],
     "jackpot": ["Je repasse au vert ! Je repasse au vert !", "Je vais pouvoir payer le studio !"],
-    "grossePerte": ["Ma banque va m’écrire une lettre. Encore.", "Ça, c’est le titre de mon prochain morceau."]
+    "grossePerte": ["Ma banque va m’écrire une lettre. Encore.", "Ça, c’est le titre de mon prochain morceau."],
+    "jackpotVoisin": ["Yo, j'aurais dû miser là, frérot.", "Mon banquier va pleurer. Encore."]
   },
   "apparence": {
     "tete": "humain",

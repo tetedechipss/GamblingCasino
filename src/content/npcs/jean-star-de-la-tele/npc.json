@@ -11,12 +11,14 @@
   "vitesse": 1,
   "jeuxPreferes": ["roulette"],
   "comportement": "normal",
+  "grosseMise": 0.15,
   "repliques": {
     "arrivee": ["Vous me reconnaissez ? Si, si, vous me reconnaissez.", "Bonsoiiiir la France !"],
     "attente": ["On reprend après la pub !", "En 1994, on ne me faisait pas attendre."],
     "depart": ["C’était Jean, et à la semaine prochaine !", "À vous les studios !"],
     "jackpot": ["ET C’EST GAGNÉ !", "Applaudissements, s’il vous plaît !"],
-    "grossePerte": ["Coupez ! On la refait.", "Ça, ça ne passera pas à l’antenne."]
+    "grossePerte": ["Coupez ! On la refait.", "Ça, ça ne passera pas à l’antenne."],
+    "jackpotVoisin": ["Dans mon émission, c'était moi qui gagnais !", "Applaudissez ! Mais pas trop."]
   },
   "apparence": {
     "tete": "humain",

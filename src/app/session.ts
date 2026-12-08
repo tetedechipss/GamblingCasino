@@ -139,7 +139,15 @@ export class Session {
         if (npc) this.toast(`Nouveau client : ${npc.nom} ! Il rejoint ta collection (menu Clients).`, 'succes');
         this.discovered.update((l) => (l.includes(e.npcId) ? l : [...l, e.npcId]));
       } else if (e.type === 'carte-offre') {
-        this.toast('Paquet de cartes gagné ! Ouvre-le (menu Cartes).', 'succes');
+        this.toast('Paquet de cartes gagné ! Ouvre-le (menu Cartes).', 'succes');      } else if (e.type === 'jackpot') {
+        const cl = this.state.clients.find((q) => q.id === e.clientId);
+        const nom = (cl && this.content.npcs[cl.npcId]?.nom) ?? 'Un client';
+        const jeu = this.content.equipment[this.state.equipment.find((q) => q.uid === e.uid)?.defId ?? '']?.nom ?? 'un jeu';
+        this.toast(`JACKPOT ! ${nom} gagne à « ${jeu} » : le casino paie ${formatMoney(e.amount)}.`, 'erreur');
+      } else if (e.type === 'grosse-mise') {
+        const cl = this.state.clients.find((q) => q.id === e.clientId);
+        const nom = (cl && this.content.npcs[cl.npcId]?.nom) ?? 'Un client';
+        this.toast(`Grosse mise ! ${nom} a tout misé… et tout perdu : +${formatMoney(e.amount)} pour le casino.`, 'succes');
       }
     }
     for (const l of this.listeners) l(ev);

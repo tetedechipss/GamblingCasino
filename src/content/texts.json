@@ -6,5 +6,7 @@
   "panne": ["Elle a avalé ma pièce !", "Y a de la fumée, c'est normal ?", "Ça clignote plus, patron !", "Elle fait « bzzzt » et puis plus rien."],
   "soif": ["Je boirais bien un truc…", "On peut avoir à boire ici ?", "J'ai la gorge sèche, patron !", "Un verre et je reste !"],
   "merciBoisson": ["Ah, ça fait du bien !", "Merci chef !", "Je reste encore un peu, alors.", "Glouglou !"],
-  "expulse": ["Je… je ne connais pas ce monsieur à moustache !", "Lâchez-moi, je suis innocent ! Enfin, presque.", "Ma moustache ! Rendez-moi ma moustache !"]
+  "expulse": ["Je… je ne connais pas ce monsieur à moustache !", "Lâchez-moi, je suis innocent ! Enfin, presque.", "Ma moustache ! Rendez-moi ma moustache !"],
+  "jackpotVoisin": ["Le prochain jackpot sera pour moi !", "Elle est chaude, cette machine…", "Pourquoi lui et pas moi ?!", "J'étais assis là hier !", "Bravo… (grrr)", "C'est truqué ! Dans le bon sens !"],
+  "criPatron": ["BWAAAAAAAAH !", "NOOOOOOOON !", "MON ARGEEEENT !", "BWAAAH ! BWAAAH !"]
 }

@@ -12,12 +12,14 @@
   "jeuxPreferes": ["machine-a-sous"],
   "jeuxExclusifs": true,
   "comportement": "normal",
+  "grosseMise": 0.06,
   "repliques": {
     "arrivee": ["J’ai un algorithme infaillible.", "Statistiquement, c’est mon jour."],
     "attente": ["Je profite de l’attente pour optimiser mon code.", "Latence inacceptable."],
     "depart": ["Je vais patcher mon algorithme.", "GG. Enfin, pas vraiment."],
     "jackpot": ["MON ALGORITHME MARCHE !", "Je le savais ! Je vais le publier !"],
-    "grossePerte": ["Erreur 404 : argent introuvable.", "C’était un bug. Forcément un bug."]
+    "grossePerte": ["Erreur 404 : argent introuvable.", "C’était un bug. Forcément un bug."],
+    "jackpotVoisin": ["Impossible, mon algorithme disait MOI.", "Je recalcule… le prochain est pour moi."]
   },
   "apparence": {
     "tete": "humain",

@@ -11,12 +11,14 @@
   "vitesse": 0.7,
   "jeuxPreferes": ["roulette", "blackjack"],
   "comportement": "normal",
+  "grosseMise": 0.25,
   "repliques": {
     "arrivee": ["Je viens en ami. Pour l’instant.", "Joli casino. Ce serait dommage qu’il lui arrive quelque chose."],
     "attente": ["Je n’aime pas attendre.", "Mes amis non plus n’aiment pas attendre."],
     "depart": ["Je te ferai une offre que tu ne pourras pas oublier.", "On se reverra."],
     "jackpot": ["Évidemment.", "La chance sait qui je suis."],
-    "grossePerte": ["Qui a réglé cette roulette ?", "Je vais demander à mes cousins de vérifier ça."]
+    "grossePerte": ["Qui a réglé cette roulette ?", "Je vais demander à mes cousins de vérifier ça."],
+    "jackpotVoisin": ["Quelqu'un va devoir m'expliquer ça.", "Notez son nom."]
   },
   "apparence": {
     "tete": "humain",

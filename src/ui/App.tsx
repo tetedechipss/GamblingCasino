@@ -232,6 +232,12 @@ function Shop({ session }: { session: Session }) {
                   {owned > 0 && <> · possédé : {owned}</>}
                 </p>
               )}
+              {d.jackpot && (
+                <p class="stats risk" data-testid={`jackpot-${d.id}`}>
+                  🎰 Risque de jackpot : {pctText(d.jackpot.chance)} par minute de jeu de chaque client · le casino paie{' '}
+                  {formatMoney(d.jackpot.montant * G.venueOf(s, c).multiplicateur)}
+                </p>
+              )}
             </div>
             <button class={`buy ${can ? '' : 'disabled'}`} onClick={() => session.startPlacing(d.id)} data-testid={`buy-${d.id}`}>
               {formatMoney(price)}
@@ -243,6 +249,9 @@ function Shop({ session }: { session: Session }) {
     <Panel title="Boutique" onClose={() => session.panel.set('none')}>
       {items.filter((d) => d.categorie !== 'deco').map(card)}
       <p class="hint">Après l'achat, touche la salle pour choisir l'emplacement, puis « Poser ».</p>
+      <p class="hint">
+        Jackpot : un client gagne gros et le casino paie (jamais en dessous de 0 $). Ça n'arrive que quand tu joues, jamais pendant ton absence.
+      </p>
       <h3>Décoration</h3>
       <p class="hint">
         La décoration fait venir du monde, rend les clients plus patients et monte les étoiles. En mode Aménager, les effets s'affichent au-dessus
@@ -399,6 +408,16 @@ function Collection({ session }: { session: Session }) {
                       {n.jeuxExclusifs ? 'Ne joue qu’à' : 'Adore'} : {n.jeuxPreferes.map(gameName).join(', ')}
                     </p>
                   )}
+                  <p class={`stats ${n.grosseMise > 0 ? 'gain' : 'dim'}`}>
+                    {n.grosseMise > 0 ? (
+                      <>
+                        💰 Grosse mise : {pctText(n.grosseMise)} de ses visites · +{formatMoney(n.budget * G.venueOf(s, c).multiplicateur * c.regles.grosseMise.multBudget)}{' '}
+                        pour le casino
+                      </>
+                    ) : (
+                      'Ne mise jamais gros.'
+                    )}
+                  </p>
                   {special?.actif && special.joueur && <p class="stats special">{special.joueur}</p>}
                   <p class="stats dim">
                     Venu {seen} fois
@@ -437,6 +456,13 @@ function CardTile({ card, onPick }: { card: CarteDef; onPick?: () => void }) {
 }
 
 /** Nombre de paquets de cartes à ouvrir. */
+/** Pourcentage lisible : 3 %, 0,6 %, 25 %. */
+function pctText(part: number): string {
+  const v = part * 100;
+  const r = v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
+  return `${String(r).replace('.', ',')} %`;
+}
+
 export function packsToOpen(session: Session): number {
   const s = session.state;
   return s.offreCartes ? 1 + s.cartesEnAttente : 0;

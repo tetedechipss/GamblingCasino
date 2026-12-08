@@ -70,7 +70,8 @@ Les parties existantes ne cassent pas : il disparaît simplement du jeu.
 | Jeux | `jeuxPreferes` | ses jeux : `blackjack`, `machine-a-sous`, `roulette`. Liste vide = il joue à tout | `["machine-a-sous"]` |
 | Seulement ces jeux | `jeuxExclusifs` | `true` = il ne joue **qu'à** ces jeux (s'il n'y en a aucun dans le casino, il ne vient pas) ; `false` = de préférence, sinon ailleurs | `true` |
 | Comportement | `comportement` | effet spécial, voir plus bas | `"normal"` |
-| Répliques | `repliques` | phrases des bulles : `arrivee`, `attente`, `depart`, `jackpot` (gros gain), `grossePerte` (très grosse perte). Les deux dernières serviront aux événements de la phase 3 | voir les clients existants |
+| Grosse mise | `grosseMise` | chance (de 0 à 1) qu'il mise énormément pendant une visite et perde tout : le casino gagne son budget ×6. Affichée dans la collection. 0 = jamais (un clochard), 0,3 = souvent (un cheikh) | `0.05` |
+| Répliques | `repliques` | phrases des bulles : `arrivee`, `attente`, `depart`, `jackpot` (il gagne le jackpot), `grossePerte` (sa grosse mise est perdue), `jackpotVoisin` (un autre client gagne le jackpot ; vide = phrases communes de `texts.json`) | voir les clients existants |
 | (Composer) | `apparence` | la composition faite dans l'atelier, pour pouvoir la retoucher. Le jeu l'ignore. | |
 
 Attention : dans la cave, la clientèle a **1 étoile** au maximum. Un client à 2 étoiles minimum, ou qui n'a pas la salle 1 cochée, ne viendra qu'après le déménagement vers l'arrière-salle (salle 2).

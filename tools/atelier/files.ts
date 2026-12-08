@@ -84,6 +84,7 @@ const KEY_ORDER = [
   'jeuxPreferes',
   'jeuxExclusifs',
   'comportement',
+  'grosseMise',
   'repliques',
   'apparence',
 ];

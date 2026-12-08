@@ -454,6 +454,10 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
       boissons: 0,
       expulsions: 0,
       vole: 0,
+      jackpots: 0,
+      nbJackpots: 0,
+      grossesMises: 0,
+      nbGrossesMises: 0,
     },
   };
   for (const d of venue.equipementsDepart) s.equipment.push(newEquipment(s.nextUid++, d.id, d.x, d.y, d.rot, 0));
@@ -768,6 +772,10 @@ function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: string):
   if (npc.comportement === 'tricheur' && comportementActif(c, 'tricheur')) {
     cl.triche = true;
     cl.patience *= c.regles.tricheur.patienceMult;
+  } else if (npc.grosseMise > 0 && random(s) < npc.grosseMise) {
+    // cette fois, il va miser énormément (et perdre)
+    const [a, b] = c.regles.grosseMise.apres;
+    cl.miseDans = randRange(s, a, b);
   }
   s.clients.push(cl);
   if (!s.seen[npc.id]) ev.push({ type: 'nouveau-client', npcId: npc.id });
@@ -931,6 +939,23 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   }
   // phase « joue » : assis à la table
   faceTable(c, cl, e);
+  if (cl.regarde) {
+    // il se retourne vers le gagnant du jackpot
+    cl.facing = cl.regarde.x < cl.x ? -1 : 1;
+    cl.regarde.reste -= dt;
+    if (cl.regarde.reste <= 0) delete cl.regarde;
+  }
+  if (cl.fete) {
+    // jackpot : il ramasse ses pièces ; grosse mise : il se lamente. Puis il s'en va.
+    cl.earning = false;
+    cl.fete.reste -= dt;
+    if (cl.fete.reste <= 0) {
+      delete cl.fete;
+      s.stats.clientsServed++;
+      leave(s, c, cl);
+    }
+    return;
+  }
   if (!cl.triche && !cl.assoiffe) {
     cl.soif -= dt;
     if (cl.soif <= 0) {
@@ -955,6 +980,18 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     incomeThisTick += amount;
     cl.earning = true;
     wearOut(s, c, e, dt, ev);
+    if (cl.miseDans !== undefined) {
+      cl.miseDans -= dt;
+      if (cl.miseDans <= 0) {
+        bigBet(s, c, cl, e, npc, ev);
+        return;
+      }
+    }
+    const jp = c.equipment[e.defId]?.jackpot;
+    if (jp && random(s) < (dt * jp.chance) / 60 && jackpotPossible(s, c)) {
+      jackpot(s, c, cl, e, npc, ev);
+      return;
+    }
     if (e.pile >= cap - 1e-9) {
       e.pile = cap;
       ev.push({ type: 'pile-full', uid: e.uid });
@@ -1141,6 +1178,64 @@ function steal(s: GameState, c: Content, cl: Client, e: PlacedEquipment, dt: num
     ev.push({ type: 'vol', clientId: cl.id, amount: cl.vol });
     cl.vol = 0;
   }
+}
+
+// ---------- Jackpots et grosses mises (jamais pendant l'absence : la simulation ne tourne pas) ----------
+
+function jackpotPossible(s: GameState, c: Content): boolean {
+  if (s.stats.totalEarned < c.regles.jackpot.apresGains * venueOf(s, c).multiplicateur) return false;
+  return !s.clients.some((q) => q.fete?.type === 'jackpot');
+}
+
+/** Un client gagne le jackpot : le casino paie (l'argent ne descend jamais sous 0). */
+export function jackpot(s: GameState, c: Content, cl: Client, e: PlacedEquipment, npc: NpcDef, ev: SimEvent[]): void {
+  const def = c.equipment[e.defId];
+  if (!def?.jackpot) return;
+  const montant = def.jackpot.montant * venueOf(s, c).multiplicateur;
+  const paid = Math.min(montant, s.money);
+  s.money -= paid;
+  s.stats.jackpots += paid;
+  s.stats.nbJackpots++;
+  const duree = c.regles.jackpot.ramassage;
+  cl.fete = { type: 'jackpot', reste: duree };
+  cl.earning = false;
+  delete cl.miseDans;
+  ev.push({
+    type: 'jackpot',
+    clientId: cl.id,
+    uid: e.uid,
+    amount: paid,
+    montant,
+    machine: def.categorie === 'machine',
+    cri: pick(s, c.texts.criPatron) ?? 'BWAAAH !',
+  });
+  const line = pick(s, npc.repliques.jackpot);
+  if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
+  // Toute la salle se retourne ; quelques-uns le disent tout haut.
+  const autres = s.clients.filter((q) => q.id !== cl.id && q.phase === 'joue');
+  for (const q of autres) q.regarde = { x: cl.x, reste: duree };
+  for (let i = 0; i < c.regles.jackpot.voisinsQuiParlent && autres.length; i++) {
+    const q = autres.splice(Math.floor(random(s) * autres.length), 1)[0]!;
+    const own = c.npcs[q.npcId]?.repliques.jackpotVoisin ?? [];
+    const text = pick(s, own.length ? own : c.texts.jackpotVoisin);
+    if (text) ev.push({ type: 'say', clientId: q.id, text, mood: 'normal' });
+  }
+}
+
+/** Un client mise énormément… et perd : le casino gagne gros. */
+export function bigBet(s: GameState, c: Content, cl: Client, e: PlacedEquipment, npc: NpcDef, ev: SimEvent[]): void {
+  const amount = npc.budget * venueOf(s, c).multiplicateur * c.regles.grosseMise.multBudget;
+  s.money += amount;
+  s.stats.totalEarned += amount;
+  s.stats.grossesMises += amount;
+  s.stats.nbGrossesMises++;
+  delete cl.miseDans;
+  cl.budget = 0;
+  cl.earning = false;
+  cl.fete = { type: 'grosse-mise', reste: c.regles.grosseMise.duree };
+  ev.push({ type: 'grosse-mise', clientId: cl.id, uid: e.uid, amount });
+  const line = pick(s, npc.repliques.grossePerte);
+  if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
 }
 
 /** Tricheur repéré, assis à une place. */

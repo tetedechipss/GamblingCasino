@@ -11,12 +11,14 @@
   "vitesse": 1.1,
   "jeuxPreferes": [],
   "comportement": "normal",
+  "grosseMise": 0.15,
   "repliques": {
     "arrivee": ["Juste une partie, et après je rentre.", "Si ma femme appelle, je suis à la boulangerie."],
     "attente": ["La boulangerie ferme dans dix minutes…", "Mon téléphone vibre. Je ne regarde pas."],
     "depart": ["Bon, il me faut du pain, quelque part.", "Je dirai qu’il y avait la queue."],
     "jackpot": ["Les vacances au camping sont sauvées !", "Je rapporte DEUX baguettes !"],
-    "grossePerte": ["Je vais dire que je me suis fait voler.", "Pas de vacances cette année, les enfants."]
+    "grossePerte": ["Je vais dire que je me suis fait voler.", "Pas de vacances cette année, les enfants."],
+    "jackpotVoisin": ["Le prochain jackpot sera pour moi !", "Avec ça, on partait à la mer…"]
   },
   "apparence": {
     "tete": "humain",

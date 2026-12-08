@@ -11,12 +11,14 @@
   "vitesse": 1.1,
   "jeuxPreferes": ["machine-a-sous"],
   "comportement": "normal",
+  "grosseMise": 0.01,
   "repliques": {
     "arrivee": ["On devait réviser, mais bon.", "C’est pour un exposé de statistiques."],
     "attente": ["On a partiel demain…", "Qui a les nouilles instantanées ?"],
     "depart": ["On révise demain. Promis.", "Le loyer attendra."],
     "jackpot": ["On paye le loyer ! Ou une fête. Plutôt une fête.", "Nouilles instantanées DE LUXE ce soir !"],
-    "grossePerte": ["On mangera des pâtes jusqu’en juin.", "Ça, c’est la partie « exemple à ne pas suivre » de l’exposé."]
+    "grossePerte": ["On mangera des pâtes jusqu’en juin.", "Ça, c’est la partie « exemple à ne pas suivre » de l’exposé."],
+    "jackpotVoisin": ["Avec ça, on paye trois ans de loyer !", "Tu nous invites au resto U ?"]
   },
   "apparence": {
     "tete": "humain",

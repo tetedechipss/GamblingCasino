@@ -11,12 +11,14 @@
   "vitesse": 1.1,
   "jeuxPreferes": ["machine-a-sous", "blackjack"],
   "comportement": "normal",
+  "grosseMise": 0.05,
   "repliques": {
     "arrivee": ["Ce casino tourne à combien d’images par seconde ?", "Salut. J’ai pas dormi, c’est normal."],
     "attente": ["Je speedrunne la file d’attente.", "File d’attente en lag."],
     "depart": ["Déconnexion.", "Sauvegarde et quitte."],
     "jackpot": ["NEW HIGH SCORE !", "Je m’achète une carte graphique !"],
-    "grossePerte": ["Game over.", "Je relance la partie… demain."]
+    "grossePerte": ["Game over.", "Je relance la partie… demain."],
+    "jackpotVoisin": ["Il a hacké la machine. Moi j'aurais fait mieux.", "Le prochain, je l'overclocke."]
   },
   "apparence": {
     "tete": "humain",

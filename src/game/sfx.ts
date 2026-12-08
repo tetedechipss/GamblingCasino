@@ -61,6 +61,23 @@ export const sfx = {
     [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.18, 'triangle', 0.07, 0.85 + i * 0.07));
     tone(2637, 0.4, 'sine', 0.04, 1.25);
   },
+  /** Jackpot : sonnerie de machine à sous qui s'emballe. */
+  jackpot(): void {
+    for (let i = 0; i < 10; i++) tone(i % 2 ? 1319 : 1047, 0.09, 'square', 0.045, i * 0.09);
+    for (let i = 0; i < 14; i++) tone(2000 + Math.random() * 1500, 0.05, 'sine', 0.03, 0.2 + i * 0.1);
+  },
+  /** Le patron hurle (« BWAAAAH ! ») : une voix qui monte, tremble et s'écroule. */
+  cri(): void {
+    tone(220, 0.35, 'sawtooth', 0.06, 0.15, 520);
+    for (let i = 0; i < 8; i++) tone(520 + (i % 2) * 60, 0.12, 'sawtooth', 0.05, 0.5 + i * 0.1);
+    tone(520, 0.6, 'sawtooth', 0.05, 1.3, 110);
+  },
+  /** Grosse mise perdue par un client : tiroir-caisse. */
+  grosseMise(): void {
+    tone(1568, 0.06, 'square', 0.05);
+    tone(2093, 0.3, 'square', 0.05, 0.06);
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.12, 'triangle', 0.07, 0.2 + i * 0.08));
+  },
   /** Carte choisie. */
   card(): void {
     tone(659, 0.1, 'triangle', 0.08);

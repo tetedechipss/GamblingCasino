@@ -11,12 +11,14 @@
   "vitesse": 1,
   "jeuxPreferes": ["blackjack", "roulette"],
   "comportement": "amene-ami",
+  "grosseMise": 0.08,
   "repliques": {
     "arrivee": ["VROOOM. Pardon, l’habitude.", "J’ai garé ma moto dans l’escalier."],
     "attente": ["Je fais pas la queue, moi. Sauf aujourd’hui.", "Ma moto va avoir froid."],
     "depart": ["La route m’appelle.", "Je rentre. Trois pays, c’est long."],
     "jackpot": ["Je m’achète un deuxième guidon !", "YEEEHAAA !"],
-    "grossePerte": ["Je vais devoir vendre une roue.", "Je rentrerai en trottinette."]
+    "grossePerte": ["Je vais devoir vendre une roue.", "Je rentrerai en trottinette."],
+    "jackpotVoisin": ["Le prochain, c'est pour ma bécane !", "Vroum ! Ça va être mon tour."]
   },
   "apparence": {
     "tete": "humain",

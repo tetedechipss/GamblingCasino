@@ -11,12 +11,14 @@
   "vitesse": 0.8,
   "jeuxPreferes": ["roulette", "blackjack"],
   "comportement": "normal",
+  "grosseMise": 0.3,
   "repliques": {
     "arrivee": ["Charmant. Combien pour l’ensemble ?", "Mon jet attend. Il a l’habitude."],
     "attente": ["Je pourrais acheter la file d’attente.", "On m’a dit que c’était le meilleur casino. On verra."],
     "depart": ["Je reviendrai. Peut-être avec le casino d’en face.", "Merci pour l’accueil, mon ami."],
     "jackpot": ["Excellent ! Champagne pour toute la salle !", "Je vais offrir un stade à mon cousin."],
-    "grossePerte": ["Ce n’est rien. J’ai d’autres puits.", "Mon conseiller va froncer un sourcil."]
+    "grossePerte": ["Ce n’est rien. J’ai d’autres puits.", "Mon conseiller va froncer un sourcil."],
+    "jackpotVoisin": ["Je vais racheter cette machine. Et le monsieur.", "Charmant. Combien pour qu'il me la donne ?"]
   },
   "apparence": {
     "tete": "humain",

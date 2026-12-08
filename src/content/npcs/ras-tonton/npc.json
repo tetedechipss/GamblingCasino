@@ -11,12 +11,14 @@
   "vitesse": 0.7,
   "jeuxPreferes": ["roulette", "machine-a-sous"],
   "comportement": "normal",
+  "grosseMise": 0.04,
   "repliques": {
     "arrivee": ["Paix et amour, mon frère.", "Tranquille… tranquille…"],
     "attente": ["Pas de stress. Jamais de stress.", "Je vais jouer un petit morceau en attendant."],
     "depart": ["One love, la cave.", "Je reviens quand le soleil se couche."],
     "jackpot": ["Jah est généreux ce soir !", "Une tournée de bonnes vibrations pour tout le monde !"],
-    "grossePerte": ["L’argent ne fait pas le bonheur, mon frère.", "Pas grave. J’ai encore ma guitare."]
+    "grossePerte": ["L’argent ne fait pas le bonheur, mon frère.", "Pas grave. J’ai encore ma guitare."],
+    "jackpotVoisin": ["Je vais lui écrire une chanson. Triste.", "Le prochain est pour moi, c'est écrit."]
   },
   "apparence": {
     "tete": "humain",

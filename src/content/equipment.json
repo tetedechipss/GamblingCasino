@@ -12,6 +12,7 @@
     "croupier": [3, 0.5],
     "lieux": ["cave", "arriere-salle"],
     "image": "blackjack.png",
+    "jackpot": {"chance": 0.01, "montant": 120},
     "prestige": 1,
     "placesEnPlus": [[0.35, 3.3], [5.65, 3.3]]
   },
@@ -28,6 +29,7 @@
     "places": [[1, 1.4]],
     "lieux": ["cave", "arriere-salle"],
     "imagesParRotation": ["machine-a-sous_0.png", "machine-a-sous_1.png", "machine-a-sous_2.png", "machine-a-sous_3.png"],
+    "jackpot": {"chance": 0.03, "montant": 60},
     "prestige": 1,
     "groupe": {"min": 3, "revenu": 0.15}
   },
@@ -44,6 +46,7 @@
     "croupier": [2, 0.5],
     "lieux": ["cave", "arriere-salle"],
     "image": "roulette.png",
+    "jackpot": {"chance": 0.02, "montant": 400},
     "prestige": 1.5,
     "placesEnPlus": [[0.35, 3], [7.65, 3]]
   },
@@ -61,6 +64,7 @@
     "croupier": [4, 0.5],
     "lieux": ["arriere-salle"],
     "image": "poker.png",
+    "jackpot": {"chance": 0.006, "montant": 1500},
     "prestige": 2
   },
   {
@@ -77,6 +81,7 @@
     "croupier": [5, 0.5],
     "lieux": ["arriere-salle"],
     "image": "craps.png",
+    "jackpot": {"chance": 0.02, "montant": 2500},
     "prestige": 2.5
   },
   {

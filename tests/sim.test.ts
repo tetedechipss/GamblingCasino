@@ -449,6 +449,90 @@ describe('pannes, boissons et tricheurs', () => {
   });
 });
 
+describe('jackpots et grosses mises', () => {
+  /** Contenu avec un seul client et un blackjack au jackpot très fréquent. */
+  function avec(npcId: string, chance: number, grosseMise?: number): Content {
+    const bj = c.equipment['blackjack']!;
+    const npc = c.npcs[npcId]!;
+    return {
+      ...c,
+      equipment: { ...c.equipment, blackjack: { ...bj, jackpot: { chance, montant: 120 } } },
+      npcs: { [npcId]: grosseMise === undefined ? npc : { ...npc, grosseMise } },
+    };
+  }
+  function jusquA(s: GameState, cc: Content, type: SimEvent['type'], max = 6000): SimEvent | undefined {
+    for (let i = 0; i < max; i++) for (const e of step(s, cc)) if (e.type === type) return e;
+    return undefined;
+  }
+  it('jackpot : le casino paie, tout le monde se retourne, le gagnant ramasse puis s’en va', () => {
+    const cc = avec('stagiaire-comptable', 0);
+    const s = newGame();
+    patronDeals(s);
+    s.stats.totalEarned = 1000;
+    for (let i = 0; i < 6000 && s.clients.filter((q) => q.phase === 'joue').length < 2; i++) step(s, cc);
+    expect(s.clients.filter((q) => q.phase === 'joue').length).toBeGreaterThanOrEqual(2);
+    cc.equipment['blackjack']!.jackpot!.chance = 2000; // presque à coup sûr au prochain pas
+    s.money = 500;
+    const ev = jusquA(s, cc, 'jackpot', 50);
+    expect(ev?.type).toBe('jackpot');
+    if (ev?.type !== 'jackpot') return;
+    expect(ev.amount).toBe(120);
+    expect(s.money).toBeLessThanOrEqual(500 - 120 + 5);
+    expect(s.stats.nbJackpots).toBe(1);
+    const gagnant = s.clients.find((q) => q.id === ev.clientId)!;
+    expect(gagnant.fete?.type).toBe('jackpot');
+    const autre = s.clients.find((q) => q.id !== gagnant.id && q.phase === 'joue')!;
+    expect(autre.regarde).toBeDefined();
+    expect(autre.facing).toBe(gagnant.x < autre.x ? -1 : 1);
+    // un seul jackpot à la fois
+    advance(s, cc, 1);
+    expect(s.stats.nbJackpots).toBe(1);
+    advance(s, cc, c.regles.jackpot.ramassage);
+    expect(gagnant.fete).toBeUndefined();
+    expect(['leve', 'depart']).toContain(gagnant.phase);
+  });
+  it('jackpot plus gros que la caisse : l’argent tombe à 0, jamais en dessous', () => {
+    const cc = avec('stagiaire-comptable', 2000);
+    const s = newGame();
+    patronDeals(s);
+    s.stats.totalEarned = 1000;
+    s.money = 30;
+    const ev = jusquA(s, cc, 'jackpot');
+    expect(ev?.type === 'jackpot' && ev.amount).toBeLessThanOrEqual(31);
+    expect(s.money).toBeGreaterThanOrEqual(0);
+    expect(s.money).toBeLessThan(2);
+  });
+  it('pas de jackpot au tout début de la partie', () => {
+    const cc = avec('stagiaire-comptable', 2000);
+    const s = newGame();
+    patronDeals(s);
+    s.money = 1000;
+    advance(s, cc, 20);
+    expect(s.stats.totalEarned).toBeLessThan(c.regles.jackpot.apresGains);
+    expect(s.stats.nbJackpots).toBe(0);
+  });
+  it('grosse mise : le client perd gros, le casino gagne budget × multBudget', () => {
+    const cc = avec('papa-decouvert', 0, 1);
+    const s = newGame();
+    patronDeals(s);
+    const ev = jusquA(s, cc, 'grosse-mise');
+    expect(ev?.type).toBe('grosse-mise');
+    if (ev?.type !== 'grosse-mise') return;
+    expect(ev.amount).toBe(c.npcs['papa-decouvert']!.budget * c.regles.grosseMise.multBudget);
+    expect(s.stats.grossesMises).toBe(ev.amount);
+    expect(s.clients.find((q) => q.id === ev.clientId)?.fete?.type).toBe('grosse-mise');
+  });
+  it('certains clients ne misent jamais gros (Gérard des cartons)', () => {
+    expect(c.npcs['gerard-des-cartons']!.grosseMise).toBe(0);
+    expect(c.npcs['cheikh-al-fortuna']!.grosseMise).toBeGreaterThan(c.npcs['papa-decouvert']!.grosseMise);
+    const cc = avec('gerard-des-cartons', 0);
+    const s = newGame();
+    patronDeals(s);
+    advance(s, cc, 300);
+    expect(s.stats.nbGrossesMises).toBe(0);
+  });
+});
+
 describe('format des nombres', () => {
   it('écrit les grands nombres à la française', () => {
     expect(formatNumber(2.56)).toBe('2,5');

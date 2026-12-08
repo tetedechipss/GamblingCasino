@@ -11,12 +11,14 @@
   "vitesse": 0.6,
   "jeuxPreferes": ["machine-a-sous"],
   "comportement": "normal",
+  "grosseMise": 0.03,
   "repliques": {
     "arrivee": ["Wooow… les lumières, mec.", "C’est quel jour, aujourd’hui ?"],
     "attente": ["J’attends depuis… genre… toujours ?", "Les murs respirent, c’est normal ?"],
     "depart": ["Je crois que je suis déjà parti.", "Ciao, les couleurs."],
     "jackpot": ["La machine m’a dit que je l’aimais !", "Trop de lumières… trop de lumières !"],
-    "grossePerte": ["L’argent, c’est juste une idée, mec.", "J’avais de l’argent ? Ah bon ?"]
+    "grossePerte": ["L’argent, c’est juste une idée, mec.", "J’avais de l’argent ? Ah bon ?"],
+    "jackpotVoisin": ["La machine m'avait dit que c'était mon tour…", "Ding… ding… pourquoi pas moi ?"]
   },
   "apparence": {
     "tete": "humain",

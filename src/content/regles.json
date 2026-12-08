@@ -8,6 +8,8 @@
     "choix": 3
   },
   "tricheur": {"patienceMult": 2.5, "dureeExpulsion": 1, "vol": 1.5},
+  "jackpot": {"apresGains": 150, "ramassage": 3, "voisinsQuiParlent": 3},
+  "grosseMise": {"multBudget": 6, "apres": [3, 10], "duree": 3},
   "reputation": {"base": 2, "unite": 400},
   "horsLigne": {"part": 0.5, "heuresMax": 8, "arrierePlanMinutes": 5, "lissage": 120}
 }

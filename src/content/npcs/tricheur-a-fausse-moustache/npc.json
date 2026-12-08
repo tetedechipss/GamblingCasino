@@ -11,12 +11,14 @@
   "vitesse": 1.1,
   "jeuxPreferes": ["blackjack"],
   "comportement": "tricheur",
+  "grosseMise": 0,
   "repliques": {
     "arrivee": ["Bonjour, je suis… quelqu'un d'autre.", "Cette moustache est 100 % naturelle."],
     "attente": ["Personne ne regarde ? Parfait.", "J'ai un as dans… non, rien."],
     "depart": ["La moustache se décolle, je file !", "On ne m'a jamais vu ici."],
     "jackpot": ["Gagné honnêtement ! Si si.", "Pas besoin de tricher, aujourd’hui."],
-    "grossePerte": ["Même en trichant, j’ai perdu ?!", "Ma moustache se décolle de honte."]
+    "grossePerte": ["Même en trichant, j’ai perdu ?!", "Ma moustache se décolle de honte."],
+    "jackpotVoisin": ["Comment il a fait ?! Il triche, c'est sûr.", "Je… je n'ai rien vu."]
   },
   "apparence": {
     "tete": "humain",

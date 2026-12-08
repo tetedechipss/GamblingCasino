@@ -32,6 +32,8 @@ export const REGLES_PAR_DEFAUT: Regles = {
   cartes: { poids: { commun: 60, rare: 30, legendaire: 10 }, choix: 3 },
   reputation: { base: 2, unite: 400 },
   tricheur: { patienceMult: 2.5, dureeExpulsion: 1, vol: 1.5 },
+  jackpot: { apresGains: 150, ramassage: 3, voisinsQuiParlent: 3 },
+  grosseMise: { multBudget: 6, apres: [3, 10], duree: 3 },
   horsLigne: { part: 0.5, heuresMax: 8, arrierePlanMinutes: 5, lissage: 120 },
 };
 
@@ -125,12 +127,14 @@ export function validateNpc(raw: RawNpc): { npc: NpcDef | null; errors: string[]
     jeuxPreferes: jeux ?? [],
     jeuxExclusifs: j['jeuxExclusifs'] === true,
     comportement: typeof j['comportement'] === 'string' ? j['comportement'] : 'normal',
+    grosseMise: num('grosseMise', 0, 1, 0),
     repliques: {
       arrivee: lines('arrivee'),
       attente: lines('attente'),
       depart: lines('depart'),
       jackpot: lines('jackpot'),
       grossePerte: lines('grossePerte'),
+      jackpotVoisin: lines('jackpotVoisin'),
     },
   };
   if (raw.spriteUrl) npc.sprite = raw.spriteUrl;

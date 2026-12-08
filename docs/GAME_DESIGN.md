@@ -61,6 +61,11 @@ tools/       atelier PNJ, simulateur d'équilibrage
 
 Autres objets : bar, toilettes, canapé, plante, néon, tableau douteux. Ils augmentent patience, attractivité ou qualité.
 
+**Jackpots et grosses mises** (ajoutés après la phase 3, réglages dans `regles.json`) :
+- **Jackpot :** chaque jeu a sa chance par minute de jeu d'un client et son montant (`jackpot` dans `equipment.json`, × multiplicateur du lieu), affichés dans la boutique. Le casino paie : l'argent descend, jamais sous 0. Pièces qui pleuvent sur le gagnant (machine) ou montagne de pièces autour de lui (table) ; il ramasse pendant 3 s puis s'en va. Le patron hurle, la tête qui gonfle, et s'arrache les cheveux ; les autres clients se retournent et commentent (`repliques.jackpotVoisin`, sinon `texts.json`). Un seul à la fois, et pas avant que la salle ait gagné 150 $.
+- **Grosse mise :** chaque client a sa chance par visite (`grosseMise` dans `npc.json`, 0 pour Gérard des Cartons, beaucoup pour le cheikh ou la baleine), affichée dans la collection. Il mise tout et perd : le casino gagne son budget ×6 (réplique `grossePerte`).
+- Les deux n'arrivent que quand le jeu tourne : jamais pendant l'absence.
+
 ## 5. Placement libre sur grille
 
 - Mode aménagement : choisir, placer, pivoter, déplacer, revendre (50 %). Vert si possible, rouge sinon. Déplacer est gratuit.

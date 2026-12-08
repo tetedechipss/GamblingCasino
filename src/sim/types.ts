@@ -41,6 +41,8 @@ export interface EquipmentDef {
   prestige?: number;
   /** Jeux : bonus de revenu quand au moins « min » objets du même type se touchent (ex. 3 machines côte à côte). */
   groupe?: { min: number; revenu: number };
+  /** Jeux : jackpot (le casino paie). chance : par minute de jeu d'un client ; montant : en $ (× multiplicateur du lieu). */
+  jackpot?: { chance: number; montant: number };
   /** Décoration : points de qualité (étoiles). */
   qualite?: number;
   /** Décoration : arrivées de clients en plus (0,1 = +10 %). */
@@ -140,8 +142,10 @@ export interface NpcDef {
   /** true : ne joue QU'À ses jeux préférés (sinon il râle et repart). false : de préférence, sinon n'importe où. */
   jeuxExclusifs: boolean;
   comportement: string;
-  /** jackpot / grossePerte : pour les futurs événements (phase 3+). */
-  repliques: { arrivee: string[]; attente: string[]; depart: string[]; jackpot: string[]; grossePerte: string[] };
+  /** Chance (0 à 1) de miser énormément pendant une visite : il perd tout, le casino gagne gros. */
+  grosseMise: number;
+  /** jackpot : il gagne le jackpot. grossePerte : sa grosse mise est perdue. jackpotVoisin : un autre client gagne le jackpot. */
+  repliques: { arrivee: string[]; attente: string[]; depart: string[]; jackpot: string[]; grossePerte: string[]; jackpotVoisin: string[] };
   /** URL de sprite.png, si présent (rempli par le chargeur, pas par le JSON). */
   sprite?: string;
 }
@@ -261,6 +265,10 @@ export interface Texts {
   soif: string[];
   merciBoisson: string[];
   expulse: string[];
+  /** Ce que disent les autres clients quand quelqu'un gagne le jackpot (s'ils n'ont pas leurs propres phrases). */
+  jackpotVoisin: string[];
+  /** Ce que hurle le patron quand le casino paie un jackpot. */
+  criPatron: string[];
 }
 
 /** Réglages des règles du jeu (regles.json), pour équilibrer sans toucher au code. */
@@ -300,6 +308,22 @@ export interface Regles {
     dureeExpulsion: number;
     /** Argent volé au casino par seconde, en multiple du revenu d'une place du jeu où il triche. */
     vol: number;
+  };
+  jackpot: {
+    /** Pas de jackpot tant que la salle n'a pas gagné cette somme (× multiplicateur du lieu). */
+    apresGains: number;
+    /** Secondes passées par le gagnant à ramasser ses pièces. */
+    ramassage: number;
+    /** Nombre de clients au plus qui réagissent à voix haute. */
+    voisinsQuiParlent: number;
+  };
+  grosseMise: {
+    /** Somme gagnée par le casino : budget du client × ce nombre (× multiplicateur du lieu). */
+    multBudget: number;
+    /** Secondes de jeu avant la grosse mise (entre min et max). */
+    apres: [number, number];
+    /** Secondes de désespoir avant qu'il parte. */
+    duree: number;
   };
   horsLigne: {
     /** Part du revenu ramassé par les caissiers gagnée pendant l'absence (0,5 = 50 %). */
@@ -381,6 +405,12 @@ export interface Client {
   aRepare?: boolean;
   /** Tricheur : argent volé pas encore affiché. */
   vol?: number;
+  /** Secondes de jeu avant sa grosse mise (absent : pas cette fois). */
+  miseDans?: number;
+  /** Jackpot gagné (il ramasse ses pièces) ou grosse mise perdue (il se lamente), puis il part. */
+  fete?: { type: 'jackpot' | 'grosse-mise'; reste: number };
+  /** Regarde ailleurs (vers le gagnant du jackpot) pendant quelques secondes. */
+  regarde?: { x: number; reste: number };
 }
 
 export interface StaffMember {
@@ -471,6 +501,11 @@ export interface GameState {
     expulsions: number;
     /** Argent volé par les tricheurs. */
     vole: number;
+    /** Argent payé en jackpots / gagné en grosses mises. */
+    jackpots: number;
+    nbJackpots: number;
+    grossesMises: number;
+    nbGrossesMises: number;
   };
 }
 
@@ -498,4 +533,8 @@ export type SimEvent =
   | { type: 'expulse'; clientId: number; by: 'patron' | number }
   /** Un tricheur a volé cette somme (affichage). */
   | { type: 'vol'; clientId: number; amount: number }
+  /** Un client gagne le jackpot : le casino paie amount (jamais plus que l'argent du joueur). cri : ce que hurle le patron. */
+  | { type: 'jackpot'; clientId: number; uid: number; amount: number; montant: number; machine: boolean; cri: string }
+  /** Un client mise énormément et perd : le casino gagne amount. */
+  | { type: 'grosse-mise'; clientId: number; uid: number; amount: number }
   | { type: 'layout' };

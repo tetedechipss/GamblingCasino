@@ -12,12 +12,14 @@
   "jeuxPreferes": ["roulette", "machine-a-sous"],
   "jeuxExclusifs": false,
   "comportement": "amene-ami",
+  "grosseMise": 0.2,
   "repliques": {
     "arrivee": ["Pas de photos ! Enfin, juste une.", "Chéri, où est mon tapis rouge ?"],
     "attente": ["Une star ne fait pas la queue, darling.", "Mon agent va entendre parler de ça."],
     "depart": ["Bisous, bisous !", "Je file, j’ai un gala."],
     "jackpot": ["Ce sera dans mon prochain clip !", "Je le savais, je suis bénie !"],
-    "grossePerte": ["Mon agent dira que c’était un rôle.", "C’est pour mon prochain film… dramatique."]
+    "grossePerte": ["Mon agent dira que c’était un rôle.", "C’est pour mon prochain film… dramatique."],
+    "jackpotVoisin": ["Pourquoi personne ne me filme, MOI ?", "Il me vole la vedette !"]
   },
   "apparence": {
     "tete": "humain",

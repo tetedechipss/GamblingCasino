@@ -59,6 +59,9 @@ interface Form {
   depart: string;
   jackpot: string;
   grossePerte: string;
+  jackpotVoisin: string;
+  /** Chance de grosse mise par visite, en % (texte du champ). */
+  grosseMise: string;
 }
 
 type ImageMode =
@@ -85,14 +88,17 @@ const EMPTY_FORM: Form = {
   depart: '',
   jackpot: '',
   grossePerte: '',
+  jackpotVoisin: '',
+  grosseMise: '5',
 };
 
 const REPLIQUES = [
   ['arrivee', 'En arrivant'],
   ['attente', 'En attendant'],
   ['depart', 'En partant'],
-  ['jackpot', 'Gros gain (jackpot)'],
-  ['grossePerte', 'Très grosse perte'],
+  ['jackpot', 'Quand il gagne le jackpot'],
+  ['grossePerte', 'Quand il mise gros et perd tout'],
+  ['jackpotVoisin', 'Quand un autre gagne le jackpot'],
 ] as const;
 
 /** Salles d'un npc.json : « lieux », ou l'ancien « lieuMin » (de ce lieu jusqu'à Las Vegas). */
@@ -145,6 +151,8 @@ function formFromJson(id: string, j: Record<string, unknown>): Form {
     depart: ls('depart'),
     jackpot: ls('jackpot'),
     grossePerte: ls('grossePerte'),
+    jackpotVoisin: ls('jackpotVoisin'),
+    grosseMise: typeof j['grosseMise'] === 'number' ? String(Math.round(j['grosseMise'] * 1000) / 10) : '0',
   };
 }
 
@@ -164,12 +172,14 @@ function jsonFromForm(f: Form, base: Record<string, unknown> | null, apparence: 
     jeuxPreferes: f.jeuxPreferes,
     jeuxExclusifs: f.jeuxPreferes.length > 0 && f.jeuxExclusifs,
     comportement: f.comportement,
+    grosseMise: Math.min(1, Math.max(0, (num(f.grosseMise) || 0) / 100)),
     repliques: {
       arrivee: lines(f.arrivee),
       attente: lines(f.attente),
       depart: lines(f.depart),
       jackpot: lines(f.jackpot),
       grossePerte: lines(f.grossePerte),
+      jackpotVoisin: lines(f.jackpotVoisin),
     },
   };
   // anciens champs remplacés par « lieux » et par la rareté calculée
@@ -534,6 +544,17 @@ function Atelier() {
           <Field label="Vitesse de marche" help="1 = normal, 0,5 = lent.">
             <input type="number" min="0.1" max="10" step="0.1" value={form.vitesse} onInput={(e) => set({ vitesse: e.currentTarget.value })} />
           </Field>
+          <Field label="Grosse mise (%)" help="Chance, à chaque visite, de miser énormément et de tout perdre : le casino gagne son budget ×6. 0 = jamais.">
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              value={form.grosseMise}
+              onInput={(e) => set({ grosseMise: e.currentTarget.value })}
+              data-testid="champ-grosse-mise"
+            />
+          </Field>
         </div>
         <Field
           label="Salles où il vient"
@@ -602,7 +623,7 @@ function Atelier() {
             {comportements.map((c) => (
               <option value={c.id}>
                 {c.nom}
-                {c.actif ? '' : ' (effet prévu en phase 3)'}
+                {c.actif ? '' : ' (effet pas encore actif)'}
               </option>
             ))}
           </select>
@@ -610,7 +631,7 @@ function Atelier() {
         <h3>Répliques (une phrase par ligne)</h3>
         <div class="grid three">
           {REPLIQUES.map(([k, label]) => (
-            <Field label={label} key={k} help={k === 'jackpot' || k === 'grossePerte' ? 'Pour les futurs événements (phase 3).' : undefined}>
+            <Field label={label} key={k} help={k === 'jackpotVoisin' ? 'Vide : phrases communes (« Le prochain jackpot sera pour moi ! »…).' : undefined}>
               <textarea rows={3} value={form[k]} onInput={(e) => set({ [k]: e.currentTarget.value })} />
             </Field>
           ))}

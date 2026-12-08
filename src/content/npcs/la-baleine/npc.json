@@ -11,12 +11,14 @@
   "vitesse": 0.5,
   "jeuxPreferes": ["roulette", "blackjack"],
   "comportement": "normal",
+  "grosseMise": 0.35,
   "repliques": {
     "arrivee": ["Bonsoir. J'ai garé l'océan devant.", "Qu'on m'apporte une chaise. Très solide."],
     "attente": ["Pffffsshh !", "Je m'ennuie comme un poisson dans l'eau."],
     "depart": ["Gardez la monnaie. Toute la monnaie.", "Je retourne au large."],
     "jackpot": ["Mignon. Ça paiera les pourboires.", "Encore un petit jackpot ? Comme c’est charmant."],
-    "grossePerte": ["Hm. J’ai perdu une petite île.", "Ce n’est que de l’argent. Beaucoup d’argent."]
+    "grossePerte": ["Hm. J’ai perdu une petite île.", "Ce n’est que de l’argent. Beaucoup d’argent."],
+    "jackpotVoisin": ["Mignon. Je joue plus gros que ça au petit-déjeuner.", "Bravo, très chère petite chose."]
   },
   "apparence": {
     "tete": "baleine",

@@ -11,12 +11,14 @@
   "vitesse": 0.7,
   "jeuxPreferes": ["machine-a-sous"],
   "comportement": "normal",
+  "grosseMise": 0.12,
   "repliques": {
     "arrivee": ["Poussez-vous, jeunesse !", "J'ai pris ma retraite pour ça."],
     "attente": ["Je rajeunis pas.", "C'est long, une éternité."],
     "depart": ["À demain !", "Je reviendrai avec ma voisine."],
     "jackpot": ["J'ai gagné ! Je m'achète un nouveau dentier !", "Ça, c’est pour mes petits-enfants. Enfin, peut-être."],
-    "grossePerte": ["Ma retraite… partie en fumée.", "Je vais devoir vendre le chat."]
+    "grossePerte": ["Ma retraite… partie en fumée.", "Je vais devoir vendre le chat."],
+    "jackpotVoisin": ["C'était MA machine, jeune homme !", "De mon temps, c'était moi qui gagnais !"]
   },
   "apparence": {
     "tete": "humain",

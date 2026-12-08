@@ -11,12 +11,14 @@
   "vitesse": 0.4,
   "jeuxPreferes": ["blackjack", "roulette"],
   "comportement": "normal",
+  "grosseMise": 0.05,
   "repliques": {
     "arrivee": ["Oyez ! Où se trouve la taverne ?", "Clang. Clang. Clang."],
     "attente": ["Cette armure gratte terriblement.", "Par ma foi, quel étrange tournoi."],
     "depart": ["Je retourne en l'an 1300.", "Mon destrier est garé en double file."],
     "jackpot": ["Victoire ! Que l’on sonne les trompettes !", "Ce trésor sera digne d’une ballade."],
-    "grossePerte": ["Je suis vaincu… par une machine !", "Ma rançon est payée. Au centuple."]
+    "grossePerte": ["Je suis vaincu… par une machine !", "Ma rançon est payée. Au centuple."],
+    "jackpotVoisin": ["Par ma barbe ! Un trésor !", "Ce butin me revenait de droit divin !"]
   },
   "apparence": {
     "tete": "casque",

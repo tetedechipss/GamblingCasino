@@ -11,12 +11,14 @@
   "vitesse": 1.1,
   "jeuxPreferes": ["roulette", "blackjack"],
   "comportement": "nocturne",
+  "grosseMise": 0.1,
   "repliques": {
     "arrivee": ["Bonsoir. Toujours bonsoir.", "Éteignez-moi ce néon, je vous prie."],
     "attente": ["Je ne dors jamais, mais là je m'ennuie.", "Vous avez du O négatif au bar ?"],
     "depart": ["Le soleil se lève, je file !", "Je reviendrai… à la nuit tombée."],
     "jackpot": ["Mouhahaha ! Une fortune éternelle !", "Je vais m’offrir un cercueil en velours."],
-    "grossePerte": ["Saigné à blanc…", "Encore une nuit gâchée."]
+    "grossePerte": ["Saigné à blanc…", "Encore une nuit gâchée."],
+    "jackpotVoisin": ["Trois siècles que j'attends mon tour…", "Que de lumière… quelle horreur."]
   },
   "apparence": {
     "tete": "humain",

@@ -12,12 +12,14 @@
   "jeuxPreferes": ["machine-a-sous"],
   "jeuxExclusifs": true,
   "comportement": "normal",
+  "grosseMise": 0,
   "repliques": {
     "arrivee": ["Un, deux, trois centimes…", "Bonsoir, mon trésor. Je parle à ma pièce."],
     "attente": ["Quatre, cinq centimes…", "Mon caddie est garé devant, ne le touchez pas."],
     "depart": ["Je garde la dernière pièce pour demain.", "Au revoir, mes machines."],
     "jackpot": ["Je vais pouvoir m’acheter un caddie neuf !", "Ça fait beaucoup de centimes, ça !"],
-    "grossePerte": ["Il me reste… un bouton.", "Tant pis, j’étais pauvre avant, je le suis encore."]
+    "grossePerte": ["Il me reste… un bouton.", "Tant pis, j’étais pauvre avant, je le suis encore."],
+    "jackpotVoisin": ["Ça en fait, des centimes…", "Je vais compter ses pièces. Par principe."]
   },
   "apparence": {
     "tete": "humain",
