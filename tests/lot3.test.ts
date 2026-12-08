@@ -2,7 +2,7 @@
 // (tables et chaises, coin fumeur), tapis et lustres qui ne bloquent rien, et sauvegardes converties.
 import { describe, expect, it } from 'vitest';
 import { advance, buy, createGame, newEquipment, roomOf, seatSpot, spawnClient, startPause, STATE_VERSION, step, venueOf } from '../src/sim/game.ts';
-import { canPlace } from '../src/sim/grid.ts';
+import { buildLayout, canPlace } from '../src/sim/grid.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
 import type { Client, Content, GameState, PlacedEquipment, Rot, SimEvent } from '../src/sim/types.ts';
 import { vraiContenu as c } from './helpers.ts';
@@ -128,6 +128,8 @@ describe('tapis et lustres : on marche dessus, on pose des meubles dessous', () 
       it(`${lieu} : ${def.id}`, () => {
         const s = salle(lieu);
         const e = poser(s, def.id, 0);
+        // rien n'est bouché : on marche dessus ou dessous
+        expect(buildLayout(roomOf(s, c), c, s.equipment).blocked.every((v) => v === 0)).toBe(true);
         // un meuble peut se poser au même endroit, et un lustre ou tapis sous ou sur un meuble
         const machine = du(lieu).find((d) => d.categorie === 'machine')!;
         expect(canPlace(c, roomOf(s, c), s.equipment, { defId: machine.id, x: e.x, y: e.y, rot: 0 }).ok).toBe(true);

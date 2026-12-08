@@ -228,7 +228,7 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 |---|---|---|
 | 1 | Nettoyage, lieux et caméra | fait |
 | 2 | Boutique en icônes, lieux 1 et 2 | fait |
-| 3 | Lieux 3, 4 et 5 | à faire |
+| 3 | Lieux 3, 4 et 5 | fait |
 | 4 | Boissons et serveurs | à faire |
 | 5 | Spectacles et mariage | à faire |
 | 6 | Cartes, collection et atelier | à faire |
@@ -269,3 +269,24 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 
 - [x] **Plus d'objectifs** : système et `objectives.json` supprimés. L'écran de fin apparaît toujours à 1,5 milliard gagné à Las Vegas (`gain` dans `fin.json`). Sauvegardes : version 12, converties.
 - [x] **Téléphone à l'horizontale** : menu en bas à droite sur deux colonnes (Boutique sous le pouce droit), bouton vitesse et paquet de cartes sur la ligne de l'argent, messages petits en haut à gauche. Le PC ne change pas.
+
+## Lot 3 — Lieux 3, 4 et 5
+
+Un commit par lieu. Chiffres de départ : l'équilibrage fin viendra au lot 7.
+
+| Lieu | Tables | Machines à sous (de la moins chère à la plus chère) | Décorations |
+|---|---|---|---|
+| 3 Salle des fêtes (bois clair, tapis bleu) | blackjack, roulette, poker | Tombola, Fruits du terroir | pots de fleurs, tableau douteux, boule disco, barbe à papa, tables et chaises |
+| 4 Ville mafieuse (acajou, cuir clouté, tapis vert) | blackjack, roulette, poker, craps | Borsalino, Coffre-fort, La Dolce Vita | peinture classe, lustre, zone fumeur, tapis persan, peau d'ours |
+| 5 Las Vegas (or et ampoules, tapis pourpre) | blackjack, roulette, poker, craps, baccara | Triple Sept, Flamant rose, Gratte-ciel (double), Trésor du Pharaon | bonsaï, statue de marbre, barre de cabaret (animée), grande fontaine (animée), tapis rouge, à étoile, zèbre |
+
+- [x] **Tapis et objets suspendus** (`couche: "sol"` ou `"plafond"` dans `equipment.json`) : ne bloquent ni le passage ni les meubles, ne comptent pas dans le remplissage. En mode Aménager, un lustre se prend en touchant son image. Nombre limité (`max`) : 2 boules disco, 4 lustres, 3 tapis de chaque modèle, sinon leurs bonus s'empilaient sans fin.
+- [x] **Pauses** (`pause` dans `equipment.json`) : aux tables et chaises (verre à la main) et à la zone fumeur (cigarette et fumée), un client peut s'arrêter après avoir joué, ou en attendant une place. Ces chaises ne comptent pas comme places de jeu. Ce n'est pas le système de boissons : rien n'est payé, le lot 4 décidera.
+- [x] La danseuse est habillée (veste à queue-de-pie, pantalon, haut-de-forme, boa) : un numéro de music-hall.
+- [x] **Gardés en attendant** : le comptoir de bar (lot 4) ; la chapelle de mariage et le bouton des spectacles (lot 5).
+- [x] **Retirés** : roue de la kermesse, plante, néon, toilettes, canapé, piano, sic-bo, Roue du Million (et leurs images). Quelques clients ont changé de jeu préféré en conséquence (`jeuxPreferes` dans leur `npc.json`). La comparaison « un néon = 1 lumière » du Vampire devient « un lustre ».
+- [x] **Sauvegardes** : versions 13 à 15, converties. Un ancien objet qui a un équivalent est remplacé par le nouveau modèle (même place, même niveau) ; les autres sont remboursés en entier. La partie d'avant est gardée en copie dans le navigateur (clé `cave-a-vegas/sauvegarde-v12`).
+- [x] **Vérifié** (`tests/lot3.test.ts`) : chaque place de chaque nouvelle table et machine, dans les 4 sens ; pauses dans les 4 sens et pendant 15 minutes de jeu sans client coincé ; meubles sur les tapis et sous les lustres.
+- [x] Remplissage (`node tools/remplissage.ts`) : au mieux 65 à 71 % dans les lieux 3 à 5 : le seuil de 60 % reste atteignable.
+- [x] **Rythme** (joueur automatique, 8 parties) : les nouveaux objets rapportent plus, le voyage tombait de 8 h 32 à 6 h 29. Compensé comme au lot 2 : bail de la ville mafieuse 16 M → **45 M$**, de Las Vegas 140 M → **320 M$**, fin du voyage à **3 milliards** gagnés à Las Vegas (1,5 avant). Mesure après : salle des fêtes 108 min (120 avant), ville mafieuse 108 min (99), fin du voyage 8 h 57. Réglage fin au lot 7.
+- Les tests de mécanique utilisent maintenant des objets figés (`tests/objets-essai.json`) : changer le catalogue ne les casse plus.
