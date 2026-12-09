@@ -4,7 +4,7 @@
 
 .rarete {
   display: inline-block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: bold;
   border-radius: 6px;
   padding: 1px 6px;
@@ -186,7 +186,7 @@ button.poker:focus-visible {
 
 .poker-corner i {
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* le texte : toujours sur un fond sombre uni, loin des illustrations */
@@ -206,7 +206,7 @@ button.poker:focus-visible {
 }
 
 .poker .card-family {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.1;
   color: #c9bdd6;
 }
@@ -227,7 +227,7 @@ button.poker:focus-visible {
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
   color: #cdc2da;
 }
@@ -240,7 +240,7 @@ button.poker:focus-visible {
   gap: 4px;
   padding: 1px 8px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: bold;
   line-height: 1.3;
   color: #eef1f5;
@@ -268,7 +268,7 @@ button.poker:focus-visible {
 
 .carte-pastilles {
   letter-spacing: -1px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 /* petit format : collection et atelier (le texte du bas se resserre, la phrase drôle disparaît) */
@@ -305,7 +305,7 @@ button.poker:focus-visible {
 }
 
 .poker.small .poker-corner i {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .poker.small .poker-face {
@@ -318,7 +318,7 @@ button.poker:focus-visible {
 }
 
 .poker.small .card-effect {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .poker.small .card-family {
@@ -326,12 +326,12 @@ button.poker:focus-visible {
 }
 
 .poker.small .card-flavor {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .poker.small .rarete-etiquette {
   margin-top: auto;
-  font-size: 10px;
+  font-size: 12px;
   padding: 0 6px;
 }
 
@@ -392,7 +392,7 @@ button.tarot:focus-visible {
 }
 
 .tarot-top {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 2px;
   text-transform: uppercase;
   color: var(--c1);
@@ -481,7 +481,7 @@ button.tarot:focus-visible {
 }
 
 .tarot.small .card-effect {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .tarot.small .card-flavor {

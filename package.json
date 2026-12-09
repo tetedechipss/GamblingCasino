@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "art": "node tools/gen-art.ts",
     "check": "node tools/check-browser.ts",
+    "shots": "node tools/shots.ts",
     "balance": "node tools/balance/index.ts"
   },
   "dependencies": {

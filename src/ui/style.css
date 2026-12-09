@@ -336,7 +336,7 @@ button.disabled {
 
 .stat small {
   color: var(--gold);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .stat.bad {
@@ -412,7 +412,7 @@ button.disabled {
 }
 
 .small {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .toggle {
@@ -485,7 +485,7 @@ textarea {
 
 .new-tag {
   margin-left: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--red);
   font-weight: bold;
 }
@@ -644,7 +644,7 @@ textarea {
   }
   .toast {
     padding: 3px 7px;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.25;
     text-align: left;
     border-width: 1px;
@@ -715,7 +715,7 @@ textarea {
   }
   .menubar button {
     min-width: 56px;
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 
@@ -1178,7 +1178,7 @@ button.bonus-card:focus-visible {
   padding: 0 10px;
   text-align: center;
   line-height: 1.15;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: bold;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -1210,7 +1210,7 @@ button.bonus-card:focus-visible {
 }
 
 .pack.mini .pack-title {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .pack.opening .pack-flap {
@@ -1573,22 +1573,17 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   transform: translateY(2px) scale(0.97);
 }
 
-/* Boutique : onglets de catégories, toujours visibles en haut */
+/* Boutique : onglets de catégories, dans la barre du haut (toujours visibles) */
 .shop-tabs {
-  position: sticky;
-  top: -10px;
-  z-index: 2;
-  margin: -10px -12px 8px -14px;
-  padding: 8px 12px 8px 14px;
-  background: var(--panel);
-  border-bottom: 1px solid #3a2c46;
+  margin-bottom: 0;
 }
 
 .shop-tabs button {
   min-width: 0;
-  padding: 4px 2px;
+  padding: 4px 6px;
   font-size: 13px;
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 /* ---------- Lieux : mécanique, effets en cours, demandes ---------- */
@@ -1752,11 +1747,11 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
     top: calc(54px + var(--safe-t));
   }
   .meca-chip {
-    font-size: 11px;
+    font-size: 12px;
     padding: 3px 8px;
   }
   .effet-chip {
-    font-size: 10px;
+    font-size: 12px;
     padding: 2px 6px;
   }
   .demande h3 {
@@ -1900,13 +1895,12 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   margin: 0;
 }
 
-.panel.grand .shop-tabs {
+/* les onglets sont dans la barre du haut, à côté du titre */
+.panel header .tabs {
+  flex: 1;
+  min-width: 0;
+  margin: 0 12px;
   justify-content: center;
-  position: sticky;
-  top: -10px;
-  z-index: 2;
-  padding: 10px 0 6px;
-  background: var(--panel);
 }
 
 .panel.grand .card {
@@ -1935,8 +1929,11 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   align-self: center;
 }
 
-.panel.grand .shop-tabs button {
-  flex: 0 1 220px;
+.panel header .tabs button {
+  flex: 0 1 200px;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .panel.grand .card h3 {
@@ -1946,11 +1943,6 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
 
 .panel.grand .card .desc {
   font-size: 12px;
-}
-
-.panel.grand .card .stat {
-  min-height: 34px;
-  min-width: 34px;
 }
 
 .panel.grand .card .buttons {
@@ -1982,5 +1974,95 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   }
   .panel.grand header {
     padding-left: calc(16px + var(--safe-l));
+  }
+}
+
+/* ---------- Téléphone à l'horizontale : tout doit tenir sans chercher (boutique, aménagement, spectacles) ---------- */
+
+@media (max-height: 500px) {
+  /* barre du haut des volets : plus fine, onglets à côté du titre */
+  .panel header {
+    padding-top: calc(4px + var(--safe-t));
+    padding-bottom: 4px;
+  }
+  .panel h2 {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+  .panel-body {
+    padding-top: 8px;
+  }
+
+  /* boutique, employés : tuiles compactes, l'essentiel (nom, chiffres, prix) visible sans défiler */
+  .panel.grand .panel-body {
+    gap: 8px;
+  }
+  .panel.grand .card {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .panel.grand .card .thumb {
+    height: 64px;
+  }
+  .panel.grand .card .thumb:not(.thumb-char) img {
+    max-height: 56px;
+  }
+  .panel.grand .card h3 {
+    font-size: 14px;
+  }
+  .panel.grand .card .desc,
+  .panel.grand .card .stats {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .panel.grand .card .stat-row {
+    gap: 4px;
+    margin: 0;
+  }
+  .panel.grand .card .stat {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  /* spectacles et mariage : plein écran comme les autres menus */
+  .panel.scene-panel {
+    width: 100%;
+    border-left: 0;
+    padding-left: var(--safe-l);
+  }
+  .scene-panel .spectacle-card .thumb {
+    width: 64px;
+    height: 56px;
+  }
+  .scene-panel .desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /* aménagement : une barre fine en bas, les boutons côte à côte */
+  .buildbar {
+    bottom: calc(6px + var(--safe-b));
+    padding: 4px;
+    gap: 4px;
+  }
+  .build-info {
+    min-width: 120px;
+    max-width: 200px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .buildbar button {
+    min-width: 56px;
+    padding: 2px 8px;
+  }
+  .buildbar button .ico {
+    display: block;
+    font-size: 16px;
   }
 }

@@ -88,11 +88,12 @@ export function layoutBonuses(c: Content, equipment: readonly PlacedEquipment[],
           group.push(o);
         }
     if (group.length < g.min) continue;
-    for (const m of group) {
+    // l'étiquette n'est écrite qu'une fois par groupe (sur le premier objet), sinon elles se chevauchent toutes
+    group.forEach((m, i) => {
       const b = out.get(m.e.uid)!;
       b.revenu *= 1 + g.revenu;
-      b.labels.push({ texte: `${group.length} côte à côte : ${c.statistiques.revenu.emoji} ${pct(g.revenu)}`, bon: true });
-    }
+      if (i === 0) b.labels.push({ texte: `${group.length} côte à côte : ${c.statistiques.revenu.emoji} ${pct(g.revenu)}`, bon: true });
+    });
   }
 
   // Décoration : agit sur les jeux proches (une seule fois par type de décoration).

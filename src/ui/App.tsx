@@ -84,7 +84,7 @@ function Hud({ session }: { session: Session }) {
       <SpeedButton session={session} />
       {s.offreCartes && (
         <button class="hud-card-offer" onClick={() => session.panel.set('cartes')} data-testid="carte-a-choisir">
-          🎁 Paquet de cartes à ouvrir !{packsToOpen(session) > 1 && ` ×${packsToOpen(session)}`}
+          🎁 Paquet à ouvrir !{packsToOpen(session) > 1 && ` ×${packsToOpen(session)}`}
         </button>
       )}
     </div>
@@ -154,12 +154,14 @@ function MenuBar({ session }: { session: Session }) {
 }
 
 /** `grand` : volet large, avec les objets en grille de tuiles (boutique, employés), comme dans une boutique de jeu mobile. */
-function Panel({ title, onClose, grand = false, children }: { title: string; onClose: () => void; grand?: boolean; children: preact.ComponentChildren }) {
+/** `tabs` : les onglets, dans la barre du haut (à côté du titre) pour garder la place sur un petit écran. */
+function Panel({ title, onClose, grand = false, tabs, children }: { title: string; onClose: () => void; grand?: boolean; tabs?: preact.ComponentChildren; children: preact.ComponentChildren }) {
   return (
     <div class="panel-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <section class={`panel ${grand ? 'grand' : ''}`} role="dialog" aria-label={title}>
         <header>
           <h2>{title}</h2>
+          {tabs}
           <button class="close" onClick={onClose} aria-label="Fermer">
             ✕
           </button>
@@ -365,14 +367,20 @@ function Shop({ session }: { session: Session }) {
         );
   };
   return (
-    <Panel title="Boutique" grand onClose={() => session.panel.set('none')}>
-      <div class="tabs shop-tabs" role="tablist">
-        {tabs.map((o) => (
-          <button role="tab" key={o.id} aria-selected={tab === o.id} class={tab === o.id ? 'on' : ''} onClick={() => setTab(o.id)} data-testid={`onglet-${o.id}`}>
-            {o.label}
-          </button>
-        ))}
-      </div>
+    <Panel
+      title="Boutique"
+      grand
+      onClose={() => session.panel.set('none')}
+      tabs={
+        <div class="tabs shop-tabs" role="tablist">
+          {tabs.map((o) => (
+            <button role="tab" key={o.id} aria-selected={tab === o.id} class={tab === o.id ? 'on' : ''} onClick={() => setTab(o.id)} data-testid={`onglet-${o.id}`}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      }
+    >
       {(tab === 'table' || tab === 'machine') && (
         <>
           {items.filter((d) => d.categorie === tab).map(card)}
@@ -1027,7 +1035,7 @@ function BuildBar({ session }: { session: Session }) {
     <div class="buildbar">
       <div class="build-info">
         <b>Aménagement</b>
-        <span>Touche un objet pour le déplacer, le pivoter ou le revendre · salle remplie à {fillPct} %</span>
+        <span>Touche un objet · salle remplie à {fillPct} %</span>
       </div>
       <button onClick={() => session.panel.set('boutique')}>
         <span class="ico">🛒</span>Acheter
