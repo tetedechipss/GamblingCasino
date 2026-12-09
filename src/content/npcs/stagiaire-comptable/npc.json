@@ -11,7 +11,7 @@
   "vitesse": 1,
   "jeuxPreferes": ["blackjack"],
   "comportement": "normal",
-  "grosseMise": 0.02,
+  "grosseMise": 0.005,
   "repliques": {
     "arrivee": ["J'ai fait un tableur.", "Statistiquement, je suis là."],
     "attente": ["Retenue de 1…", "Je recompte."],

@@ -42,6 +42,8 @@ export const STATISTIQUES_PAR_DEFAUT: Content['statistiques'] = {
   qualite: { emoji: '⭐', nom: 'Qualité des clients' },
   patience: { emoji: '⏳', nom: 'Patience' },
   attrait: { emoji: '✨', nom: 'Attrait' },
+  jackpot: { emoji: '💸', nom: 'Risque de jackpot' },
+  grosGain: { emoji: '🤑', nom: 'Chance de gros gain' },
 };
 
 export const REGLES_PAR_DEFAUT: Regles = {
@@ -52,7 +54,7 @@ export const REGLES_PAR_DEFAUT: Regles = {
   flaneurs: { m2ParFlaneur: 12 },
   reputation: { base: 2, unite: 400 },
   tricheur: { patienceMult: 2.5, dureeExpulsion: 1, vol: 1.5 },
-  jackpot: { apresGains: 150, ramassage: 3, voisinsQuiParlent: 3, rayonCurieux: 3, regardeCurieux: 1, course: 7, rayonCourse: 2, criPatron: 7, koPatron: 3 },
+  jackpot: { apresGains: 150, plafondSecondes: 30, ramassage: 3, voisinsQuiParlent: 3, rayonCurieux: 3, regardeCurieux: 1, course: 7, rayonCourse: 2, criPatron: 7, koPatron: 3 },
   grosseMise: { multBudget: 6, apres: [3, 10], duree: 7, ko: 3, attenteSol: 30, vitesseSortie: 0.5, courseePatron: 7, vitessePatron: 7.2 },
   horsLigne: { part: 0.5, heuresMax: 8, arrierePlanMinutes: 5, lissage: 120 },
   niveaux: { niveauMax: 6, prix: 2.5, multPrix: 2.2, bonusParNiveau: 0.5 },

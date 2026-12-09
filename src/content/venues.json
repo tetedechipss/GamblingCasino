@@ -23,8 +23,8 @@
         "prix": 0
       }
     ],
-    "argentDepart": 20,
-    "equipementsDepart": [{"id": "poker-cave", "x": 6, "y": 1, "rot": 0}, {"id": "table-whisky", "x": 10, "y": 10, "rot": 0}],
+    "argentDepart": 60,
+    "equipementsDepart": [],
     "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 6},
     "palette": {"fond": "#120c14", "lumiere": "#ffd890"},
     "paliersCartes": [100, 900, 3000, 7000],

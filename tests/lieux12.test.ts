@@ -25,7 +25,8 @@ function charger(text: string) {
 
 describe('objets propres à chaque lieu', () => {
   it('la boutique de la cave : poker en bois, machine pourrie, vieille télé et radio, rien d’autre', () => {
-    expect(ids('cave')).toEqual(['machine-pourrie', 'poker-cave', 'radio', 'vieille-tele']);
+    // la table à boissons (patience pour tous) s'achète aussi, depuis que la cave commence vide
+    expect(ids('cave')).toEqual(['machine-pourrie', 'poker-cave', 'radio', 'table-whisky', 'vieille-tele']);
   });
   it('la boutique de l’arrière-salle', () => {
     expect(ids('arriere-salle')).toEqual(['billard', 'blackjack-salon', 'flechettes', 'flipper', 'machine-occasion', 'poker-salon', 'tele-moderne', 'vieux-canape']);
@@ -34,12 +35,10 @@ describe('objets propres à chaque lieu', () => {
     const decos = ids('arriere-salle').map((id) => c.equipment[id]!).filter((d) => d.categorie === 'deco');
     expect(decos.sort((a, b) => b.prix - a.prix)[0]!.id).toBe('billard');
   });
-  it('on commence avec la table de poker en bois, offerte', () => {
+  it('on commence avec une cave vide, et de quoi acheter la table de poker en bois', () => {
     const s = createGame(c, 1);
-    expect(s.equipment.map((e) => [e.defId, e.prixPaye])).toEqual([
-      ['poker-cave', 0],
-      ['table-whisky', 0],
-    ]);
+    expect(s.equipment).toEqual([]);
+    expect(s.money).toBeGreaterThanOrEqual(c.equipment['poker-cave']!.prix);
   });
   it('un client qui ne joue qu’aux machines à sous vient dès qu’il y a une machine pourrie', () => {
     expect(genreOf(c, 'machine-pourrie')).toBe('machine-a-sous');
@@ -89,6 +88,6 @@ describe('anciennes sauvegardes', () => {
     const encore = charger(serialize(r.state, 0));
     expect(encore.notice).toBeUndefined();
     expect(encore.state.money).toBe(r.state.money);
-    expect(encore.state.equipment).toHaveLength(2);
+    expect(encore.state.equipment).toHaveLength(r.state.equipment.length);
   });
 });

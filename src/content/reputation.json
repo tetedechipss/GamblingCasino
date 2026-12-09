@@ -40,9 +40,9 @@
   },
   {
     "id": "caissier-offert",
-    "nom": "Caissier fidèle",
+    "nom": "Ramasseur fidèle",
     "branche": "Équipe",
-    "effet": "Le caissier te suit : offert en arrivant dans un lieu",
+    "effet": "Le ramasseur te suit : offert en arrivant dans un lieu",
     "description": "Il a fait ses cartons avant toi.",
     "cout": 2,
     "niveaux": 1,
@@ -52,9 +52,9 @@
   },
   {
     "id": "croupier-offert",
-    "nom": "Croupier fidèle",
+    "nom": "Dealer fidèle",
     "branche": "Équipe",
-    "effet": "Un croupier offert en arrivant dans un lieu",
+    "effet": "Un dealer offert en arrivant dans un lieu",
     "description": "Il n'a jamais su dire non.",
     "cout": 2,
     "niveaux": 1,

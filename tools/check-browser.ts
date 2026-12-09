@@ -114,6 +114,16 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
     for (const k of held) await page.keyboard.up(k);
     if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
+  // La cave commence vide : on achète la table de poker (60 $, l'argent de départ) à l'ancienne place de la table offerte.
+  const departVide = await page.evaluate(async () => {
+    const G = await import('/src/sim/game.ts' as string);
+    const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const vide = s.state.equipment.length === 0;
+    const ok = G.buy(s.state, s.content, { defId: 'poker-cave', x: 6, y: 1, rot: 0 }).ok;
+    s.notify();
+    return { vide, ok };
+  });
+  if (!departVide.vide || !departVide.ok) errors.push(`[test] la cave devrait être vide au départ, avec de quoi acheter la table de poker : ${JSON.stringify(departVide)}`);
   const earnedBefore = await page.evaluate(() => (window as unknown as Win).__session.state.stats.totalEarned);
   if (earnedBefore > 0) errors.push('[test] la table a rapporté sans croupier');
   // chemin vers la place du croupier, à partir de la table de départ (en cases du décor)

@@ -14,7 +14,7 @@
   "comportement": "attire-foule",
   "grosseMise": 0.06,
   "repliques": {
-    "arrivee": ["Mangez ! Euh… jouez !", "Toute la famille est là. Même le cousin qu'on n'aime pas.", "J'ai apporté des lasagnes pour le croupier."],
+    "arrivee": ["Mangez ! Euh… jouez !", "Toute la famille est là. Même le cousin qu'on n'aime pas.", "J'ai apporté des lasagnes pour le dealer."],
     "attente": ["Tu es tout maigre, toi. Tu manges ?", "Ma sauce mijote, je n'ai pas toute la nuit.", "Quand j'étais jeune, on attendait moins."],
     "depart": ["Je rentre, la pâte doit reposer.", "Couvre-toi, il fait froid dehors."],
     "jackpot": ["Ce soir, c'est moi qui paie les pâtes !", "Mamma mia ! Mamma MOI !"],

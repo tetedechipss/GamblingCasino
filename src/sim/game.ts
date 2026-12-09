@@ -32,7 +32,7 @@ import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientCo
 import { updateScene } from './scene.ts';
 import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, ServiceDef, TenueDef, VenueDef, ZoneDef, Verre } from './types.ts';
 
-export const STATE_VERSION = 22;
+export const STATE_VERSION = 23;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -195,6 +195,8 @@ interface Cached {
   map: Map<number, LayoutBonus>;
   quality: Quality;
   attract: number;
+  /** Patience de tous les clients (1 = normale ; la table à boissons de la cave l'augmente). */
+  calm: number;
   /** Nombre d'objets par catégorie, et combien en touchent un autre de la même catégorie. */
   count: Record<string, number>;
   touching: Record<string, number>;
@@ -230,11 +232,13 @@ function cached(s: GameState, c: Content): Cached {
       if (items.some((o, j) => j !== i && o.def!.categorie === cat && touching(rects[i]!, rects[j]!))) near[cat] = (near[cat] ?? 0) + 1;
     });
     const reach = reachableFrom(l, l.entrance);
+    const totals = decoTotals(c, s.equipment, mult, m.bar);
     b = {
       sig,
       map: layoutBonuses(c, s.equipment, mult),
       quality: computeQuality(c, venueOf(s, c), s.equipment, { decoMult: mult, barMult: m.bar, bonus: m.qualite, maxBonus: m.qualite }),
-      attract: 1 + decoTotals(c, s.equipment, mult, m.bar).attractivite,
+      attract: 1 + totals.attractivite,
+      calm: 1 + totals.patience,
       count,
       touching: near,
       reach,
@@ -257,6 +261,11 @@ export function layoutBonus(s: GameState, c: Content, uid: number): LayoutBonus 
 /** Arrivées de clients en plus grâce à la décoration (1 = aucune). */
 export function attractivite(s: GameState, c: Content): number {
   return cached(s, c).attract;
+}
+
+/** Patience de tous les clients : cartes, traits, et décorations qui les calment partout (table à boissons de la cave). */
+export function patienceDeTous(s: GameState, c: Content): number {
+  return modsOf(s, c).patience * cached(s, c).calm;
 }
 
 /** Places debout autour des tables : cases libres et accessibles le long du meuble (deux par table au plus). */
@@ -1041,7 +1050,7 @@ function strollPath(s: GameState, c: Content, cl: Client, npc: NpcDef): Cell[] {
 /** Client qui se balade : il prend la première place qui lui plaît, ou repart quand il n'a plus de patience. */
 function updateStroller(s: GameState, c: Content, cl: Client, npc: NpcDef, dt: number, ev: SimEvent[]): void {
   const m = modsOf(s, c);
-  cl.patience -= dt / m.patience;
+  cl.patience -= dt / patienceDeTous(s, c);
   // deux fois par seconde : une place s'est-elle libérée ?
   if (Math.floor(s.time * 2) !== Math.floor((s.time - dt) * 2)) {
     const seat = chooseSeat(s, npc, freeSeats(s, c)) ?? (m.debout > 0 ? chooseSeat(s, npc, freeSeats(s, c, true)) : null);
@@ -1144,7 +1153,7 @@ function updatePause(s: GameState, c: Content, cl: Client, npc: NpcDef | undefin
   }
   // en attendant une place, la patience s'use quand même (deux fois moins vite)
   if (k.retour === 'flane') {
-    cl.patience -= dt / 2 / modsOf(s, c).patience;
+    cl.patience -= dt / 2 / patienceDeTous(s, c);
     if (cl.patience <= 0) {
       k.retour = 'depart';
       k.reste = 0;
@@ -1374,7 +1383,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   }
   const e = cl.seat && s.equipment.find((q) => q.uid === cl.seat!.uid);
   // Assis, la patience dépend aussi de ce qu'il y a autour (bar, toilettes…).
-  const calm = (e && cl.phase !== 'vers-place' ? layoutBonus(s, c, e.uid).patience : 1) * modsOf(s, c).patience * (ambiance.length ? ambianceAt(cl) : 1);
+  const calm = (e && cl.phase !== 'vers-place' ? layoutBonus(s, c, e.uid).patience : 1) * patienceDeTous(s, c) * (ambiance.length ? ambianceAt(cl) : 1);
   cl.patience -= dt / calm;
   if (cl.phase === 'vers-place') {
     if (walk(cl, speed, dt)) {
@@ -1744,8 +1753,9 @@ function steal(s: GameState, c: Content, cl: Client, e: PlacedEquipment, dt: num
   s.money -= taken;
   s.stats.vole += taken;
   cl.vol = (cl.vol ?? 0) + taken;
-  // affiché toutes les 3 secondes environ
-  if (cl.vol >= Math.max(1, perSecond * 3)) {
+  cl.volTotal = (cl.volTotal ?? 0) + taken;
+  // affiché chaque seconde : « −2 $ » rouge qui s'envole de lui (le total reste au-dessus de sa tête)
+  if (cl.vol >= perSecond * 0.99) {
     ev.push({ type: 'vol', clientId: cl.id, amount: cl.vol });
     cl.vol = 0;
   }
@@ -1785,7 +1795,9 @@ function cellsAround(s: GameState, c: Content, cl: Client): Cell[] {
 export function jackpot(s: GameState, c: Content, cl: Client, e: PlacedEquipment, npc: NpcDef, ev: SimEvent[]): void {
   const def = c.equipment[e.defId];
   if (!def?.jackpot) return;
-  const montant = def.jackpot.montant * venueOf(s, c).multiplicateur;
+  // Perte plafonnée : environ 30 secondes de revenus du casino (au moins 10 % du montant annoncé, pour que ça reste un jackpot).
+  const annonce = def.jackpot.montant * venueOf(s, c).multiplicateur;
+  const montant = Math.min(annonce, Math.max(c.regles.jackpot.plafondSecondes * s.stats.incomeRate, annonce * 0.1));
   const paid = Math.min(montant, s.money);
   s.money -= paid;
   s.stats.jackpots += paid;
@@ -2406,11 +2418,53 @@ function standUp(s: GameState, c: Content, m: StaffMember): void {
   unstick(layoutOf(s, c), m);
 }
 
+/** Les dealers (ils tiennent une table à la place du patron). */
+export function dealers(s: GameState, c: Content): StaffMember[] {
+  return s.staff.filter((m) => c.staff[m.id]?.tache === 'distribuer');
+}
+
+/** Donne une table à un dealer (tableUid = null : il choisit lui-même une table libre). Un autre dealer qui y était la lui laisse. */
+export function assignDealer(s: GameState, c: Content, memberUid: number, tableUid: number | null): Result {
+  const m = dealers(s, c).find((q) => q.uid === memberUid);
+  if (!m) return { ok: false, reason: 'Dealer introuvable' };
+  if (tableUid === null) {
+    delete m.affecte;
+    return { ok: true };
+  }
+  if (!tables(s, c).some((e) => e.uid === tableUid)) return { ok: false, reason: 'Cette table n’existe plus' };
+  for (const o of dealers(s, c)) {
+    if (o === m) continue;
+    if (o.affecte === tableUid) delete o.affecte;
+    if (o.targetUid === tableUid) releaseDealer(s, c, o);
+  }
+  if (m.targetUid !== tableUid) releaseDealer(s, c, m);
+  m.affecte = tableUid;
+  return { ok: true };
+}
+
+/** Le dealer quitte sa table (il en cherchera une autre au prochain pas). */
+function releaseDealer(s: GameState, c: Content, m: StaffMember): void {
+  standUp(s, c, m);
+  m.targetUid = null;
+  m.path = [];
+}
+
 function updateDealer(s: GameState, c: Content, m: StaffMember, dt: number): void {
+  // La table choisie par le joueur passe avant tout (si elle existe encore).
+  const voulue = m.affecte != null ? tables(s, c).find((e) => e.uid === m.affecte) : undefined;
+  if (m.affecte != null && !voulue) delete m.affecte;
+  if (voulue) {
+    for (const o of dealers(s, c)) if (o !== m && o.targetUid === voulue.uid && o.affecte !== voulue.uid) releaseDealer(s, c, o);
+    if (m.targetUid !== voulue.uid) {
+      standUp(s, c, m);
+      m.targetUid = voulue.uid;
+      m.path = pathFor(s, c, m, approachesOf(c, voulue, dealerPointOf(c, voulue))) ?? [];
+    }
+  }
   // Garde sa table si elle existe toujours ; sinon prend la table libre la plus proche.
   const taken = new Set(s.staff.filter((o) => o !== m && c.staff[o.id]?.tache === 'distribuer' && o.targetUid !== null).map((o) => o.targetUid));
   let table = m.targetUid !== null ? s.equipment.find((e) => e.uid === m.targetUid) : undefined;
-  if (!table || taken.has(table.uid)) {
+  if (!table || (!voulue && taken.has(table.uid))) {
     standUp(s, c, m);
     table = tables(s, c)
       .filter((e) => !taken.has(e.uid))

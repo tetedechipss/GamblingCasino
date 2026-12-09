@@ -2,6 +2,7 @@ import { render, h } from 'preact';
 import { Session, TEST_SAVE_KEY } from './app/session.ts';
 import { loadContent } from './content/index.ts';
 import { startGame } from './game/index.ts';
+import { newEquipment } from './sim/game.ts';
 import { App } from './ui/App.tsx';
 import { installEchelle } from './ui/echelle.ts';
 import { installRipple } from './ui/ripple.ts';
@@ -25,6 +26,10 @@ const session = new Session(content, testMode ? null : (globalThis.localStorage 
 session.startAutosave();
 if (testMode) {
   session.state.money = 2000;
+  // la cave commence vide : pour cet essai, une table de poker et la table à boissons sont déjà posées
+  const st = session.state;
+  if (!st.equipment.length)
+    st.equipment.push(newEquipment(st.nextUid++, 'poker-cave', 6, 1, 0, 0), newEquipment(st.nextUid++, 'table-whisky', 10, 10, 0, 0));
   session.hire('croupier');
   session.state.spawnTimer = 0.5;
   session.toast(`Mode test : seul « ${content.npcs[testNpc!]!.nom} » vient jouer. Partie d'essai, rien n'est sauvegardé.`, 'succes');

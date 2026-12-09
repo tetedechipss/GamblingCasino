@@ -39,6 +39,7 @@
   },
   "jackpot": {
     "apresGains": 150,
+    "plafondSecondes": 30,
     "ramassage": 3,
     "voisinsQuiParlent": 3,
     "rayonCurieux": 3,

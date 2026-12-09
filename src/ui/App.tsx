@@ -7,7 +7,7 @@ import { decoReach, decoStats } from '../sim/bonus.ts';
 import { nextMilestone } from '../sim/cards.ts';
 import { compteurParLieu, listerClients, type LigneClient } from '../sim/clients.ts';
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
-import type { CarteDef, Content, EquipmentDef, NoeudDef, NpcDef, Rarete, StatId, TraitDef, ZoneDef } from '../sim/types.ts';
+import type { CarteDef, Content, EquipmentDef, GameState, NoeudDef, NpcDef, PlacedEquipment, Rarete, StatId, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 import { CarteVisuelle, TraitTile, trierCartes } from './Carte.tsx';
 import { FinScreen } from './Fin.tsx';
@@ -336,8 +336,7 @@ function Shop({ session }: { session: Session }) {
               )}
               {d.jackpot && (
                 <p class="stats risk" data-testid={`jackpot-${d.id}`}>
-                  💥 Risque de jackpot : {pctText(d.jackpot.chance)} par minute de jeu de chaque client · le casino paie{' '}
-                  {formatMoney(d.jackpot.montant * G.venueOf(s, c).multiplicateur)}
+                  {c.statistiques.jackpot.emoji} Jackpot : {pctText(d.jackpot.chance)} par minute · le casino paie {formatMoney(d.jackpot.montant * G.venueOf(s, c).multiplicateur)} au plus
                 </p>
               )}
             </div>
@@ -387,7 +386,9 @@ function Shop({ session }: { session: Session }) {
           {!items.some((d) => d.categorie === tab) && <p class="hint">Rien de ce genre ici pour l'instant : ça viendra dans un prochain lieu.</p>}
           <p class="hint">Après l'achat, touche la salle pour choisir l'emplacement, puis « Poser ».</p>
           <p class="hint">
-            Jackpot : un client gagne gros et le casino paie (jamais en dessous de 0 $). Ça n'arrive que quand tu joues, jamais pendant ton absence.
+            {c.statistiques.jackpot.emoji} Jackpot : un client gagne gros et le casino paie (jamais en dessous de 0 $, et pas plus de {c.regles.jackpot.plafondSecondes} s de revenus). Ça
+            n'arrive que quand tu joues, jamais pendant ton absence. {c.statistiques.grosGain.emoji} Gros gain : l'inverse, un client mise énormément et perd, le casino
+            encaisse ; certains clients en font plus que d'autres (voir l'onglet Clients).
           </p>
         </>
       )}
@@ -485,6 +486,7 @@ function Staff({ session }: { session: Session }) {
                 )}
               </p>
               <p class="stats dim">Embauché une fois pour toutes, sans salaire.</p>
+              {d.tache === 'distribuer' && count > 0 && <DealerChoix session={session} />}
             </div>
             <div class="buttons">
               {blocked && <span class="owned-tag small">{blocked}</span>}
@@ -506,10 +508,41 @@ function Staff({ session }: { session: Session }) {
         );
       })}
       <p class="hint">
-        Sans employés, c'est toi qui fais tout : va sur le tapis vert derrière une table pour distribuer, reste à côté d'une machine en panne pour la
+        Sans employés, c'est toi qui fais tout : une table ne rapporte que si quelqu'un la tient. Va sur le tapis vert derrière une table pour devenir son dealer, reste à côté d'une machine en panne pour la
         réparer, ou reste un instant à côté d'un tricheur pour le mettre dehors.
       </p>
     </Panel>
+  );
+}
+
+/** Nom d'une table pour la distinguer des autres du même modèle (« Poker en bois n°2 »). */
+function nomTable(s: GameState, c: Content, e: PlacedEquipment): string {
+  const def = c.equipment[e.defId];
+  const memes = s.equipment.filter((q) => q.defId === e.defId);
+  return `${def?.nomCourt ?? def?.nom ?? 'Table'}${memes.length > 1 ? ` n°${memes.indexOf(e) + 1}` : ''}`;
+}
+
+/** Chaque dealer : on touche son bouton pour lui donner la table suivante (ou le laisser choisir tout seul). */
+function DealerChoix({ session }: { session: Session }) {
+  const s = session.state;
+  const c = session.content;
+  const tabs = G.tables(s, c);
+  return (
+    <div class="dealers" data-testid="dealers">
+      {G.dealers(s, c).map((m, i) => {
+        const cur = m.affecte != null ? tabs.findIndex((t) => t.uid === m.affecte) : -1;
+        const suivante = cur + 1 < tabs.length ? tabs[cur + 1]!.uid : null;
+        const a = cur >= 0 ? tabs[cur] : (tabs.find((t) => t.uid === m.targetUid) ?? null);
+        return (
+          <button type="button" class="dealer-btn" key={m.uid} onClick={() => session.assignDealer(m.uid, suivante)} data-testid={`dealer-${i}`}>
+            <span>
+              <b>Dealer {i + 1}</b> : {a ? nomTable(s, c, a) : 'aucune table'}
+            </span>
+            <small>{cur >= 0 ? 'table choisie · touche pour changer' : 'il choisit tout seul · touche pour lui donner une table'}</small>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -567,10 +600,10 @@ function ClientCard({ session, ligne, nouveau }: { session: Session; ligne: Lign
             <p class={`stats ${n.grosseMise > 0 ? 'gain' : 'dim'}`}>
               {n.grosseMise > 0 ? (
                 <>
-                  💰 Grosse mise : {pctText(n.grosseMise)} de ses visites · +{formatMoney(n.budget * G.venueOf(s, c).multiplicateur * c.regles.grosseMise.multBudget)} pour le casino
+                  {c.statistiques.grosGain.emoji} Gros gain : {pctText(n.grosseMise)} de ses visites · +{formatMoney(n.budget * G.venueOf(s, c).multiplicateur * c.regles.grosseMise.multBudget)} pour le casino
                 </>
               ) : (
-                'Ne mise jamais gros.'
+                `${c.statistiques.grosGain.emoji} Ne fait jamais de gros gain pour le casino.`
               )}
             </p>
             {special?.actif && special.joueur && <p class="stats special">{special.joueur}</p>}

@@ -11,7 +11,7 @@
   "vitesse": 1.2,
   "jeuxPreferes": ["roulette", "machine-a-sous"],
   "comportement": "normal",
-  "grosseMise": 0.075,
+  "grosseMise": 0.2,
   "repliques": {
     "arrivee": ["Rou-rou !", "J'ai trouvé des miettes de billets."],
     "attente": ["Rou ?", "Ça picore pas vite ici."],

@@ -5,5 +5,7 @@
   "machines": {"emoji": "🎰", "nom": "Bonus aux machines proches"},
   "qualite": {"emoji": "⭐", "nom": "Qualité des clients"},
   "patience": {"emoji": "⏳", "nom": "Patience"},
-  "attrait": {"emoji": "✨", "nom": "Attrait"}
+  "attrait": {"emoji": "✨", "nom": "Attrait"},
+  "jackpot": {"emoji": "💸", "nom": "Risque de jackpot (le casino paie)"},
+  "grosGain": {"emoji": "🤑", "nom": "Chance de gros gain (le casino encaisse)"}
 }

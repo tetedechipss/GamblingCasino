@@ -603,6 +603,14 @@ export class Session {
     this.notify();
   }
 
+  /** Donne une table à un dealer (tableUid = null : il choisit tout seul). */
+  assignDealer(memberUid: number, tableUid: number | null): void {
+    const r = G.assignDealer(this.state, this.content, memberUid, tableUid);
+    if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
+    else this.saveNow();
+    this.notify();
+  }
+
   /** Fait monter d'un niveau tous les exemplaires d'un jeu (Boutique). */
   upgradeType(defId: string): void {
     const r = G.upgradeType(this.state, this.content, defId);

@@ -1,6 +1,6 @@
 // Retouches, lot 4 : les boissons, les bars et les serveurs.
 import { describe, expect, it } from 'vitest';
-import { advance, attractivite, buy, createGame, hire, hirePrice, layoutOf, move, newEquipment, quality, roomOf, sell, servir, spawnClient, STANDING, step } from '../src/sim/game.ts';
+import { advance, attractivite, buy, createGame, hire, hirePrice, layoutOf, move, newEquipment, patienceDeTous, quality, roomOf, sell, servir, spawnClient, STANDING, step } from '../src/sim/game.ts';
 import { canPlace, drinkCells, findPlacement, reachableFrom, SUB } from '../src/sim/grid.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
 import type { Content, GameState, PlacedEquipment, SimEvent } from '../src/sim/types.ts';
@@ -21,9 +21,44 @@ function toutAccessible(s: GameState, contenu: Content = c): boolean {
   return l.needs.every((n) => n.cells.some(([x, y]) => x >= 0 && y >= 0 && x < l.w && y < l.h && reach[y * l.w + x] === 1));
 }
 
-const TABLES = { cave: 'table-whisky', 'arriere-salle': 'table-bouteilles' } as const;
+const TABLES = { 'arriere-salle': 'table-bouteilles' } as const;
 
-describe('les tables à boissons des lieux 1 et 2', () => {
+describe('la table à boissons de la cave : un achat qui rend tout le monde plus patient', () => {
+  it('la cave est vide au départ, la table s’achète une fois, sans bloquer la salle', () => {
+    const s = salle('cave');
+    expect(s.equipment).toEqual([]);
+    expect(c.equipment['table-whisky']!.deBase).toBeUndefined();
+    const avant = patienceDeTous(s, c);
+    expect(buy(s, c, { defId: 'table-whisky', x: 10, y: 10, rot: 0 }).ok).toBe(true);
+    expect(patienceDeTous(s, c)).toBeCloseTo(avant * (1 + c.equipment['table-whisky']!.patienceGlobale!));
+    expect(buy(s, c, { defId: 'table-whisky', x: 0, y: 0, rot: 0 }).reason).toContain('Pas plus de 1');
+    expect(toutAccessible(s)).toBe(true);
+  });
+  it('elle se vend (la moitié du prix) et le bonus de patience disparaît', () => {
+    const s = salle('cave');
+    const avant = patienceDeTous(s, c);
+    expect(buy(s, c, { defId: 'table-whisky', x: 10, y: 10, rot: 0 }).ok).toBe(true);
+    const argent = s.money;
+    expect(sell(s, c, s.equipment[0]!.uid).ok).toBe(true);
+    expect(s.money).toBe(argent + Math.floor(c.equipment['table-whisky']!.prix / 2));
+    expect(patienceDeTous(s, c)).toBe(avant);
+  });
+  it('les clients patientent vraiment plus longtemps avec elle', () => {
+    const attente = (avecTable: boolean): number => {
+      const s = salle('cave', 12);
+      if (avecTable) buy(s, c, { defId: 'table-whisky', x: 10, y: 10, rot: 0 });
+      const q = spawnClient(s, c, [], 'mamie-jackpot')!;
+      q.phase = 'flane';
+      q.path = [];
+      const depart = q.patience;
+      advance(s, c, 5);
+      return depart - q.patience;
+    };
+    expect(attente(true)).toBeLessThan(attente(false));
+  });
+});
+
+describe('la table à boissons de l’arrière-salle', () => {
   for (const [lieu, id] of Object.entries(TABLES)) {
     it(`${lieu} : déjà là, à côté de l’entrée, sans la bloquer`, () => {
       const s = salle(lieu);
@@ -50,6 +85,9 @@ describe('les clients se servent eux-mêmes (lieux 1 à 3)', () => {
   /** La cave avec plusieurs machines, et seulement des clients patients. */
   function cavePleine(seed = 8): GameState {
     const s = salle('cave', seed);
+    // la cave commence vide : table de poker et table à boissons achetées d'abord
+    expect(buy(s, c, { defId: 'poker-cave', x: 6, y: 1, rot: 0 }).ok).toBe(true);
+    expect(buy(s, c, { defId: 'table-whisky', x: 10, y: 10, rot: 0 }).ok).toBe(true);
     for (const [x, y] of [[0, 0], [2, 0], [4, 0], [0, 6], [2, 6]] as const) expect(buy(s, c, { defId: 'machine-pourrie', x, y, rot: 0 }).ok).toBe(true);
     hire(s, c, 'croupier');
     hire(s, c, 'caissier');
@@ -228,7 +266,8 @@ describe('lot 4 : une partie en cours est convertie sans rien perdre', () => {
     const d = c.staff['serveur']!;
     const m = c.venues['arriere-salle']!.multPrix!;
     const rendu = Math.round(d.prix * m) + Math.round(d.prix * m * d.multPrixEmbauche) + Math.round(d.prixAmelioration * m) + Math.round(d.prixAmelioration * m * d.multPrixAmelioration);
-    expect(r.state.staff.map((q) => q.id)).toEqual(['caissier']);
+    // le ramasseur est resté, et sa table a reçu un dealer gratuit (lot Histoire)
+    expect(r.state.staff.map((q) => q.id)).toEqual(['caissier', 'croupier']);
     expect(r.state.staffLevels['serveur']).toBeUndefined();
     expect(r.state.money).toBe(1000 + rendu);
   });
@@ -386,7 +425,7 @@ describe('lot 4 : les parties en cours dans les lieux 4 et 5', () => {
       const r = deserialize(serialize({ ...s, version } as GameState, 0), c);
       if (!r.ok) throw new Error(r.error);
       expect(r.state.equipment.map((e) => e.defId)).toEqual(['blackjack-trefle', 'machine-borsalino']);
-      expect(r.state.staff.map((m) => m.id)).toEqual(['caissier']);
+      expect(r.state.staff.map((m) => m.id)).toEqual(['caissier', 'croupier']);
       expect(r.state.money).toBe(1000 + 490000 + c.staff['serveur']!.prix * c.venues['ville-mafieuse']!.multPrix!);
       expect(r.notice).toContain('nouveau bar');
     });

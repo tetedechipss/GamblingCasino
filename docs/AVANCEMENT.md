@@ -427,3 +427,23 @@ Tests : 301 passent (16 fichiers). Build : ok. Pas encore équilibré : le poids
   - **Spectacles et mariage** : menu en plein écran sur téléphone, avec la marge de l'encoche ;
   - « Paquet de cartes à ouvrir » devient « Paquet à ouvrir ».
 - Reste connu : dans Safari avec ses barres (290 px de haut), il est impossible de tenir 44 px / 12 px : le plus simple est d'ajouter le jeu à l'écran d'accueil (le manifeste demande le plein écran, donc plus de barres).
+
+# Lot « Histoire » (LOT_HISTOIRE.md)
+
+| Partie | Contenu | État |
+|---|---|---|
+| A | Nouvelles mécaniques (dealer, tricheur, jackpots, cave vide, prix) | fait |
+| B | Tutoriel de la cave | à faire |
+| C | Accueil et cinématiques | à faire |
+
+## Partie A — Nouvelles mécaniques
+
+- [x] **Dealer** : la règle « une table ne rapporte que si quelqu'un la tient » existait déjà (le patron s'assoit à la place du croupier, ou un employé le fait). Ce qui change : « Croupier » devient **Dealer** et « Caissier » devient **Ramasseur** partout où le joueur lit (employés, arbre de Réputation, cartes, traits, répliques de clients) ; les identifiants internes (`croupier`, `caissier`) ne bougent pas, pour ne pas casser les sauvegardes. Une table sans dealer affiche « 🃏 Pas de dealer ! » quand des clients attendent (la patience s'use, ils finissent par partir). Le patron qui distribue fait s'envoler une petite carte 🃏 toutes les secondes. Les machines à sous et le flipper n'ont pas de dealer.
+- [x] **Affecter un dealer à une table** : menu Employés → sous la fiche du dealer, un bouton par dealer (« Dealer 1 : Poker n°2 ») ; chaque appui donne la table suivante, puis revient à « il choisit tout seul ». Sans choix, un dealer prend la table libre la plus proche. `StaffMember.affecte`, commande `assignDealer`. Si la table est vendue, il en cherche une autre.
+- [x] **Tricheur** : il vole déjà chaque seconde (`regles.json` → `tricheur.vol`). Maintenant « −X $ » rouge s'envole de lui **chaque seconde** (avant : toutes les 3 s) et son étiquette devient « Tricheur ! −12 $ » (total de sa visite, `Client.volTotal`). On le chasse en restant à côté de lui (comme avant) ou avec un videur ; l'argent ne descend jamais sous 0. Pas de bouton d'action séparé : rester un instant à côté suffit déjà.
+- [x] **Jackpots 💸** : le taux est affiché avec 💸 (avant 💥) dans la boutique. Perte **plafonnée à 30 s de revenus** du casino (`regles.json` → `jackpot.plafondSecondes`), mais jamais moins de 10 % du montant annoncé. Les machines ont toujours une chance plus haute que les tables, le poker n'en a pas, tous les jeux restent rentables (le jackpot attendu coûte au plus 9 % du revenu). Jamais pendant l'absence (la simulation ne tourne pas).
+- [x] **Gros gains 🤑** : chaque client a son taux (`grosseMise` dans son `npc.json`, modifiable dans l'atelier → « 🤑 Gros gain (%) »), affiché avec 🤑 dans l'onglet Clients. Gégé le Pigeon passe à 20 %, le Stagiaire Comptable à 0,5 %. L'affichage : « GROS GAIN ! » doré, gerbe de pièces, gros « +X $ » doré, petit tremblement de caméra. 💸 et 🤑 sont dans `statistiques.json`.
+- [x] **Cave vide** : `equipementsDepart` de la cave est vide, argent de départ 20 → **60 $** (juste de quoi acheter la table de poker). La **table à boissons** de la cave s'achète (**40 $**, une seule) et donne ⏳ +20 % de patience à **tous** les clients (`patienceGlobale` dans `equipment.json`). Dans l'arrière-salle, la table à boissons reste offerte (sans bonus).
+- [x] **Prix** : scène de la salle des fêtes 600 → **10 000** de base (1,8 M$ dans le lieu, ≈ 6 % du bail suivant) ; zone de mariage 15 000 → **60 000** (720 M$, plus cher que tout le reste de Las Vegas, baccara 40 000 compris). **Ce sont des estimations** (pas de simulation lancée) : à vérifier au lot 7.
+- [x] **Sauvegardes** : version 23. Une partie en cours garde tous ses objets (y compris la table à boissons offerte de la cave) ; si elle avait un ramasseur, chaque table sans dealer reçoit **un dealer gratuit** (message d'annonce). Une très ancienne partie de la cave (avant v17) reçoit toujours sa table à boissons offerte.
+- [x] **Vérifié** : build, 325 tests (nouveau fichier `tests/histoire-a.test.ts` : dealers, affectation, tricheur, jackpot plafonné, gros gains, cave vide, prix, conversion de sauvegarde), `npm run shots` (iPhone SE, iPhone avec encoche, PC : 0 problème), `npm run check` (PC, téléphone, atelier : aucune erreur). Pas de `npm run balance` (lot 7). Le simulateur lit la cave vide comme un joueur qui doit acheter sa première table (non testé : je ne l'ai pas lancé).

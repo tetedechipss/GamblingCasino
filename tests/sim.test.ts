@@ -483,6 +483,7 @@ describe('jackpots et grosses mises', () => {
     expect(s.clients.filter((q) => q.phase === 'joue').length).toBeGreaterThanOrEqual(2);
     cc.equipment['blackjack']!.jackpot!.chance = 2000; // presque à coup sûr au prochain pas
     s.money = 500;
+    s.stats.incomeRate = 1000; // un casino qui gagne bien sa vie : le plafond de 30 s de revenus ne joue pas ici
     const ev = jusquA(s, cc, 'jackpot', 50);
     expect(ev?.type).toBe('jackpot');
     if (ev?.type !== 'jackpot') return;
@@ -528,12 +529,37 @@ describe('jackpots et grosses mises', () => {
     movePlayer(s, cc, 0.1, 0);
     expect(s.patronKO).toBe(false);
   });
+  it('jackpot : la perte est plafonnée à environ 30 secondes de revenus du casino', () => {
+    const cc = avec('stagiaire-comptable', 0);
+    const paye = (revenu: number): number => {
+      const s = newGame();
+      patronDeals(s);
+      s.stats.totalEarned = 1000;
+      for (let i = 0; i < 6000 && !s.clients.some((q) => q.phase === 'joue'); i++) step(s, cc);
+      cc.equipment['blackjack']!.jackpot!.chance = 2000; // presque à coup sûr au prochain pas
+      s.money = 1e6;
+      s.stats.incomeRate = revenu;
+      const ev = jusquA(s, cc, 'jackpot', 50);
+      cc.equipment['blackjack']!.jackpot!.chance = 0;
+      expect(ev?.type).toBe('jackpot');
+      return ev?.type === 'jackpot' ? ev.amount : -1;
+    };
+    expect(c.regles.jackpot.plafondSecondes).toBe(30);
+    // 30 s × 2 $/s = 60 $, au lieu des 120 $ annoncés (le revenu bouge un peu en 1 pas : ≈)
+    expect(paye(2)).toBeGreaterThan(55);
+    expect(paye(2)).toBeLessThan(65);
+    // un casino qui gagne bien : le montant annoncé
+    expect(paye(1000)).toBe(120);
+    // jamais moins de 10 % du montant annoncé, même quand le casino ne gagne encore presque rien
+    expect(paye(0)).toBeCloseTo(12);
+  });
   it('jackpot plus gros que la caisse : l’argent tombe à 0, jamais en dessous', () => {
     const cc = avec('stagiaire-comptable', 2000);
     const s = newGame();
     patronDeals(s);
     s.stats.totalEarned = 1000;
     s.money = 30;
+    s.stats.incomeRate = 1000;
     const ev = jusquA(s, cc, 'jackpot');
     expect(ev?.type === 'jackpot' && ev.amount).toBeLessThanOrEqual(31);
     expect(s.money).toBeGreaterThanOrEqual(0);

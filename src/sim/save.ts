@@ -4,7 +4,7 @@ import { drawCards, choiceCount } from './cards.ts';
 import { formatMoney } from './format.ts';
 import { center, createGame, doorCell, newEquipment, newMeta, STATE_VERSION } from './game.ts';
 import { buildLayout, canPlace, cellAt, entranceCell, findPlacement, footprintCells, isPatronFree, rotatedSize, type Candidate, type Room } from './grid.ts';
-import type { Client, Content, GameState, PlacedEquipment } from './types.ts';
+import type { Client, Content, GameState, PlacedEquipment, StaffMember } from './types.ts';
 
 export const SAVE_FORMAT = 1;
 const CODE_PREFIX = 'CAVE1:';
@@ -206,13 +206,16 @@ function sansServeurs(s: Raw, lieu: string, c: Content): { etat: Raw; rendu: num
   return { etat: { ...s, staff, staffLevels, money: num(s['money'], 0) + rendu }, rendu };
 }
 
+/** Lot 4 : la table à boissons offerte de la cave (devenue un achat depuis : une ancienne partie la reçoit quand même). */
+const TABLES_OFFERTES_V17: Record<string, { id: string; x: number; y: number; rot: 0 }> = { cave: { id: 'table-whisky', x: 10, y: 10, rot: 0 } };
+
 /**
  * Pose la table à boissons offerte, à côté de l'entrée. Si des meubles du joueur gênent, ils sont déplacés
  * le plus près possible de leur ancienne place, ou remboursés s'il n'y a plus de place nulle part.
  */
 function poserTable(s: Raw, c: Content): { etat: Raw; pose: boolean; deplaces: number; rendu: number } {
   const venue = c.venues[String(s['venueId'])];
-  const d = venue?.equipementsDepart.find((q) => c.equipment[q.id]?.deBase);
+  const d = venue?.equipementsDepart.find((q) => c.equipment[q.id]?.deBase) ?? TABLES_OFFERTES_V17[String(s['venueId'])];
   const def = d && c.equipment[d.id];
   const rien = { etat: s, pose: false, deplaces: 0, rendu: 0 };
   if (!venue || !d || !def || !Array.isArray(s['equipment'])) return rien;
@@ -438,6 +441,32 @@ function versRaretes(s: Raw, c: Content): Raw {
   return { ...s, cartes: convertir(s['cartes']), offreCartes: offre.length ? offre : avaitUnPaquet ? ['?'] : null };
 }
 
+/**
+ * Une partie qui avait déjà un ramasseur (id « caissier ») ne doit pas perdre ses gains : chaque table qui n'avait pas
+ * de dealer (id « croupier ») en reçoit un, gratuit. Les dealers arrivent par la porte et se placent tout seuls.
+ */
+function versDealers(s: Raw, c: Content): Raw {
+  const venue = c.venues[String(s['venueId'])];
+  if (!venue || !Array.isArray(s['equipment']) || !Array.isArray(s['staff'])) return s;
+  const staff = s['staff'] as StaffMember[];
+  if (!staff.some((m) => m.id === 'caissier')) return s;
+  const equipment = s['equipment'] as PlacedEquipment[];
+  const nbTables = equipment.filter((e) => c.equipment[e.defId]?.croupier).length;
+  const manque = nbTables - staff.filter((m) => m.id === 'croupier').length;
+  if (manque <= 0 || !c.staff['croupier']) return s;
+  let uid = Math.max(1, num(s['nextUid'], 1), ...staff.map((m) => num(m.uid, 0) + 1), ...equipment.map((e) => num(e.uid, 0) + 1));
+  const porte = center(doorCell(venue));
+  const nouveaux: StaffMember[] = [];
+  for (let i = 0; i < manque; i++)
+    nouveaux.push({ uid: uid++, id: 'croupier', x: porte.x, y: porte.y, path: [entranceCell(venue)], targetUid: null, timer: 0, facing: 1, sit: 0 });
+  return {
+    ...s,
+    staff: [...staff, ...nouveaux],
+    nextUid: uid,
+    _notice: `Chaque table a maintenant besoin d’un dealer : tes tables en reçoivent un gratuit (${manque} offert${manque > 1 ? 's' : ''}).`,
+  };
+}
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -453,6 +482,7 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   19: versChaises,
   20: versSansDos,
   21: versRaretes,
+  22: versDealers,
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -629,10 +659,11 @@ export function sanitize(s: GameState, c: Content): GameState {
   let nextUid = Math.max(1, num(s.nextUid, 1), ...out.equipment.map((e) => e.uid + 1), ...out.clients.map((q) => q.id + 1));
   out.staff = (Array.isArray(s.staff) ? s.staff : [])
     .filter((m) => c.staff[m.id])
-    .map((m) => {
+    .map(({ affecte, ...m }) => {
       const fresh = !Number.isFinite(m.x) || !Number.isFinite(m.y);
       return {
         ...m,
+        ...(typeof affecte === 'number' && uids.has(affecte) ? { affecte } : {}),
         uid: Number.isFinite(m.uid) && m.uid < 100000 ? m.uid : nextUid++,
         x: fresh ? door.x : m.x,
         y: fresh ? door.y : m.y,

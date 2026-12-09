@@ -96,7 +96,7 @@
   },
   {
     "id": "croupier-telepathe",
-    "nom": "Croupier télépathe",
+    "nom": "Dealer télépathe",
     "famille": "tables",
     "illustration": "perso:croupier jeu:roulette-vegas",
     "description": "Il sait ce que vous allez jouer. Vous aussi, du coup.",

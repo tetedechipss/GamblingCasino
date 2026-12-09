@@ -148,6 +148,7 @@ export function decoStats(def: EquipmentDef, decoMult = 1, barMult = 1): StatEff
   };
   add('qualite', def.qualite, (v) => `+${String(Math.round(v * 100) / 100).replace('.', ',')}`);
   add('clients', def.attractivite, pct);
+  add('patience', def.patienceGlobale, pct);
   add('patience', def.aura?.patience, pct);
   add('revenu', def.aura?.revenu, pct);
   add('machines', def.aura?.machines, pct);
@@ -168,16 +169,19 @@ export interface DecoTotals {
   qualite: number;
   attractivite: number;
   lumiere: number;
+  /** Patience en plus pour tous les clients (table à boissons de la cave). */
+  patience: number;
 }
 
 export function decoTotals(c: Content, equipment: readonly PlacedEquipment[], decoMult = 1, barMult = 1): DecoTotals {
-  const t: DecoTotals = { qualite: 0, attractivite: 0, lumiere: 0 };
+  const t: DecoTotals = { qualite: 0, attractivite: 0, lumiere: 0, patience: 0 };
   for (const e of equipment) {
     const def = c.equipment[e.defId];
     if (!def) continue;
     const k = def.boisson ? decoMult * barMult : decoMult;
     t.qualite += (def.qualite ?? 0) * k;
     t.attractivite += (def.attractivite ?? 0) * k;
+    t.patience += (def.patienceGlobale ?? 0) * k;
     t.lumiere += def.lumiere ?? 0;
   }
   return t;

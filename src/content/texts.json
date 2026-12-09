@@ -2,7 +2,7 @@
   "aucunePlace": ["Y a même pas une place ?!", "C'est complet, votre taudis ?", "Je repasserai… ou pas.", "Même la cave de ma tante a plus de chaises."],
   "tableDeplacee": ["Hé ! Ma table !", "Elle était là, la machine !", "On me déménage en pleine partie ?"],
   "pilePleine": ["Patron, y a plus de place pour mes sous !", "Ça déborde de billets, là."],
-  "pasDeCroupier": ["Y a personne pour distribuer ?", "Ohé ? Un croupier ?", "Je joue tout seul, là ?", "Je vais finir par distribuer moi-même."],
+  "pasDeCroupier": ["Y a personne pour distribuer ?", "Ohé ? Un dealer ?", "Je joue tout seul, là ?", "Je vais finir par distribuer moi-même."],
   "panne": ["Elle a avalé ma pièce !", "Y a de la fumée, c'est normal ?", "Ça clignote plus, patron !", "Elle fait « bzzzt » et puis plus rien."],
   "vaBoire": ["Gardez ma place, je vais me servir.", "Un petit verre et je reviens !", "Personne ne touche à ma chaise.", "J'ai la gorge sèche, bougez pas."],
   "merciBoisson": ["Ah, ça fait du bien !", "Merci chef !", "Je reste encore un peu, alors.", "Glouglou !"],
@@ -10,7 +10,7 @@
   "jackpotVoisin": ["Le prochain jackpot sera pour moi !", "Elle est chaude, cette machine…", "Pourquoi lui et pas moi ?!", "J'étais assis là hier !", "Bravo… (grrr)", "C'est truqué ! Dans le bon sens !"],
   "criPatron": ["NOOOOOON LE CRÉDIT DE LA MAISON !!!", "BWAAAAAAAAH !", "MON ARGEEEENT !"],
   "criPatronMachine": ["PUTAIN DE MACHINE À SOUS DE MEEEEEEERDE !!!!!!"],
-  "criPatronCroupier": ["LE CROUPIER T'ES MOOOOOORT !!!"],
+  "criPatronCroupier": ["LE DEALER T'ES MOOOOOORT !!!"],
   "rirePatron": ["MOUAHAHA ! À MOI LA RICHESSE !", "HAHAHA ! LA MAISON GAGNE TOUJOURS !", "OUIIII ! JE SUIS RIIIICHE !"],
   "rirePatronMachine": ["JE SAVAIS QUE CETTE MACHINE ME RAPPORTERAIT GROS !"]
 }

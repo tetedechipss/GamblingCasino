@@ -2,7 +2,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cardPool, drawCards, rarityChance } from '../src/sim/cards.ts';
-import { advance, buy, createGame, hire, layoutOf, serviceEffectif, servir, spawnClient, staffSpeed, staffWorkSpeed, step, WALK } from '../src/sim/game.ts';
+import { advance, buy, createGame, hire, layoutOf, newEquipment, serviceEffectif, servir, spawnClient, staffSpeed, staffWorkSpeed, step, WALK } from '../src/sim/game.ts';
 import { decoStats, decoTotals } from '../src/sim/bonus.ts';
 import { compteurParLieu, listerClients } from '../src/sim/clients.ts';
 import { carteConvertie, deserialize, serialize } from '../src/sim/save.ts';
@@ -69,6 +69,10 @@ function partie(lieu: string, cartesPrises: string[] = [], seed = 7): GameState 
   const s = createGame(c, seed, lieu);
   s.cartes = [...cartesPrises];
   s.money = 1e12;
+  // la cave commence vide : on y pose la table de poker et la table à boissons, comme un joueur qui les a achetées
+  if (lieu === 'cave') {
+    s.equipment.push(newEquipment(s.nextUid++, 'poker-cave', 6, 1, 0, 0), newEquipment(s.nextUid++, 'table-whisky', 10, 10, 0, 0));
+  }
   return s;
 }
 

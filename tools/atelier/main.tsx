@@ -566,7 +566,7 @@ function Atelier() {
           <Field label="Vitesse de marche" help="1 = normal, 0,5 = lent.">
             <input type="number" min="0.1" max="10" step="0.1" value={form.vitesse} onInput={(e) => set({ vitesse: e.currentTarget.value })} />
           </Field>
-          <Field label="Grosse mise (%)" help="Chance, à chaque visite, de miser énormément et de tout perdre : le casino gagne son budget ×6. 0 = jamais.">
+          <Field label="🤑 Gros gain (%)" help="Chance, à chaque visite, de miser énormément et de tout perdre : le casino encaisse un gros gain (son budget ×6). 0 = jamais. Ce taux s'affiche dans l'onglet Clients du jeu.">
             <input
               type="number"
               min="0"

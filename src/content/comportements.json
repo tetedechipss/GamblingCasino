@@ -13,7 +13,7 @@
     "id": "monnaie-bizarre",
     "nom": "Monnaie bizarre",
     "description": "Paie comme tout le monde, mais des pièces étranges flottent au-dessus de lui pendant qu'il joue (effet visuel).",
-    "joueur": "Paie en monnaie bizarre. Le caissier fait la conversion.",
+    "joueur": "Paie en monnaie bizarre. Le ramasseur fait la conversion.",
     "actif": true,
     "textes": ["+3 zorgs", "+1 glorb", "+½ plouk", "+7 bzzt", "+2 ☄"]
   },

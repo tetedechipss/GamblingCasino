@@ -179,6 +179,8 @@ export class RoomScene extends Phaser.Scene {
   private arrow!: Phaser.GameObjects.Image;
   /** Jeux qui clignotent après un jackpot (uid → fin, ms). */
   private flash = new Map<number, number>();
+  /** Prochain petit effet du patron qui distribue (ms). */
+  private dealFxAt = 0;
 
   constructor(session: Session, controls: Controls) {
     super('room');
@@ -659,7 +661,7 @@ export class RoomScene extends Phaser.Scene {
           pile: this.add.image(0, 0, 'pile_1').setVisible(false),
           floor: def.fond ? this.add.image(0, 0, `eq:${def.fond}`).setDepth(DEPTH_RUG + 0.05) : null,
           full: this.makeText('PLEIN !', 10, '#ff5a5a').setOrigin(0.5, 1).setVisible(false),
-          noDealer: this.makeText('Pas de croupier !', 11, '#ffb84a').setOrigin(0.5, 1).setVisible(false),
+          noDealer: this.makeText('🃏 Pas de dealer !', 11, '#ffb84a').setOrigin(0.5, 1).setVisible(false),
           broken: this.add.image(0, 0, 'panne').setOrigin(0.5, 1).setVisible(false).setDepth(9450),
           stools: [],
           dealerStool: def.croupier ? this.add.image(0, 0, stool).setOrigin(0.5, 1) : null,
@@ -812,9 +814,14 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** Étiquette « Tricheur ! » au-dessus d'un client. */
-  private clientMarks(v: CharView, cheating: boolean, expulsion: number): void {
+  private clientMarks(v: CharView, cheating: boolean, expulsion: number, vole = 0): void {
     const head = v.sprite.y - 30;
     if (cheating && !v.tag) v.tag = this.makeText('Tricheur !', 10, '#ff6a6a').setOrigin(0.5, 1).setDepth(9450);
+    // compteur des pertes qu'il cause : « Tricheur ! −12 $ »
+    if (v.tag) {
+      const texte = vole >= 0.05 ? `Tricheur ! −${formatMoney(vole)}` : 'Tricheur !';
+      if (v.tag.text !== texte) v.tag.setText(texte);
+    }
     if (!cheating && v.tag) {
       v.tag.destroy();
       v.tag = null;
@@ -948,7 +955,7 @@ export class RoomScene extends Phaser.Scene {
       }, cl.scene?.role === 'marie' ? (s.state.scene?.maries?.[0] === cl.id ? 'robe' : 'costume') : undefined);
       const view = this.chars.get(`c${cl.id}`)!;
       if (cl.earning) this.clientFx(cl.npcId, view);
-      this.clientMarks(view, isCheating(cl), cl.expulsion);
+      this.clientMarks(view, isCheating(cl), cl.expulsion, cl.volTotal ?? 0);
       this.propFx(view, inHand(cl, rest && cl.sit >= 1 ? rest.def.pause!.type : null), cl.facing);
     }
     for (const m of s.state.staff) {
@@ -1102,6 +1109,11 @@ export class RoomScene extends Phaser.Scene {
         const ev = this.eqs.get(e.uid);
         const extra = ev ? this.dealerPose(def, e, d, ev.sprite.depth) : {};
         this.poseChar(v, d[0] / SUB, d[1] / SUB, facing, { moving: false, sit: 1, ...extra }, this.time.now / 1000);
+        // petit effet : une carte s'envole de ses mains de temps en temps
+        if (this.time.now > this.dealFxAt) {
+          this.dealFxAt = this.time.now + 1100;
+          this.floatText('🃏', v.sprite.x + (Math.random() - 0.5) * 14, v.sprite.y - 34, '#ffe066');
+        }
         return;
       }
     }
@@ -1175,7 +1187,7 @@ export class RoomScene extends Phaser.Scene {
       }
       case 'vol': {
         const v = this.chars.get(`c${e.clientId}`);
-        if (v) this.floatText(`−${formatMoney(e.amount)}`, v.sprite.x, v.sprite.y - 30, '#ff6a6a');
+        if (v) this.floatText(`−${formatMoney(e.amount)}`, v.sprite.x, v.sprite.y - 46, '#ff6a6a');
         break;
       }
       case 'jackpot': {
@@ -1199,9 +1211,12 @@ export class RoomScene extends Phaser.Scene {
       case 'grosse-mise': {
         const v = this.chars.get(`c${e.clientId}`);
         if (v) {
-          this.bigText('GROSSE MISE !', v.sprite.x, v.sprite.y - 62, '#8af0a8');
+          this.bigText('GROS GAIN !', v.sprite.x, v.sprite.y - 62, '#ffd75e');
+          this.coinsGeyser(v.sprite.x, v.sprite.y - 14);
+          this.time.delayedCall(450, () => this.bigText(`+${formatMoney(e.amount)}`, v.sprite.x, v.sprite.y - 40, '#ffe680'));
           this.coinsTo(v.sprite.x, v.sprite.y - 14, this.player, e.amount, true);
         }
+        this.cameras.main.shake(200, 0.004);
         sfx.grosseMise();
         break;
       }
@@ -1318,7 +1333,7 @@ export class RoomScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: y - 18, alpha: 0, duration: 1100, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   }
 
-  /** Gros titre qui surgit (JACKPOT !, GROSSE MISE !), puis s'envole. */
+  /** Gros titre qui surgit (JACKPOT !, GROS GAIN !), puis s'envole. */
   private bigText(text: string, x: number, y: number, color: string): void {
     const t = this.makeText(text, 24, color).setOrigin(0.5, 1).setPosition(x, y).setDepth(10002).setScale(0.2);
     this.tweens.add({
@@ -1606,6 +1621,30 @@ export class RoomScene extends Phaser.Scene {
             }
           },
         });
+      });
+    }
+  }
+
+  /** Gros gain : des pièces jaillissent en gerbe et retombent autour du client. */
+  private coinsGeyser(x: number, y: number): void {
+    for (let i = 0; i < 26; i++) {
+      const coin = this.add.image(x, y, 'coin').setDepth(9700).setVisible(false);
+      const dx = (Math.random() - 0.5) * 70;
+      const haut = 34 + Math.random() * 46;
+      const prog = { t: 0 };
+      this.tweens.add({
+        targets: prog,
+        t: 1,
+        delay: i * 22,
+        duration: 700 + Math.random() * 300,
+        ease: 'Linear',
+        onStart: () => coin.setVisible(true),
+        onUpdate: () => {
+          const t = prog.t;
+          coin.setPosition(x + dx * t, y - 4 * haut * t * (1 - t) + 16 * t * t);
+          coin.setAngle(t * 540);
+        },
+        onComplete: () => this.tweens.add({ targets: coin, alpha: 0, duration: 250, onComplete: () => coin.destroy() }),
       });
     }
   }

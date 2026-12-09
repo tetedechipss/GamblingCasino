@@ -59,6 +59,8 @@ export interface EquipmentDef {
   lumiere?: number;
   /** Décoration : effet sur les jeux proches (rayon en cases du décor, 0 = collé). machines : revenu des seules machines. */
   aura?: { rayon: number; patience?: number; revenu?: number; machines?: number };
+  /** Décoration : patience en plus pour tous les clients de la salle (0,2 = +20 %), où qu'ils soient (table à boissons de la cave). */
+  patienceGlobale?: number;
   /**
    * Objet qui ne prend pas de place : « sol » (tapis, on marche dessus et on pose des meubles dessus).
    * Il ne compte pas dans le remplissage de la salle.
@@ -634,6 +636,8 @@ export interface Regles {
   jackpot: {
     /** Pas de jackpot tant que la salle n'a pas gagné cette somme (× multiplicateur du lieu). */
     apresGains: number;
+    /** Un jackpot ne coûte jamais plus que ce nombre de secondes de revenus du casino. */
+    plafondSecondes: number;
     /** Les clients à moins de tant de cases viennent voir. */
     rayonCurieux: number;
     /** Secondes passées devant le jeu par les curieux. */
@@ -695,7 +699,7 @@ export interface Regles {
 }
 
 /** Statistiques affichées en émojis (statistiques.json) : les mêmes partout dans le jeu. */
-export type StatId = 'revenu' | 'places' | 'clients' | 'machines' | 'qualite' | 'patience' | 'attrait';
+export type StatId = 'revenu' | 'places' | 'clients' | 'machines' | 'qualite' | 'patience' | 'attrait' | 'jackpot' | 'grosGain';
 
 export interface Content {
   statistiques: Record<StatId, { emoji: string; nom: string }>;
@@ -800,6 +804,8 @@ export interface Client {
   aRepare?: boolean;
   /** Tricheur : argent volé pas encore affiché. */
   vol?: number;
+  /** Tricheur : total volé pendant sa visite (compteur au-dessus de sa tête). */
+  volTotal?: number;
   /** Secondes de jeu avant sa grosse mise (absent : pas cette fois). */
   miseDans?: number;
   /** Jackpot gagné (il ramasse ses pièces) ou grosse mise perdue (il se lamente), puis il part. */
@@ -843,8 +849,10 @@ export interface StaffMember {
   x: number;
   y: number;
   path: Cell[];
-  /** Équipement visé : pile à ramasser (caissier) ou table servie (croupier). */
+  /** Équipement visé : pile à ramasser (ramasseur) ou table servie (dealer). */
   targetUid: number | null;
+  /** Dealer : la table que le joueur lui a donnée (absent : il choisit lui-même une table libre). */
+  affecte?: number | null;
   timer: number;
   facing: 1 | -1;
   /** 0 = debout, 1 = assis (croupier à sa table). */

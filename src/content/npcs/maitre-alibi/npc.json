@@ -15,7 +15,7 @@
   "grosseMise": 0.1,
   "repliques": {
     "arrivee": ["Je n'étais pas là ce soir.", "Mon client n'a rien à déclarer. Moi non plus.", "Éteignez un peu, j'ai mal aux yeux. Et à la conscience."],
-    "attente": ["Je facture l'attente à l'heure.", "Objection ! Il faut un croupier.", "Je plaide la lenteur du service."],
+    "attente": ["Je facture l'attente à l'heure.", "Objection ! Il faut un dealer.", "Je plaide la lenteur du service."],
     "depart": ["Pas de commentaire.", "Vous ne m'avez jamais vu."],
     "jackpot": ["Ce jackpot est parfaitement légal. Je le jure sur ma mallette.", "Affaire classée !"],
     "grossePerte": ["Je fais appel !", "Vice de procédure ! Vice de roulette !"],

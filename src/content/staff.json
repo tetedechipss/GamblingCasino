@@ -1,8 +1,8 @@
 [
   {
     "id": "croupier",
-    "nom": "Croupier",
-    "description": "Distribue à ta place derrière une table. A appris en regardant des films.",
+    "nom": "Dealer",
+    "description": "Tient une table à ta place : sans dealer, une table ne rapporte rien. Tu peux lui donner une table, ou il en prend une libre. A appris en regardant des films.",
     "tache": "distribuer",
     "prix": 80,
     "plusieurs": true,
@@ -17,7 +17,7 @@
   },
   {
     "id": "caissier",
-    "nom": "Caissier",
+    "nom": "Ramasseur",
     "description": "Ramasse l'argent sur les tables à ta place. Compte sur ses doigts, mais compte juste.",
     "tache": "ramasser",
     "prix": 240,
