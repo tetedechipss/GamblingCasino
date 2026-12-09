@@ -12,6 +12,7 @@ import { habiller, type Tenue } from '../../src/game/habits.ts';
 import { hasTransparency, looksLikeSheet, prepareImport, type ImportOptions, type Rgba } from './image.ts';
 import { startRows, startScene, toCanvas } from './preview.ts';
 import { slugify } from './text.ts';
+import { OngletCartes } from './cartes.tsx';
 import './style.css';
 
 const API = '/api/atelier/clients';
@@ -963,4 +964,29 @@ function Importer({ mode, onChange }: { mode: Extract<ImageMode, { kind: 'import
   );
 }
 
-render(<Atelier />, document.getElementById('atelier')!);
+/** Deux onglets : Personnages (l'atelier des clients) et Cartes (lecture seule). Les deux restent affichés en mémoire pour ne rien perdre en changeant d'onglet. */
+function Racine() {
+  // /atelier?onglet=cartes ouvre directement l'onglet Cartes (le « # » de l'adresse sert déjà à retenir le client ouvert)
+  const [onglet, setOnglet] = useState<'personnages' | 'cartes'>(new URLSearchParams(location.search).get('onglet') === 'cartes' ? 'cartes' : 'personnages');
+  const aller = setOnglet;
+  return (
+    <>
+      <nav class="onglets" role="tablist">
+        <button role="tab" class={onglet === 'personnages' ? 'on' : ''} aria-selected={onglet === 'personnages'} onClick={() => aller('personnages')} data-testid="onglet-personnages">
+          👤 Personnages
+        </button>
+        <button role="tab" class={onglet === 'cartes' ? 'on' : ''} aria-selected={onglet === 'cartes'} onClick={() => aller('cartes')} data-testid="onglet-cartes">
+          🃏 Cartes
+        </button>
+      </nav>
+      <div hidden={onglet !== 'personnages'}>
+        <Atelier />
+      </div>
+      <div hidden={onglet !== 'cartes'}>
+        <OngletCartes />
+      </div>
+    </>
+  );
+}
+
+render(<Racine />, document.getElementById('atelier')!);

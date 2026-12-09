@@ -377,3 +377,139 @@ textarea {
   border-color: var(--red);
   color: #ffc8c8;
 }
+
+/* ---------- Barre des onglets (Personnages / Cartes) ---------- */
+
+.onglets {
+  display: flex;
+  gap: 6px;
+  padding: 8px 16px 0;
+  background: var(--panel-2);
+  border-bottom: 2px solid var(--line);
+}
+
+.onglets button,
+.sous-onglets button {
+  font: inherit;
+  font-weight: bold;
+  color: var(--dim);
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  padding: 8px 18px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.onglets button.on,
+.sous-onglets button.on {
+  color: var(--gold);
+  background: var(--bg);
+  border-color: var(--gold);
+}
+
+.atelier {
+  height: calc(100vh - 54px);
+}
+
+.cartes-atelier {
+  height: calc(100vh - 54px);
+  overflow-y: auto;
+}
+
+.sous-onglets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 10px 16px 0;
+  border-bottom: 2px solid var(--line);
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.sous-onglets .sub {
+  color: var(--dim);
+  flex: 1;
+  min-width: 240px;
+  padding-bottom: 8px;
+  font-size: 13px;
+}
+
+.cartes-page {
+  padding: 12px 20px 40px;
+}
+
+.cartes-page .note {
+  color: var(--dim);
+  margin: 4px 0 0;
+}
+
+.cartes-page h2 {
+  margin: 26px 0 10px;
+  font-size: 20px;
+  color: var(--gold);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+
+.cartes-page h2 small {
+  color: var(--dim);
+  font-weight: normal;
+}
+
+.cartes-grille {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.cartes-grille figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.cartes-grille figcaption,
+.noeud .id {
+  color: var(--dim);
+  font-family: Consolas, monospace;
+  font-size: 11px;
+}
+
+.reputation-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.noeud {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.noeud .effet {
+  color: #52e888;
+  font-weight: bold;
+}
+
+.noeud .desc {
+  color: var(--dim);
+  font-style: italic;
+}
+
+.noeud .prix {
+  color: var(--gold);
+  font-size: 13px;
+}

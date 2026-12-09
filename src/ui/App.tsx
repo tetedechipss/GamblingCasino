@@ -9,7 +9,7 @@ import { compteurParLieu, listerClients, type LigneClient } from '../sim/clients
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
 import type { CarteDef, Content, EquipmentDef, NoeudDef, NpcDef, Rarete, StatId, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
-import { CarteVisuelle, RARETE_CARTE, trierCartes } from './Carte.tsx';
+import { CarteVisuelle, TraitTile, trierCartes } from './Carte.tsx';
 import { FinScreen } from './Fin.tsx';
 import { DemandeCard, ScenePanel, StatusColumn } from './Lieux.tsx';
 
@@ -762,7 +762,7 @@ function Cards({ session }: { session: Session }) {
         {traits.length || arbre.length ? (
           <div class="card-grid">
             {traits.map((t) => (
-              <TraitTile key={t.id} session={session} trait={t} />
+              <TraitTile key={t.id} content={session.content} trait={t} />
             ))}
             {arbre.map(({ def, n }) => (
               <div class="bonus-card small reputation" key={def.id}>
@@ -802,88 +802,6 @@ function Cards({ session }: { session: Session }) {
 function duree(sec: number): string {
   const m = Math.round(sec / 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
-}
-
-/**
- * Dessin d'une carte d'héritage, d'après `illustration` dans traits.json :
- * « jeu:<équipement> », « perso:<employé> », « client:<client> », « patron:<tenue> » ou « fx:<image de assets/fx> ».
- */
-function Illustration({ session, code, small = false }: { session: Session; code?: string; small?: boolean }) {
-  const c = session.content;
-  const [kind, id = ''] = (code ?? '').split(':');
-  let src: string | null = null;
-  let perso = false;
-  if (kind === 'jeu') {
-    const d = c.equipment[id];
-    const f = d && (d.vignette ?? d.imagesParRotation?.[0] ?? d.image);
-    if (f) src = `${BASE}assets/equipment/${f}`;
-  } else if (kind === 'perso') {
-    const d = c.staff[id];
-    if (d) src = `${BASE}assets/characters/${d.image}`;
-    perso = true;
-  } else if (kind === 'client') {
-    src = c.npcs[id]?.sprite ?? null;
-    perso = true;
-  } else if (kind === 'patron') {
-    src = `${BASE}assets/characters/patron/${id}.png`;
-    perso = true;
-  } else if (kind === 'fx') src = `${BASE}assets/fx/${id}.png`;
-  const boxW = small ? 120 : 160;
-  const boxH = small ? 76 : 112;
-  // agrandi d'un nombre entier de fois (pixels nets), le plus possible dans le cadre
-  const fit = (img: HTMLImageElement) => {
-    const w = perso ? 32 : img.naturalWidth;
-    const h = perso ? 32 : img.naturalHeight;
-    const k = Math.max(1, Math.floor(Math.min((boxW - 12) / w, (boxH - 20) / h)));
-    img.style.width = `${img.naturalWidth * k}px`;
-    img.style.height = `${img.naturalHeight * k}px`;
-    if (perso) {
-      const crop = img.parentElement as HTMLElement;
-      crop.style.width = `${32 * k}px`;
-      crop.style.height = `${32 * k}px`;
-    }
-  };
-  const img = src && (
-    <img
-      src={src}
-      alt=""
-      draggable={false}
-      style={{ width: 0 }}
-      onLoad={(e) => fit(e.currentTarget)}
-      onError={(e) => {
-        const im = e.currentTarget;
-        const fallback = `${BASE}assets/characters/fallback.png`;
-        if (!im.src.endsWith(fallback)) im.src = fallback;
-      }}
-    />
-  );
-  return (
-    <span class="tarot-art" aria-hidden="true">
-      <span class="tarot-rays" />
-      {img ? perso ? <span class="tarot-crop">{img}</span> : img : <span class="tarot-emoji">😎</span>}
-    </span>
-  );
-}
-
-/** Carte d'héritage (trait de patron) au format tarot, avec un dessin. */
-function TraitTile({ session, trait, selected, onPick }: { session: Session; trait: TraitDef; selected?: boolean; onPick?: () => void }) {
-  const body = (
-    <>
-      <span class="tarot-top">Trait de patron</span>
-      <Illustration session={session} code={trait.illustration} small={!onPick} />
-      <b class="tarot-name">{trait.nom}</b>
-      <span class="card-effect">{trait.effet}</span>
-      <span class="card-flavor">{trait.description}</span>
-      <span class={`rarete ${trait.rarete}`}>{RARETE_CARTE[trait.rarete]}</span>
-    </>
-  );
-  return onPick ? (
-    <button class={`tarot rarete-${trait.rarete} ${selected ? 'selected' : ''}`} onClick={onPick} aria-pressed={selected} data-testid={`trait-${trait.id}`}>
-      {body}
-    </button>
-  ) : (
-    <div class={`tarot small rarete-${trait.rarete}`}>{body}</div>
-  );
 }
 
 /** Déménagement, en plein écran : conditions, choix du trait (à côté des cartes qu'on a déjà), Réputation. */
@@ -958,7 +876,7 @@ function Move({ session }: { session: Session }) {
                   <div class="card-offer">
                     {offer.map((id) => {
                       const t = c.traits[id];
-                      return t ? <TraitTile key={id} session={session} trait={t} selected={trait === id} onPick={() => setTrait(id)} /> : null;
+                      return t ? <TraitTile key={id} content={session.content} trait={t} selected={trait === id} onPick={() => setTrait(id)} /> : null;
                     })}
                   </div>
                 </>
@@ -994,7 +912,7 @@ function Move({ session }: { session: Session }) {
         {traits.length ? (
           <div class="card-grid">
             {traits.map((t) => (
-              <TraitTile key={t.id} session={session} trait={t} />
+              <TraitTile key={t.id} content={session.content} trait={t} />
             ))}
           </div>
         ) : (

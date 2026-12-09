@@ -231,7 +231,7 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 | 3 | Lieux 3, 4 et 5 | fait |
 | 4 | Boissons et serveurs | fait |
 | 5 | Spectacles et mariage | fait |
-| 6 | Cartes, collection et atelier | en cours (étapes 1 à 3 sur 4 faites) |
+| 6 | Cartes, collection et atelier | fait |
 | 7 | Équilibrage final | à faire |
 
 ## Lot 1 — Nettoyage, lieux et caméra
@@ -395,3 +395,15 @@ Quatre étapes, un commit chacune : (1) cartes en 4 raretés, (2) look des carte
 - [x] **Silhouette** pour les clients pas encore rencontrés : image noire éclaircie, « ??? » à la place du nom, et où le rencontrer.
 - [x] **Les clients créés dans l'atelier sont là** : la page lit la même liste que le jeu (un dossier de `src/content/npcs` = un client). Vérifié en vrai : un client créé par l'API de l'atelier (puis supprimé) apparaît tout de suite, en silhouette, dans le bon lieu (`test-results/lot6/client-atelier.mjs`, capture `client-atelier.png`). Un test compare les dossiers du disque avec la liste de la page.
 - [x] Téléphone à l'horizontale : titres de lieu collés en haut pendant le défilement, cartes sur 2 colonnes.
+
+### Étape 4 — L'atelier : onglets Personnages et Cartes
+
+- [x] **Deux onglets en haut de l'atelier** (`npm run npc`, http://localhost:5173/atelier) : 👤 **Personnages** (l'atelier de clients, inchangé : ce qu'on y tape n'est pas perdu quand on change d'onglet) et 🃏 **Cartes** (nouveau, `tools/atelier/cartes.tsx`). `/atelier?onglet=cartes` ouvre directement les cartes.
+- [x] **L'onglet Cartes a trois sous-onglets**, tous en **lecture seule** : **Cartes** (les 122 versions, par catégorie puis rareté, avec leur identifiant), **Traits de patron** (les 13 cartes d'héritage, même tri), **Réputation** (les 11 cases de l'arbre, par branche puis prix, avec niveaux et case requise).
+- [x] **Lit directement les fichiers du jeu** : même chargement que le jeu (`loadContent()` sur `cards.json`, `traits.json`, `reputation.json`). Pas de copie : si on change une carte dans le fichier, l'atelier la montre au rechargement. Les cartes ont **exactement le même dessin que dans le jeu** : le style est dans `src/ui/cartes.css`, importé par `src/ui/Carte.tsx` (qui contient maintenant aussi la carte de trait de patron).
+- [x] **Absent de la version en ligne** : l'atelier n'existe qu'avec `npm run dev` / `npm run npc` (plugin Vite `apply: 'serve'`, page `tools/atelier/` hors du build). Vérifié : après `npm run build`, aucun texte de l'onglet (« Lecture seule », « Traits de patron (», identifiants de test) dans `dist/`, et pas de dossier atelier.
+- [x] **Vérifié dans Chromium** (`test-results/lot6/atelier-cartes.mjs`, PC 1280 × 720 et téléphone horizontal 844 × 390) : 122 cartes, 7 catégories, 13 traits, 11 cases de Réputation, retour à l'onglet Personnages intact, aucune erreur de console. Captures `test-results/lot6/atelier-*.png`.
+
+### Fin du lot 6
+
+Tests : 301 passent (16 fichiers). Build : ok. Pas encore équilibré : le poids des 4 raretés et le cumul de plusieurs légendaires (lot 7).
