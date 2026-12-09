@@ -98,6 +98,21 @@ function petitVerre(p: Pix, x: number, y: number, liquide: RGBA): void {
   p.rect(x, y - 3, 4, 2, liquide);
 }
 
+/** Le plateau du serveur, chargé de verres. */
+export function plateau(): Pix {
+  const p = new Pix(18, 14);
+  const argent = hex('#c8ccd4');
+  for (const [x, c] of [[3, '#f0508a'], [8, '#ffe070'], [13, '#d8801c']] as const) {
+    p.rect(x, 3, 3, 4, GLASS);
+    p.rect(x, 4, 3, 2, hex(c));
+    p.rect(x + 1, 7, 1, 2, GLASS);
+  }
+  p.ellipse(9, 10, 8.5, 2.5, argent);
+  p.rect(3, 9, 12, 1, WHITE);
+  p.outline(OUT);
+  return p;
+}
+
 // ---------- Lieux 1 et 2 : des tables ----------
 
 /** Cave : une table d'une case, bancale, avec du whisky. */

@@ -447,13 +447,14 @@ function Staff({ session }: { session: Session }) {
               </h3>
               <p class="desc">{d.description}</p>
               {d.service && (
-                <p class="stats gain" data-testid="bonus-serveur">
-                  Client servi : {c.statistiques.patience.emoji} +{Math.round(d.service.patience * 100)} %, gros gains +{Math.round(d.service.grosGains * 100)} %
-                  <br />
-                  <span class="dim">
-                    (il reste plus longtemps ; s’il fait parfois des gros gains, ses chances montent de {Math.round(d.service.grosGains * 100)} points)
-                  </span>
-                </p>
+                <>
+                  {/* les chiffres viennent de staff.json, les mêmes que ceux appliqués par la simulation */}
+                  <p class="stats gain" data-testid="bonus-serveur">
+                    Client servi : {c.statistiques.patience.emoji}{' '}+{Math.round(d.service.patience * 100)}{' '}%, gros gains{' '}+
+                    {Math.round(d.service.grosGains * 100)}{' '}%
+                  </p>
+                  <p class="stats dim">Gros gains : seulement pour les clients qui en font parfois.</p>
+                </>
               )}
               <p class="stats">
                 {d.tache === 'distribuer'
@@ -464,6 +465,7 @@ function Staff({ session }: { session: Session }) {
                       ? 'Embauché'
                       : 'Un seul suffit'}
                 {count > 0 && <> · vitesse {formatNumber(G.staffSpeed(s, c, d.id))} cases/s</>}
+                {count > 0 && d.exigeBar && !G.barAServeurs(s, c) && <> · <b>attend un bar</b></>}
                 {count > 0 && lvl > 1 && d.bonusRevenuParNiveau > 0 && (
                   <>
                     {' '}

@@ -297,6 +297,26 @@ function versBoissons(s: Raw, c: Content): Raw {
   return { ...repartir(etat), _notice: messages.join(' ') };
 }
 
+/** Lieux 4 et 5 : l'ancien comptoir disparaît et les serveurs attendent le nouveau bar ; tout est remboursé. */
+function versServeurs(s: Raw, c: Content): Raw {
+  const lieu = String(s['venueId']);
+  if ((c.venues[lieu]?.numero ?? 0) < 4) return s;
+  const serveurs = sansServeurs(s, lieu, c);
+  let etat = serveurs.etat;
+  let rendu = serveurs.rendu;
+  const equipment = Array.isArray(etat['equipment']) ? (etat['equipment'] as PlacedEquipment[]) : [];
+  const comptoirs = equipment.filter((e) => e.defId === 'bar');
+  if (comptoirs.length) {
+    const montant = comptoirs.reduce((a, e) => a + remboursement(e, lieu, c), 0);
+    rendu += montant;
+    etat = { ...etat, equipment: equipment.filter((e) => e.defId !== 'bar'), money: num(etat['money'], 0) + montant };
+  }
+  if (!rendu && !comptoirs.length) return s;
+  const messages = ['Il y a un nouveau bar à acheter (Boutique, Décoration) : il permet d’embaucher des serveurs, qui apportent les verres à table.'];
+  if (rendu > 0) messages.push(`Ton ancien comptoir et tes anciens serveurs t’ont été remboursés en entier : +${formatMoney(rendu)}.`);
+  return { ...repartir(etat), _notice: messages.join(' ') };
+}
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -307,6 +327,7 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   14: convertir(MIRAGE_DORE),
   15: (s, c) => OBJETS_RETIRES.reduce((etat, k) => convertir(k)(etat, c), s),
   16: versBoissons,
+  17: versServeurs,
 };
 
 export function serialize(s: GameState, now: number): string {

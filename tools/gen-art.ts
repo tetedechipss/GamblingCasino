@@ -52,10 +52,6 @@ for (const v of [0, 1, 2]) out(`${A}/tiles/bar_floor_${v}.png`, () => P.barFloor
 out(`${A}/tiles/bar_wall.png`, P.barWall);
 out(`${A}/equipment/stool.png`, P.stool);
 
-// Comptoir de bar (lieux 3 à 5)
-out(`${A}/equipment/bar_0.png`, P.barFront);
-out(`${A}/equipment/bar_1.png`, P.barSide);
-
 // Lieux 3 à 5 : décor
 /** Une machine (ou un objet) en 4 images, une par orientation : nom_0.png … nom_3.png. */
 function outSet(id: string, make: () => Pix[]): void {
@@ -148,6 +144,7 @@ out(`${A}/fx/pile_1.png`, () => P.pile(1));
 out(`${A}/fx/pile_2.png`, () => P.pile(2));
 out(`${A}/fx/pile_3.png`, () => P.pile(3));
 for (const v of ['whisky', 'biere', 'vin', 'cocktail', 'champagne', 'bubble'] as const) out(`${A}/fx/verre_${v}.png`, () => B.verre(v));
+out(`${A}/fx/plateau.png`, B.plateau);
 out(`${A}/equipment/table-whisky_0.png`, B.tableWhisky);
 out(`${A}/equipment/table-bouteilles_0.png`, B.tableBouteillesFace);
 out(`${A}/equipment/table-bouteilles_1.png`, B.tableBouteillesCote);

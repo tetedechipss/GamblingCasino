@@ -246,55 +246,6 @@ export function rockTile(): Pix {
   return p;
 }
 
-// ---------- Décoration (objets debout : le bas de l'image = le sol) ----------
-
-function groundShadow(p: Pix, cx: number, cy: number, rx: number): void {
-  p.ellipse(cx, cy, rx, 3, [0, 0, 0, 80]);
-}
-
-function bottle(p: Pix, x: number, y: number, color: string): void {
-  p.rect(x, y + 3, 3, 6, hex(color));
-  p.rect(x + 1, y, 1, 3, hex(color));
-  p.set(x, y + 4, hex('#ffffff', 120));
-}
-
-export function barFront(): Pix {
-  const p = new Pix(96, 56);
-  groundShadow(p, 48, 52, 46);
-  const wood = hex('#6b3f22');
-  // étagère du fond avec bouteilles
-  p.rect(6, 2, 84, 16, hex('#3a2416'));
-  p.rect(6, 11, 84, 2, hex('#5a3a22'));
-  const colors = ['#3aa84a', '#c4373b', '#e8b84a', '#7a5ab0', '#2f62c4', '#d8d0b0'];
-  for (let i = 0; i < 12; i++) bottle(p, 10 + i * 6.5, 2, colors[i % colors.length]!);
-  // comptoir
-  p.rect(2, 20, 92, 30, wood);
-  p.rect(2, 18, 92, 5, shade(wood, 0.25));
-  p.rect(2, 18, 92, 1, shade(wood, 0.45));
-  for (let x = 10; x < 92; x += 14) p.rect(x, 26, 1, 22, shade(wood, -0.25));
-  p.rect(2, 46, 92, 4, shade(wood, -0.35));
-  // deux verres et un torchon
-  p.rect(30, 14, 3, 5, hex('#cfe8f0'));
-  p.rect(36, 15, 3, 4, hex('#cfe8f0'));
-  p.rect(60, 16, 8, 3, hex('#f4f0e6'));
-  p.outline(OUT);
-  return p;
-}
-
-export function barSide(): Pix {
-  const p = new Pix(32, 108);
-  groundShadow(p, 16, 104, 14);
-  const wood = hex('#6b3f22');
-  p.rect(18, 4, 10, 96, hex('#3a2416'));
-  for (let i = 0; i < 8; i++) bottle(p, 21, 8 + i * 11, ['#3aa84a', '#c4373b', '#e8b84a', '#7a5ab0'][i % 4]!);
-  p.rect(4, 8, 14, 94, wood);
-  p.rect(4, 8, 4, 94, shade(wood, 0.25));
-  for (let y = 18; y < 100; y += 14) p.rect(8, y, 10, 1, shade(wood, -0.25));
-  p.rect(5, 40, 3, 5, hex('#cfe8f0'));
-  p.outline(OUT);
-  return p;
-}
-
 // ---------- Arrière-salle de bar ----------
 
 export function barFloorTile(variant: number): Pix {

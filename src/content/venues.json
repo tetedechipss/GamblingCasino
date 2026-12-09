@@ -253,7 +253,7 @@
     "equipementsDepart": [{"id": "blackjack-trefle", "x": 18, "y": 13, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 12},
     "paliersCartes": [40000, 250000, 900000, 2500000],
-    "bail": 45000000,
+    "bail": 30000000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#120a0e", "lumiere": "#ffe8c8"},
     "decor": {"sols": ["velvet_floor_0", "velvet_floor_1", "velvet_floor_2"], "mur": "velvet_wall", "tuyaux": false, "lampe": "lustre"},

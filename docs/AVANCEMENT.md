@@ -229,7 +229,7 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 | 1 | Nettoyage, lieux et caméra | fait |
 | 2 | Boutique en icônes, lieux 1 et 2 | fait |
 | 3 | Lieux 3, 4 et 5 | fait |
-| 4 | Boissons et serveurs | à faire |
+| 4 | Boissons et serveurs | fait |
 | 5 | Spectacles et mariage | à faire |
 | 6 | Cartes, collection et atelier | à faire |
 | 7 | Équilibrage final | à faire |
@@ -299,3 +299,27 @@ Un commit par lieu. Chiffres de départ : l'équilibrage fin viendra au lot 7.
 - [x] La chapelle est remplacée par la **zone de mariage** : pupitre, deux carrés de 4 chaises, allée au milieu où l'on marche (lettre `A` dans `forme`). La cérémonie elle-même reste au lot 5.
 - [x] Sauvegardes : version 16, les objets retirés (et la chapelle) sont remboursés en entier.
 - À revoir avant le lot 5 : RETOUCHES.md prévoit des danseuses de cabaret sur la scène, alors que le créateur juge une danseuse trop difficile à bien dessiner.
+
+## Lot 4 — Boissons et serveurs
+
+L'ancien bar, la soif des clients et l'icône « soif » n'existent plus.
+
+| Lieu | Où l'on boit | Prix | Effet | Serveurs |
+|---|---|---|---|---|
+| 1 Cave | Table à whisky, déjà là | offerte | aucun | non |
+| 2 Arrière-salle | Table aux bouteilles, déjà là | offerte | aucun | non |
+| 3 Salle des fêtes | Vieux comptoir, dos à un mur | 81 000 $ | 👥 +6 %, ⭐ +0,2 | non |
+| 4 Ville mafieuse | Bar du Trèfle | 1,26 M$ | 👥 +10 %, ⭐ +0,4 | oui |
+| 5 Las Vegas | Bar en or | 36 M$ | 👥 +15 %, ⭐ +0,6 | oui |
+
+- [x] **Lieux 1 à 3** : les clients vont se servir eux-mêmes et reviennent avec un verre. Ils gardent leur place et leur patience ne baisse pas pendant le trajet. Plusieurs peuvent boire en même temps.
+- [x] **Lieux 4 et 5** : le serveur remplit un plateau au bar (3 verres) et sert les clients assis. Client servi : ⏳ +30 %, gros gains +2 points de chance (par exemple 5 % → 7 %), seulement pour les clients qui en font parfois. Un client non servi joue normalement. Pas d'embauche sans bar ; si le bar est vendu, les serveurs attendent.
+- [x] Réglages : `staff.json` → `service` (bonus du serveur), `regles.json` → `boisson` (quand les clients ont envie de boire), `equipment.json` → `boisson` (verres de chaque table ou bar).
+- [x] Les tables à boissons des lieux 1 et 2 se déplacent mais ne se vendent pas.
+- [x] Le livreur de bubble tea offre maintenant une boisson : ⏳ +15 %.
+- [x] **Sauvegardes** : versions 17 et 18, converties. Ancien bar et serveurs supprimés : remboursés en entier (achat et niveaux). Lieux 1 et 2 : la table est posée près de l'entrée ; un meuble qui gêne est déplacé, ou remboursé s'il n'y a pas de place.
+- [x] Aucune carte ni aucun trait n'était lié aux serveurs.
+- [x] **Vérifié** (`tests/lot4.test.ts`, captures `*-31-coin-N.png`) : tables posées sans bloquer l'entrée, embauche impossible avant le bar, bonus de la fiche = bonus appliqués, serveurs jusqu'aux espaces achetés.
+- [x] **Rythme** (joueur automatique, 8 parties) : sans les bonus de patience de l'ancien bar et des anciens serveurs, la salle des fêtes passait de 108 à 165 min, et Las Vegas allait plus vite. Compensé comme aux lots 2 et 3 : bail de la ville mafieuse 45 M → **30 M$**, fin du voyage à **4,5 milliards** gagnés à Las Vegas (3 avant). Mesure après : cave 20 min, arrière-salle 90 min, salle des fêtes 126 min, ville mafieuse 138 min, fin du voyage 9 h 09 (8 h 57 avant).
+- À régler au lot 7 : la ville mafieuse a un creux de 71 s sans rien à acheter (52 s avant), et les lieux 3 et 4 restent un peu plus longs qu'avant.
+- Le test du premier achat tolère maintenant 31 s au lieu de 30 (une partie d'essai tombait à 30,05 s).

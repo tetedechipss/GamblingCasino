@@ -179,7 +179,7 @@ export class RoomScene extends Phaser.Scene {
     for (const v of Object.values(c.venues))
       for (const f of [...(v.decor?.sols ?? []), ...(v.decor?.murs ?? []), v.decor?.mur, v.decor?.lampe, v.decor?.haut, v.decor?.tuyau, v.decor?.toile]) if (f) tiles.add(f);
     for (const f of tiles) this.load.image(f, `${BASE}assets/tiles/${f}.png`);
-    for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'panne', ...VERRES]) this.load.image(f, `${BASE}assets/fx/${f}.png`);
+    for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'panne', 'plateau', ...VERRES]) this.load.image(f, `${BASE}assets/fx/${f}.png`);
     this.load.image('stool', `${BASE}assets/equipment/stool.png`);
     this.load.image('char:patron', `${BASE}assets/characters/patron.png`);
     for (const t of c.tenues) this.load.image(`char:patron-${t.id}`, `${BASE}assets/characters/patron/${t.id}.png`);
@@ -825,6 +825,7 @@ export class RoomScene extends Phaser.Scene {
       const d = def && e && def.croupier ? dealerPoint(def, e.x, e.y, e.rot) : null;
       if (def && e && ev && d) extra = this.dealerPose(def, e, d, ev.sprite.depth);
       update(`s${m.uid}`, m.id, m.x, m.y, m.facing, { moving: m.path.length > 0, sit: m.sit, ...extra });
+      this.propFx(this.chars.get(`s${m.uid}`)!, m.plateau ? 'plateau' : null, m.facing);
     }
     for (const [k, v] of this.chars)
       if (!seen.has(k)) {
@@ -833,7 +834,7 @@ export class RoomScene extends Phaser.Scene {
       }
   }
 
-  /** Dans la main : son verre, ou une cigarette et ses ronds de fumée. */
+  /** Dans la main : son verre, le plateau du serveur, ou une cigarette et ses ronds de fumée. */
   private propFx(v: CharView, key: string | null, facing: number): void {
     if (!key) {
       v.prop?.destroy();
@@ -841,15 +842,16 @@ export class RoomScene extends Phaser.Scene {
       return;
     }
     const fume = key === 'cigarette';
+    const plateau = key === 'plateau';
     v.prop ??= this.add.image(0, 0, key);
     const side = facing < 0 ? -1 : 1;
     const now = this.time.now;
     // de temps en temps il lève son verre
-    const sip = !fume && Math.sin(now / 700 + v.phase) > 0.8 ? 5 : 0;
+    const sip = !fume && !plateau && Math.sin(now / 700 + v.phase) > 0.8 ? 5 : 0;
     v.prop
       .setTexture(key)
       .setFlipX(side < 0)
-      .setPosition(v.sprite.x + side * (fume ? 8 : 9), v.sprite.y - (fume ? 14 : 10) - sip)
+      .setPosition(v.sprite.x + side * (fume ? 8 : plateau ? 11 : 9), v.sprite.y - (fume ? 14 : plateau ? 17 : 10) - sip)
       .setDepth(v.sprite.depth + 0.002);
     if (!fume || now < (v.smokeAt ?? 0)) return;
     v.smokeAt = now + 600 + Math.random() * 500;

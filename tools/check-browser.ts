@@ -416,7 +416,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
 /** Pour chaque lieu : on installe le coin boisson, on fait tourner la salle, et on vérifie qu'on y boit. */
 async function coinsBoisson(page: Page, name: string): Promise<string[]> {
   const errors: string[] = [];
-  for (const n of [1, 2, 3]) {
+  for (const n of [1, 2, 3, 4, 5]) {
     const r = await page.evaluate(async (num) => {
       const P = await import('/src/sim/progression.ts' as string);
       const G = await import('/src/sim/game.ts' as string);
@@ -441,6 +441,8 @@ async function coinsBoisson(page: Page, name: string): Promise<string[]> {
       for (let i = 0; i < 6; i++) place(machine.id, [z.x * 2, (z.y + 1) * 2]);
       G.hire(st, c, 'croupier');
       G.hire(st, c, 'caissier');
+      for (let i = 0; i < 3; i++) G.hire(st, c, 'serveur'); // lieux 4 et 5 seulement, une fois le bar posé
+      const serveurs = st.staff.filter((m: { id: string }) => m.id === 'serveur').length;
       const coin = st.equipment.find((e: { defId: string }) => c.equipment[e.defId].boisson);
       if (!coin) return { erreur: 'pas de coin boisson' };
       const d = c.equipment[coin.defId];
@@ -449,19 +451,21 @@ async function coinsBoisson(page: Page, name: string): Promise<string[]> {
       const auBar = () => st.clients.filter((q: { boit?: { etape: string } }) => q.boit?.etape === 'sert').length;
       for (let i = 0; i < 600; i++) G.advance(st, c, 0.5);
       // on s'arrête à un moment où quelqu'un est en train de se servir
-      for (let i = 0; i < 1200 && !(auBar() && verres() >= 2); i++) G.advance(st, c, 0.1);
+      const plateaux = () => st.staff.filter((m: { plateau?: number }) => m.plateau).length;
+      for (let i = 0; i < 1200 && !((serveurs ? plateaux() : auBar()) && verres() >= 2); i++) G.advance(st, c, 0.1);
       // le patron à côté du coin boisson (la caméra le suit), sans sortir de la salle ni courir après un gros gain
       delete st.patronCourse;
       delete st.patronJackpot;
       st.patronKO = false;
       st.player = Grid.cellCenter(Grid.nearestWalkable(G.layoutOf(st, c), coin.x / 2 - 1, Math.min((coin.y + h) / 2 + 0.5, v.hauteur - 0.6)));
       s.emit([{ type: 'layout' }]);
-      return { uid: coin.uid as number, w, h, verres: verres(), servis: st.stats.boissons as number };
+      return { uid: coin.uid as number, w, h, serveurs, verres: verres(), servis: st.stats.boissons as number };
     }, n);
     if ('erreur' in r) {
       errors.push(`[test] lieu ${n} : ${r.erreur}`);
       continue;
     }
+    if (r.serveurs !== (n >= 4 ? 3 : 0)) errors.push(`[test] lieu ${n} : ${r.serveurs} serveur(s)`);
     if (!r.verres || !r.servis) errors.push(`[test] lieu ${n} : personne ne boit (${JSON.stringify(r)})`);
     await page.waitForTimeout(2500);
     await page.evaluate(() => ((window as unknown as { __session: any }).__session.popup.set(null))); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -483,7 +487,23 @@ async function coinsBoisson(page: Page, name: string): Promise<string[]> {
     }, r.uid);
     if (clip && clip.width > 40 && clip.height > 40) await page.screenshot({ path: `${OUT}/${name}-31-coin-${n}.png`, clip });
     else errors.push(`[test] lieu ${n} : coin boisson hors de l’écran`);
-    await page.evaluate(() => ((window as unknown as { __session: any }).__session.speed = 1)); // eslint-disable-line @typescript-eslint/no-explicit-any
+    // la fiche du serveur annonce les chiffres de staff.json, et refuse l'embauche dans les lieux 1 à 3
+    await page.evaluate(() => (window as unknown as { __session: any }).__session.panel.set('employes')); // eslint-disable-line @typescript-eslint/no-explicit-any
+    await page.waitForTimeout(400);
+    const fiche = ((await page.textContent('[data-testid=bonus-serveur]').catch(() => '')) ?? '').replace(/ /g, ' ');
+    const attendu = await page.evaluate(() => {
+      const s = (window as unknown as { __session: any }).__session.content.staff.serveur.service; // eslint-disable-line @typescript-eslint/no-explicit-any
+      return [`+${Math.round(s.patience * 100)} %`, `gros gains +${Math.round(s.grosGains * 100)} %`];
+    });
+    if (!attendu.every((a) => fiche.includes(a))) errors.push(`[test] fiche du serveur : « ${fiche} »`);
+    if (n < 4 && (await page.$('[data-testid=hire-serveur]'))) errors.push(`[test] lieu ${n} : on peut embaucher un serveur`);
+    await page.locator('[data-testid=bonus-serveur]').scrollIntoViewIfNeeded().catch(() => undefined);
+    if (n === 1 || n === 4) await page.screenshot({ path: `${OUT}/${name}-32-fiche-serveur-${n}.png` });
+    await page.evaluate(() => {
+      const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+      s.panel.set('none');
+      s.speed = 1;
+    });
   }
   return errors;
 }

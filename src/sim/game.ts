@@ -29,9 +29,9 @@ import { checkMilestones } from './cards.ts';
 import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
 import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
-import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
+import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, ServiceDef, TenueDef, VenueDef, ZoneDef, Verre } from './types.ts';
 
-export const STATE_VERSION = 17;
+export const STATE_VERSION = 18;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -2132,8 +2132,108 @@ function clientTask(s: GameState, c: Content, m: StaffMember, want: (cl: Client)
   };
 }
 
-function updateWaiter(s: GameState, c: Content, m: StaffMember, dt: number): void {
-  if (m.path.length) walk(m, staffSpeed(s, c, m.id), dt);
+// ---------- Serveurs (lieux 4 et 5) ----------
+
+/** Joueur à qui l'on peut apporter un verre (une fois par visite). */
+export function attendUnVerre(cl: Client): boolean {
+  return cl.phase === 'joue' && !!cl.seat && !cl.servi && !cl.triche && !cl.fete;
+}
+
+/**
+ * Le serveur pose le verre : le client reste plus longtemps, et ses chances de gros gain montent un peu
+ * (seulement s'il en fait parfois). Les chiffres sont ceux de la fiche du serveur (staff.json → « service »).
+ */
+export function servir(s: GameState, c: Content, cl: Client, service: ServiceDef, verre: Verre, by: number, ev: SimEvent[]): void {
+  if (cl.servi || cl.triche) return;
+  const npc = c.npcs[cl.npcId];
+  cl.servi = true;
+  cl.patience += (npc?.patience ?? 0) * service.patience;
+  // Chance d'un gros gain p, tirée à l'arrivée ; s'il n'a pas été tiré, un second tirage porte le total à p + bonus.
+  const p = npc?.grosseMise ?? 0;
+  if (p > 0 && p < 1 && cl.miseDans === undefined && random(s) < service.grosGains / (1 - p)) {
+    const [a, b] = c.regles.grosseMise.apres;
+    cl.miseDans = randRange(s, a, b);
+  }
+  cl.verre = { type: verre, reste: 0 };
+  s.stats.boissons++;
+  ev.push({ type: 'servi', clientId: cl.id, by });
+  if (random(s) < 0.3) {
+    const line = pick(s, c.texts.merciBoisson);
+    if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
+  }
+}
+
+/** Remplir son plateau au bar, le porter aux joueurs les plus proches, revenir. Sans bar, il attend. */
+function updateWaiter(s: GameState, c: Content, m: StaffMember, dt: number, ev: SimEvent[]): void {
+  const def = c.staff[m.id];
+  const service = def?.service;
+  const bar = barAServeurs(s, c);
+  const boisson = bar && c.equipment[bar.defId]?.boisson;
+  if (!def || !service || !bar || !boisson) {
+    m.plateau = 0;
+    m.targetUid = null;
+    if (m.path.length) walk(m, staffSpeed(s, c, m.id), dt);
+    else if ((m.timer -= dt) <= 0) {
+      m.timer = 1;
+      goToPost(s, c, m);
+    }
+    return;
+  }
+  const cible = m.targetUid !== null && m.targetUid !== bar.uid ? s.clients.find((q) => q.id === m.targetUid) : undefined;
+  if (m.targetUid !== null && m.targetUid !== bar.uid && (!cible || !attendUnVerre(cible))) {
+    m.targetUid = null;
+    m.path = [];
+    m.timer = 0;
+  }
+  if (m.path.length) {
+    walk(m, staffSpeed(s, c, m.id), dt);
+    return;
+  }
+  if (m.targetUid !== null) {
+    // arrivé : au bar il charge son plateau, à la table il pose le verre
+    if (m.targetUid === bar.uid) faceTable(c, m, bar);
+    m.timer -= dt * staffWorkSpeed(s, c, m.id);
+    if (m.timer > 0) return;
+    if (m.targetUid === bar.uid) m.plateau = service.plateau;
+    else if (cible) {
+      servir(s, c, cible, service, pick(s, boisson.verres) ?? 'cocktail', m.uid, ev);
+      m.plateau = Math.max(0, (m.plateau ?? 0) - 1);
+    }
+    m.targetUid = null;
+    m.timer = 0;
+    return;
+  }
+  m.timer -= dt;
+  if (m.timer > 0) return;
+  m.timer = 0.5;
+  const collegues = s.staff.filter((o) => o.id === m.id);
+  const pris = new Set(collegues.filter((o) => o !== m).map((o) => o.targetUid));
+  const attente = byDistance(m, s.clients.filter((q) => attendUnVerre(q) && !pris.has(q.id)), (q) => q);
+  const comptoir = drinkCells(c.equipment[bar.defId]!, bar.x, bar.y, bar.rot);
+  if (attente.length && m.plateau) {
+    for (const q of attente.slice(0, 5)) {
+      const path = pathFor(s, c, m, seatApproaches(s, c, q.seat!));
+      if (!path) continue;
+      m.path = path;
+      m.targetUid = q.id;
+      m.timer = 0.3;
+      return;
+    }
+    return;
+  }
+  // chacun son bout de comptoir
+  const poste = comptoir[(1 + collegues.indexOf(m) * 3) % comptoir.length];
+  if (attente.length) {
+    const path = pathFor(s, c, m, poste ? [poste] : comptoir) ?? pathFor(s, c, m, comptoir);
+    if (!path) return;
+    m.path = path;
+    m.targetUid = bar.uid;
+    m.timer = def.duree ?? 1;
+    return;
+  }
+  // personne à servir : il attend au comptoir
+  const [cx, cy] = cellAt(m.x, m.y);
+  if (poste && (cx !== poste[0] || cy !== poste[1])) m.path = pathFor(s, c, m, [poste]) ?? [];
 }
 
 function standUp(s: GameState, c: Content, m: StaffMember): void {
@@ -2298,7 +2398,7 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
     if (tache === 'ramasser') updateCashier(s, c, m, dt, ev);
     else if (tache === 'distribuer') updateDealer(s, c, m, dt);
     else if (tache === 'reparer') updateRepairer(s, c, m, dt, ev);
-    else if (tache === 'servir') updateWaiter(s, c, m, dt);
+    else if (tache === 'servir') updateWaiter(s, c, m, dt, ev);
     else if (tache === 'expulser')
       updateWorker(
         s,

@@ -1,9 +1,10 @@
 // Retouches, lot 4 : les boissons, les bars et les serveurs.
 import { describe, expect, it } from 'vitest';
-import { advance, attractivite, buy, createGame, hire, layoutOf, move, newEquipment, quality, roomOf, sell, spawnClient, STANDING, step } from '../src/sim/game.ts';
-import { canPlace, drinkCells, reachableFrom, SUB } from '../src/sim/grid.ts';
+import { advance, attractivite, buy, createGame, hire, hirePrice, layoutOf, move, newEquipment, quality, roomOf, sell, servir, spawnClient, STANDING, step } from '../src/sim/game.ts';
+import { canPlace, drinkCells, findPlacement, reachableFrom, SUB } from '../src/sim/grid.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
 import type { Content, GameState, PlacedEquipment, SimEvent } from '../src/sim/types.ts';
+import { random } from '../src/sim/rng.ts';
 import { vraiContenu as c } from './helpers.ts';
 
 /** Partie dans un lieu, avec de quoi acheter. */
@@ -247,3 +248,147 @@ describe('lot 4 : une partie en cours est convertie sans rien perdre', () => {
     expect(encore.state.equipment).toEqual(r.state.equipment);
   });
 });
+
+// ---------- Lieux 4 et 5 : le bar et les serveurs ----------
+
+const BARS = { 'ville-mafieuse': 'bar-trefle', 'las-vegas': 'bar-vegas' } as const;
+const service = c.staff['serveur']!.service!;
+
+/** Pose un objet au plus près d'un point (petites cases). */
+function poser(s: GameState, id: string, x: number, y: number, contenu: Content = c): PlacedEquipment {
+  const spot = findPlacement(contenu, roomOf(s, contenu), s.equipment, id, [x, y]);
+  expect(spot, id).not.toBeNull();
+  expect(buy(s, contenu, spot!).ok, id).toBe(true);
+  return s.equipment.at(-1)!;
+}
+
+/** Installe un client à une machine, pour longtemps. */
+function asseoir(s: GameState, contenu: Content, e: PlacedEquipment, npcId: string) {
+  const cl = spawnClient(s, contenu, [], npcId)!;
+  delete cl.boit;
+  delete cl.miseDans;
+  cl.seat = { uid: e.uid, index: 0 };
+  cl.phase = 'installe';
+  cl.path = [];
+  cl.patience = 1e6;
+  cl.budget = 1e12;
+  return cl;
+}
+
+/** Sans jackpot ni grosse mise, pour que les clients restent assis pendant la mesure. */
+const calme: Content = {
+  ...c,
+  equipment: Object.fromEntries(Object.entries(c.equipment).map(([id, d]) => [id, { ...d, jackpot: undefined }])) as Content['equipment'],
+  npcs: Object.fromEntries(Object.entries(c.npcs).map(([id, n]) => [id, { ...n, grosseMise: 0 }])),
+};
+
+describe('embaucher un serveur (lieux 4 et 5)', () => {
+  for (const [lieu, bar] of Object.entries(BARS))
+    it(`${lieu} : seulement après avoir acheté le bar`, () => {
+      const s = salle(lieu);
+      const refus = hire(s, c, 'serveur');
+      expect(refus.ok).toBe(false);
+      expect(refus.reason).toContain('bar');
+      poser(s, bar, s.equipment[0]!.x, 0);
+      const avant = s.money;
+      const prix = hirePrice(s, c, 'serveur');
+      expect(hire(s, c, 'serveur').ok).toBe(true);
+      expect(avant - s.money).toBe(prix);
+    });
+});
+
+describe('le service à table', () => {
+  it('les chiffres appliqués sont ceux de la fiche (staff.json)', () => {
+    const s = salle('las-vegas');
+    const npc = c.npcs['mamie-startup']!;
+    const cl = asseoir(s, c, s.equipment[0]!, npc.id);
+    cl.patience = 50;
+    servir(s, c, cl, service, 'champagne', 1, []);
+    expect(cl.patience).toBeCloseTo(50 + npc.patience * service.patience);
+    expect(cl.verre?.type).toBe('champagne');
+    // une seule fois par visite
+    servir(s, c, cl, service, 'champagne', 1, []);
+    expect(cl.patience).toBeCloseTo(50 + npc.patience * service.patience);
+  });
+
+  it('gros gains : le total passe de p à p + le bonus affiché, jamais pour ceux qui n’en font pas', () => {
+    const s = salle('las-vegas');
+    const npc = c.npcs['mamie-startup']!;
+    const modele = asseoir(s, c, s.equipment[0]!, npc.id);
+    const sans = asseoir(s, c, s.equipment[0]!, 'tricheur-a-fausse-moustache');
+    sans.triche = false;
+    const N = 40000;
+    let total = 0;
+    for (let i = 0; i < N; i++) {
+      const cl = { ...modele, servi: false };
+      // le tirage fait à l'arrivée
+      if (random(s) < npc.grosseMise) cl.miseDans = 5;
+      servir(s, c, cl, service, 'cocktail', 1, []);
+      if (cl.miseDans !== undefined) total++;
+    }
+    expect(total / N).toBeCloseTo(npc.grosseMise + service.grosGains, 2);
+    for (let i = 0; i < 500; i++) {
+      const cl = { ...sans, servi: false };
+      servir(s, c, cl, service, 'cocktail', 1, []);
+      expect(cl.miseDans).toBeUndefined();
+    }
+  });
+
+  it('un client non servi joue normalement (pas de soif, pas de libre-service)', () => {
+    const s = salle('ville-mafieuse');
+    poser(s, 'bar-trefle', s.equipment[0]!.x, 0);
+    const cl = asseoir(s, calme, s.equipment[0]!, 'don-cannelloni');
+    advance(s, calme, 120);
+    expect(cl.verre).toBeUndefined();
+    expect(s.stats.boissons).toBe(0);
+    expect(s.clients.some((q) => q.phase === 'boit')).toBe(false);
+  });
+
+  for (const [lieu, bar] of Object.entries(BARS))
+    it(`${lieu} : les serveurs atteignent toutes les tables, espaces achetés compris`, () => {
+      const s = salle(lieu);
+      const v = c.venues[lieu]!;
+      s.zones = v.zones.map((z) => z.id);
+      poser(s, bar, s.equipment[0]!.x, v.zones[0]!.y * SUB);
+      const machine = Object.values(c.equipment).find((d) => d.categorie === 'machine' && d.lieux.includes(lieu))!.id;
+      // une machine au coin le plus éloigné de chaque espace
+      const machines = v.zones.map((z) => poser(s, machine, z.x * SUB, z.y * SUB));
+      for (let i = 0; i < c.staff['serveur']!.max!; i++) expect(hire(s, calme, 'serveur').ok).toBe(true);
+      const clients = machines.map((e) => asseoir(s, calme, e, 'don-cannelloni'));
+      advance(s, calme, 180);
+      for (const [i, cl] of clients.entries()) expect(cl.servi, v.zones[i]!.nom).toBe(true);
+    });
+
+  it('sans bar (vendu), les serveurs attendent ; avec un nouveau bar, ils reprennent', () => {
+    const s = salle('ville-mafieuse');
+    const bar = poser(s, 'bar-trefle', s.equipment[0]!.x, 0);
+    expect(hire(s, calme, 'serveur').ok).toBe(true);
+    expect(sell(s, calme, bar.uid).ok).toBe(true);
+    const e = poser(s, 'machine-borsalino', 20, 16, calme);
+    const cl = asseoir(s, calme, e, 'don-cannelloni');
+    advance(s, calme, 60);
+    expect(cl.servi).toBeUndefined();
+    poser(s, 'bar-trefle', s.equipment[0]!.x, 0, calme);
+    advance(s, calme, 60);
+    expect(s.clients.find((q) => q.id === cl.id)?.servi).toBe(true);
+  });
+});
+
+describe('lot 4 : les parties en cours dans les lieux 4 et 5', () => {
+  for (const version of [16, 17])
+    it(`version ${version} : ancien comptoir et serveurs remboursés en entier`, () => {
+      const s = createGame(c, 7, 'ville-mafieuse');
+      const machine = newEquipment(60, 'machine-borsalino', 20, 16, 0, 500);
+      s.equipment.push(machine, newEquipment(61, 'bar', 24, 14, 0, 490000));
+      s.nextUid = 100;
+      s.money = 1000;
+      s.staff = ['serveur', 'caissier'].map((id, i) => ({ uid: 200 + i, id, x: 3, y: 3, path: [], targetUid: null, timer: 0, facing: 1 as const, sit: 0 }));
+      const r = deserialize(serialize({ ...s, version } as GameState, 0), c);
+      if (!r.ok) throw new Error(r.error);
+      expect(r.state.equipment.map((e) => e.defId)).toEqual(['blackjack-trefle', 'machine-borsalino']);
+      expect(r.state.staff.map((m) => m.id)).toEqual(['caissier']);
+      expect(r.state.money).toBe(1000 + 490000 + c.staff['serveur']!.prix * c.venues['ville-mafieuse']!.multPrix!);
+      expect(r.notice).toContain('nouveau bar');
+    });
+});
+
