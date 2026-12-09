@@ -82,6 +82,8 @@ export interface EquipmentDef {
   mur?: boolean;
   /** Image posée au sol sous l'objet (le coin fumeur et son tapis), tournée avec lui. */
   fond?: string;
+  /** Zone de mariage : image d'une chaise, une par rotation (le jeu en pose une sur chaque chaise de la forme). */
+  imagesChaise?: string[];
   /** Images qui défilent (danseuse, fontaine), à la place de l'image fixe. */
   animation?: { images: string[]; parSeconde: number };
   /**
@@ -221,7 +223,7 @@ export interface DemandeDef {
 }
 
 /** Artiste d'un spectacle : chacun a son dessin et son numéro (src/game/spectacles.ts). */
-export type Artiste = 'chanteur' | 'rockstar' | 'magicien' | 'grand-magicien' | 'danseuses';
+export type Artiste = 'chanteur' | 'rockstar' | 'apprenti' | 'magicien' | 'grand-magicien' | 'danseuses';
 
 /** Un tour de magie : ce que dit le magicien en l'annonçant, puis s'il réussit ou s'il le rate. */
 export interface TourDef {
@@ -248,6 +250,8 @@ export interface SpectacleDef {
   actions?: Action[];
   /** Le numéro rate une fois sur deux (le premier rate) : ces bonus-là à la place, plus faibles, jamais de malus. */
   rate?: { effets: Effet[]; actions?: Action[] };
+  /** Il rate tous ses tours (magicien débutant) : ses bonus (`effets`) sont déjà ceux d'un numéro raté. */
+  rateTout?: boolean;
   /** Clients qui viennent regarder, au plus. */
   spectateurs: number;
   /** Ce que dit l'artiste de temps en temps. */
@@ -266,7 +270,7 @@ export interface MariageDef {
   /** Bonus à tout le casino après le « oui », pendant `duree` secondes. */
   effets: Effet[];
   duree: number;
-  /** Invités qui viennent regarder, au plus. */
+  /** Invités qui viennent s'asseoir sur les chaises, au plus. */
   invites: number;
   /** Questions du patron (« {a}, voulez-vous prendre {b} pour époux·se ? »), réponses, conclusion. */
   questions: string[];
@@ -285,6 +289,8 @@ export interface SpectaclesContent {
   /** Ce que crie le public : un tour réussi, un tour raté. */
   bravo: string[];
   rires: string[];
+  /** Le patron court voir le spectacle à cette vitesse (cases par seconde ; il marche d'habitude à 3,6). */
+  vitessePatron: number;
 }
 
 /** Mécanique propre à un lieu (venues.json → « mecanique »). */
@@ -766,8 +772,19 @@ export interface Client {
   /**
    * Spectateur (public) ou marié, pendant un spectacle ou un mariage (phase « scene ») :
    * il sort de sa place (sort), marche jusqu'à sa case (va), puis attend en regardant le point « regarde ».
+   * Invité d'un mariage : depuis sa case, il longe le rang jusqu'à sa chaise (siege) et s'assoit (glisse),
+   * puis à la fin il se relève et revient sur sa case (releve) avant de repartir.
    */
-  scene?: { role: 'public' | 'marie'; etape: 'sort' | 'va' | 'attend'; x: number; y: number; reste: number; vers: Cell; regarde: { x: number; y: number } };
+  scene?: {
+    role: 'public' | 'marie';
+    etape: 'sort' | 'va' | 'glisse' | 'attend' | 'releve';
+    x: number;
+    y: number;
+    reste: number;
+    vers: Cell;
+    regarde: { x: number; y: number };
+    siege?: Cell;
+  };
 }
 
 export interface StaffMember {
@@ -822,7 +839,10 @@ export interface SceneEnCours {
   rate: boolean;
   /** Numéro de cette représentation (0 = la première) : sert à varier les numéros. */
   numero: number;
-  /** Mariage : les deux mariés (ids des clients), l'étape, et le moment où l'étape a commencé. */
+  /**
+   * Mariage : les deux mariés (ids des clients), l'étape, et le moment où l'étape a commencé.
+   * Spectacle : « arrivee » tant que le patron court jusqu'à la scène (le temps ne compte pas encore).
+   */
   maries?: [number, number];
   etape?: 'arrivee' | 'ceremonie' | 'fete';
   depuis?: number;
@@ -924,8 +944,13 @@ export interface GameState {
   repos: { spectacle: number; mariage: number };
   /** Spectacles déjà donnés, par spectacle (le magicien rate une fois sur deux). */
   sceneCompte: Record<string, number>;
-  /** Mariage : le patron marche jusqu'au pupitre puis célèbre ; le joueur ne le dirige plus pendant ce temps. */
-  patronMariage?: { path: Cell[]; facing: 1 | -1 };
+  /**
+   * Mariage : le patron marche jusqu'au pupitre (puis se place pile derrière, « fin ») et célèbre ;
+   * le joueur ne le dirige plus pendant ce temps.
+   */
+  patronMariage?: { path: Cell[]; facing: 1 | -1; fin?: { x: number; y: number } };
+  /** Spectacle : le patron court voir la scène ; le joueur le reprend en main dès que le spectacle commence. */
+  patronSpectacle?: { path: Cell[]; facing: 1 | -1 };
   /** Ce qui se garde d'un lieu à l'autre. */
   meta: Meta;
   stats: {

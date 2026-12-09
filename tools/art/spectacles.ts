@@ -101,7 +101,37 @@ export function rockstar(): Pix {
 }
 
 // ---------- Les magiciens ----------
+// Le même Ploufini, de mieux en mieux habillé : débutant (lieu 3), puis le Grand Ploufini (lieu 4), puis le Magnifique (lieu 5).
 
+/** Le débutant de la salle des fêtes : pull marron, pantalon trop court, cape rouge délavée rapiécée, chapeau cabossé. */
+export const APPRENTI: CharSpec = {
+  peau: '#f0c8a0',
+  coiffure: 'court',
+  cheveux: '#c8642a',
+  habit: 'normal',
+  haut: '#8a6a44',
+  bas: '#6a6a74',
+  motif: 'rayures',
+  cape: '#8a3a3a',
+  chapeau: 'haut-de-forme',
+  chapeauCouleur: '#4a4048',
+  accessoire: 'baguette',
+};
+
+/** Le débutant noirci par sa propre fumée. */
+export const APPRENTI_BRULE: CharSpec = {
+  ...APPRENTI,
+  peau: '#5a4a44',
+  haut: '#3a3430',
+  bas: '#2a2a2a',
+  cape: '#3a2420',
+  coiffure: 'herisse',
+  cheveux: '#2a2420',
+  chapeau: 'aucun',
+  motif: 'aucun',
+};
+
+/** Le Grand Ploufini (lieu 4) : vrai costume violet, nœud papillon rouge, cape noire, haut-de-forme. */
 export const MAGICIEN: CharSpec = {
   peau: '#f0c8a0',
   coiffure: 'court',
@@ -113,6 +143,7 @@ export const MAGICIEN: CharSpec = {
   chapeau: 'haut-de-forme',
   chapeauCouleur: '#1a1020',
   moustache: '#3a2418',
+  cravate: '#c4373b',
   accessoire: 'baguette',
 };
 
@@ -168,6 +199,42 @@ function magicien(spec: CharSpec): Pix {
   });
 }
 
+/** Chapeau cabossé (le haut penche, un coin manque) et pièces sur la cape : on voit tout de suite que c'est un débutant. */
+function rapiecer(p: Pix, brule: boolean): void {
+  for (let i = 0; i < p.w / 32; i++) {
+    const ox = i * 32;
+    // cherche le haut du chapeau (première ligne non vide au milieu de la tête)
+    if (!brule) {
+      let top = -1;
+      for (let y = 0; y < 12 && top < 0; y++) if (p.get(ox + 16, y)[3] > 0) top = y;
+      if (top >= 0) {
+        effacer(p, ox + 18, top, 3, 2);
+        p.set(ox + 17, top + 1, hex('#6a6070'));
+      }
+    }
+    // deux pièces de tissu sur la cape (seulement là où il y a déjà de la cape)
+    const cape = hex(brule ? APPRENTI_BRULE.cape! : APPRENTI.cape!);
+    for (const [x, y, col] of [[9, 22, '#d8b44a'], [10, 26, '#5a7a9a']] as const)
+      for (let dy = 0; dy < 2; dy++)
+        for (let dx = 0; dx < 2; dx++) {
+          const q = p.get(ox + x + dx, y + dy);
+          if (q[3] > 0 && Math.abs(q[0] - cape[0]) + Math.abs(q[1] - cape[1]) + Math.abs(q[2] - cape[2]) < 40) p.set(ox + x + dx, y + dy, hex(brule ? '#4a4038' : col));
+        }
+  }
+}
+
+export const apprentiBande = () => {
+  const p = magicien(APPRENTI);
+  rapiecer(p, false);
+  return p;
+};
+export const apprentiBrule = () => {
+  const p = magicien(APPRENTI_BRULE);
+  rapiecer(p, true);
+  for (let i = 0; i < 10; i++)
+    for (const [x, y] of [[13, 3], [18, 2], [16, 1]] as const) p.set(i * 32 + x, y, hex('#9a9aa0', 200));
+  return p;
+};
 export const magicienBande = () => magicien(MAGICIEN);
 export const magicienBrule = () => {
   const p = magicien(MAGICIEN_BRULE);

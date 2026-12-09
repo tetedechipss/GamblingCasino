@@ -87,7 +87,7 @@ function tenuesOf(raw: unknown): TenueDef[] {
 
 export const RARETES: Rarete[] = ['commun', 'rare', 'legendaire'];
 
-export const ARTISTES = ['chanteur', 'rockstar', 'magicien', 'grand-magicien', 'danseuses'] as const;
+export const ARTISTES = ['chanteur', 'rockstar', 'apprenti', 'magicien', 'grand-magicien', 'danseuses'] as const;
 
 /** Mariage sans fichier : rien ne casse, le bouton reste utilisable. */
 export const MARIAGE_PAR_DEFAUT: SpectaclesContent['mariage'] = {
@@ -113,6 +113,7 @@ function spectaclesOf(raw: unknown): SpectaclesContent {
     spectacles: Object.fromEntries(list.filter((sp) => isObj(sp) && typeof sp.id === 'string').map((sp) => [sp.id, { ...sp, textes: sp.textes ?? [], spectateurs: sp.spectateurs ?? 6 }])),
     bravo: strList(o['bravo']) ?? [],
     rires: strList(o['rires']) ?? [],
+    vitessePatron: typeof o['vitessePatron'] === 'number' && o['vitessePatron'] > 0 ? o['vitessePatron'] : 7.2,
     mariage: { ...MARIAGE_PAR_DEFAUT, ...(isObj(o['mariage']) ? (o['mariage'] as Partial<SpectaclesContent['mariage']>) : {}) },
   };
 }

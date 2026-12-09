@@ -6,7 +6,8 @@ import { formatMoney } from '../sim/format.ts';
 import { layoutBonuses, rectOf, type LayoutBonus } from '../sim/bonus.ts';
 import { decoMult, dealtBy, isCheating, layoutBonusMap, patronDeals, pauseSpot, pileCap, seatPointsOf, tables, tenueOf } from '../sim/game.ts';
 import { bodyRect, dealerPoint, ownedMask, rotatedSize, seatPoints, shapeCells, SUB } from '../sim/grid.ts';
-import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent, Client } from '../sim/types.ts';
+import type { Cell, EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent, Client } from '../sim/types.ts';
+import { placesMariage } from '../sim/scene.ts';
 import type { Controls } from './controls.ts';
 import { sfx, vibrate } from './sfx.ts';
 import { SPECTACLE_IMAGES, SpectacleView } from './spectacle.ts';
@@ -22,6 +23,8 @@ const FEET = 5;
 const STOOL_BASE = 11;
 /** Une personne assise est remontée d'autant pour avoir les cuisses sur le coussin du tabouret. */
 const SIT_RAISE = 3;
+/** Le pied d'une chaise de mariage est tant de pixels sous le milieu de sa case. */
+const CHAISE_PIED = 4;
 const BASE = import.meta.env.BASE_URL;
 /** Profondeur des tapis : juste au-dessus du sol. */
 const DEPTH_RUG = 0.4;
@@ -122,6 +125,8 @@ interface EqView {
   mat: Phaser.GameObjects.Image | null;
   /** Image au sol sous l'objet (coin fumeur). */
   floor: Phaser.GameObjects.Image | null;
+  /** Zone de mariage : une image par chaise (chacune à sa profondeur, pour que les invités s'assoient dessus). */
+  chaises: Phaser.GameObjects.Image[];
   sig: string;
 }
 
@@ -196,7 +201,7 @@ export class RoomScene extends Phaser.Scene {
     for (const s of Object.values(c.staff)) this.load.image(`char:${s.id}`, `${BASE}assets/characters/${s.image}`);
     const files = new Set<string>();
     for (const def of Object.values(c.equipment))
-      for (const f of [...(def.imagesParRotation ?? []), ...(def.animation?.images ?? []), def.image, def.tabouret, def.fond]) if (f) files.add(f);
+      for (const f of [...(def.imagesParRotation ?? []), ...(def.animation?.images ?? []), def.image, def.tabouret, def.fond, ...(def.imagesChaise ?? [])]) if (f) files.add(f);
     for (const file of files) this.load.image(`eq:${file}`, `${BASE}assets/equipment/${file}`);
     for (const npc of Object.values(c.npcs)) if (npc.sprite) this.load.image(`npc:${npc.id}`, npc.sprite);
   }
@@ -656,6 +661,7 @@ export class RoomScene extends Phaser.Scene {
           stools: [],
           dealerStool: def.croupier ? this.add.image(0, 0, stool).setOrigin(0.5, 1) : null,
           mat: def.croupier ? this.add.image(0, 0, 'dealer_mat').setDepth(0.5) : null,
+          chaises: [],
           sig: '',
         };
         this.eqs.set(e.uid, v);
@@ -669,6 +675,7 @@ export class RoomScene extends Phaser.Scene {
         const mx = this.ox + (body.x + body.w / 2) * S;
         const my = this.oy + (body.y + body.h / 2) * S;
         v.floor?.setPosition(mx, my).setAngle(e.rot * 90);
+        this.placerChaises(v, def, e);
         // un tabouret sous chaque place, au bord du meuble (chaises en plus comprises)
         const n = def.debout ? 0 : seats.length;
         while (v.stools.length < n) v.stools.push(this.add.image(0, 0, stool).setOrigin(0.5, 1));
@@ -697,6 +704,7 @@ export class RoomScene extends Phaser.Scene {
       const a = moving ? 0.25 : 1;
       v.sprite.setAlpha(a);
       v.floor?.setAlpha(a);
+      for (const ch of v.chaises) ch.setAlpha(a);
       if (def.animation) {
         const frames = def.animation.images;
         v.sprite.setTexture(`eq:${frames[Math.floor((this.time.now / 1000) * def.animation.parSeconde + e.uid) % frames.length]}`);
@@ -739,6 +747,7 @@ export class RoomScene extends Phaser.Scene {
         v.noDealer.destroy();
         v.broken.destroy();
         v.floor?.destroy();
+        for (const ch of v.chaises) ch.destroy();
         v.mat?.destroy();
         v.dealerStool?.destroy();
         for (const st of v.stools) st.destroy();
@@ -822,6 +831,24 @@ export class RoomScene extends Phaser.Scene {
     g.fillRect(Math.round(x - w / 2), Math.round(y), Math.round(w * Math.min(1, k)), 3);
   }
 
+  /** Zone de mariage : une chaise sur chacune de ses cases, le pied 4 px sous le milieu de la case. */
+  private placerChaises(v: EqView, def: EquipmentDef, e: PlacedEquipment): void {
+    const img = def.imagesChaise?.[e.rot] ?? def.imagesChaise?.[0];
+    const cases = def.mariage && img && this.textures.exists(`eq:${img}`) ? placesMariage(this.session.content, e).chaises.map((q) => q.siege) : [];
+    while (v.chaises.length < cases.length) v.chaises.push(this.add.image(0, 0, `eq:${img}`).setOrigin(0.5, 24 / 28));
+    while (v.chaises.length > cases.length) v.chaises.pop()!.destroy();
+    cases.forEach((q, i) => {
+      const w = this.subToWorld([q[0] + 0.5, q[1] + 0.5]);
+      v.chaises[i]!.setTexture(`eq:${img}`).setPosition(Math.round(w.x), Math.round(w.y + CHAISE_PIED)).setDepth(w.y + CHAISE_PIED);
+    });
+  }
+
+  /** Profondeur d'un invité sur sa chaise de mariage : derrière le dossier si la zone est vue de dos (rotation 0), sinon devant. */
+  private profondeurInvite(siege: Cell, rot: number, assis: boolean): number {
+    const w = this.subToWorld([siege[0] + 0.5, siege[1] + 0.5]);
+    return w.y + CHAISE_PIED + (rot === 0 && assis ? -0.01 : 0.02);
+  }
+
   /** Profondeur d'une personne assise (client ou croupier) à cet équipement. */
   private sitterDepth(uid: number, point: (def: EquipmentDef, e: PlacedEquipment) => Pt | null, k: number): number | undefined {
     const s = this.session;
@@ -884,9 +911,18 @@ export class RoomScene extends Phaser.Scene {
           ? this.sitterDepth(seat.uid, (_def, e) => seatPointsOf(s.state, s.content, e)[seat.index] ?? null, seat.index)
           : undefined;
       const standingAt = rest?.def ?? (seat && s.content.equipment[s.state.equipment.find((q) => q.uid === seat.uid)?.defId ?? '']);
-      // au mariage, les mariés se tiennent devant le pupitre et les chaises (pas cachés derrière)
-      const zone = cl.scene?.role === 'marie' && s.state.scene?.type === 'mariage' ? this.eqs.get(s.state.scene.uid) : undefined;
-      const profondeur = zone ? zone.sprite.depth + 0.5 + cl.y / 1000 : depth;
+      // au mariage, les mariés se tiennent devant le pupitre (derrière, si la zone est retournée vers la salle)
+      const zoneId = cl.scene?.role === 'marie' && s.state.scene?.type === 'mariage' ? s.state.scene.uid : undefined;
+      const zone = zoneId !== undefined ? this.eqs.get(zoneId) : undefined;
+      const zoneRot = zoneId !== undefined ? s.state.equipment.find((q) => q.uid === zoneId)?.rot : undefined;
+      // les invités sur leur rang de chaises
+      const siege = cl.phase === 'scene' && cl.scene?.siege && cl.scene.etape !== 'va' && cl.scene.etape !== 'sort' ? cl.scene.siege : undefined;
+      const rotInvites = siege ? (s.state.equipment.find((q) => s.content.equipment[q.defId]?.mariage)?.rot ?? 0) : 0;
+      const profondeur = zone
+        ? zone.sprite.depth + (zoneRot === 2 ? -0.5 : 0.5) + cl.y / 1000
+        : siege
+          ? this.profondeurInvite(siege, rotInvites, cl.sit > 0)
+          : depth;
       update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, {
         moving: cl.path.length > 0 && cl.sit === 0,
         sit: cl.sit,
@@ -1039,8 +1075,8 @@ export class RoomScene extends Phaser.Scene {
   private updatePlayer(dir: { dx: number; dy: number }): void {
     const s = this.session;
     const p = s.state.player;
-    const pm = s.state.patronMariage;
-    const moving = !!(dir.dx || dir.dy) || s.state.patronEscorte != null || !!pm?.path.length;
+    const pm = s.state.patronMariage ?? s.state.patronSpectacle;
+    const moving = !!(dir.dx || dir.dy) || s.state.patronEscorte != null || !!pm?.path.length || !!s.state.patronMariage?.fin;
     const v = this.player;
     let facing = pm ? pm.facing : dir.dx < -0.1 ? -1 : dir.dx > 0.1 ? 1 : v.sprite.flipX ? -1 : 1;
     if (!moving && !pm) {

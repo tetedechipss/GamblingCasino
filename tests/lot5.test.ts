@@ -1,10 +1,10 @@
 // Retouches, lot 5 : scènes, spectacles et mariage.
 import { describe, expect, it } from 'vitest';
-import { advance, buy, createGame, layoutOf, move, mods, roomOf, sell, spawnClient, startZones, step } from '../src/sim/game.ts';
-import { canPlace, footprintCells, reachableFrom, rotatedSize, SUB } from '../src/sim/grid.ts';
+import { advance, buy, createGame, layoutOf, move, movePlayer, mods, roomOf, sell, spawnClient, startZones, step, STATE_VERSION } from '../src/sim/game.ts';
+import { canPlace, cellCenter, footprintCells, reachableFrom, rotatedSize, SUB } from '../src/sim/grid.ts';
 import { arriverDirectement } from '../src/sim/progression.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
-import { ARRIVEE_MAX, lancerMariage, lancerSpectacle, mariables, mariageBloque, placesMariage, placesPublic, prixSpectacle, rateCetteFois, sceneOf, spectacleBloque, spectaclesDispo, zoneMariageOf } from '../src/sim/scene.ts';
+import { ARRIVEE_MAX, ARRIVEE_SPECTACLE, lancerMariage, lancerSpectacle, mariables, mariageBloque, placesMariage, placesPublic, prixSpectacle, rateCetteFois, sceneOf, spectacleBloque, spectaclesDispo, zoneMariageOf } from '../src/sim/scene.ts';
 import { packedPlacement } from '../src/sim/packing.ts';
 import type { Content, GameState, Rot, SimEvent } from '../src/sim/types.ts';
 import { vraiContenu as c } from './helpers.ts';
@@ -50,6 +50,12 @@ function salleAvecScene(lieu: keyof typeof SCENES, seed = 3): GameState {
   return s;
 }
 
+/** Le patron est arrivé devant la scène : le spectacle commence (avec son bonus). */
+function commence(s: GameState): void {
+  for (let i = 0; i < (ARRIVEE_SPECTACLE + 1) * 20 && s.scene?.etape === 'arrivee'; i++) step(s, c);
+  expect(s.scene?.etape).toBeUndefined();
+}
+
 describe('la scène de chaque lieu', () => {
   for (const [lieu, id] of Object.entries(SCENES)) {
     it(`${lieu} : rentre dans la salle de départ sans bloquer le passage`, () => {
@@ -92,8 +98,23 @@ describe('la scène de chaque lieu', () => {
 });
 
 describe('les spectacles', () => {
-  it('se paient, donnent leur bonus pendant le spectacle seulement, puis la troupe se repose', () => {
+  it('chaque lieu a ses artistes : magicien débutant (3), chanteur et Grand Ploufini (4), rock star, Magnifique et danseuses (5)', () => {
+    expect(c.equipment['scene-estrade']!.scene!.spectacles).toEqual(['apprenti-magicien']);
+    expect(c.equipment['scene-rideau']!.scene!.spectacles).toEqual(['chanteur', 'magicien']);
+    expect(c.equipment['scene-vegas']!.scene!.spectacles).toEqual(['rockstar', 'grand-magicien', 'danseuses']);
+    // le débutant rate tous ses tours, le Grand Ploufini un sur deux, le Magnifique jamais
     const s = salleAvecScene('petite-ville');
+    const apprenti = c.scene.spectacles['apprenti-magicien']!;
+    for (let k = 0; k < 3; k++) {
+      expect(rateCetteFois(s, apprenti)).toBe(true);
+      s.sceneCompte = { ...s.sceneCompte, [apprenti.id]: k + 1 };
+    }
+    expect(apprenti.artiste).toBe('apprenti');
+    expect(c.scene.spectacles['magicien']!.artiste).toBe('magicien');
+  });
+
+  it('se paient, donnent leur bonus pendant le spectacle seulement, puis la troupe se repose', () => {
+    const s = salleAvecScene('ville-mafieuse');
     const sp = spectaclesDispo(s, c)[0]!;
     expect(sp.id).toBe('chanteur');
     const arrivees = mods(s, c).arrivees;
@@ -103,8 +124,11 @@ describe('les spectacles', () => {
     s.money = prix + 10;
     expect(lancerSpectacle(s, c, sp.id).ok).toBe(true);
     expect(s.money).toBe(10);
-    expect(mods(s, c).arrivees).toBeCloseTo(arrivees * 1.6);
+    // pas de bonus tant que le patron n'est pas devant la scène
+    expect(mods(s, c).arrivees).toBeCloseTo(arrivees);
     expect(lancerSpectacle(s, c, sp.id).ok).toBe(false); // un seul à la fois
+    commence(s);
+    expect(mods(s, c).arrivees).toBeCloseTo(arrivees * 1.6);
     advance(s, c, sp.duree / 2);
     expect(s.scene).not.toBeNull();
     expect(mods(s, c).arrivees).toBeCloseTo(arrivees * 1.6);
@@ -123,6 +147,7 @@ describe('les spectacles', () => {
     const s = salleAvecScene('las-vegas', 7);
     const sp = c.scene.spectacles['danseuses']!;
     expect(lancerSpectacle(s, c, sp.id).ok).toBe(true);
+    commence(s);
     let maxPublic = 0;
     const places = new Map<number, string>();
     for (const q of s.clients) if (q.seat) places.set(q.id, `${q.seat.uid}:${q.seat.index}`);
@@ -177,6 +202,7 @@ describe('les spectacles', () => {
     for (let k = 0; k < 4; k++) {
       expect(rateCetteFois(s, sp)).toBe(k % 2 === 0);
       expect(lancerSpectacle(s, c, sp.id).ok).toBe(true);
+      commence(s);
       resultats.push(s.scene!.rate);
       expect(mods(s, c).patience).toBeCloseTo(patience * (s.scene!.rate ? (sp.rate!.effets[0] as { mult: number }).mult : (sp.effets[0] as { mult: number }).mult));
       advance(s, c, sp.duree + sp.repos + 0.1);
@@ -189,11 +215,11 @@ describe('les spectacles', () => {
   it('pendant un spectacle, la scène ne se déplace pas et ne se vend pas', () => {
     const s = salleAvecScene('petite-ville');
     const e = sceneOf(s, c)!;
-    expect(lancerSpectacle(s, c, 'chanteur').ok).toBe(true);
+    expect(lancerSpectacle(s, c, 'apprenti-magicien').ok).toBe(true);
     expect(move(s, c, e.uid, e.x, e.y, ((e.rot + 2) % 4) as Rot).ok).toBe(false);
     expect(sell(s, c, e.uid).ok).toBe(false);
     expect(s.equipment.includes(e)).toBe(true);
-    advance(s, c, 61);
+    advance(s, c, c.scene.spectacles['apprenti-magicien']!.duree + ARRIVEE_SPECTACLE + 1);
     expect(sell(s, c, e.uid).ok).toBe(true);
     expect(sceneOf(s, c)).toBeUndefined();
   });
@@ -246,6 +272,60 @@ describe('les spectacles', () => {
     expect(r.state.repos).toEqual({ spectacle: 0, mariage: 0 });
     expect(r.notice).toMatch(/scène/);
     expect(r.state.equipment.map((e) => e.defId)).toEqual(s.equipment.map((e) => e.defId));
+  });
+
+  it('le patron court voir le spectacle (deux fois plus vite) ; le joueur le reprend quand le spectacle commence', () => {
+    for (const lieu of Object.keys(SCENES) as (keyof typeof SCENES)[]) {
+      const s = salleAvecScene(lieu, 13);
+      const e = sceneOf(s, c)!;
+      // loin de la scène, près de la porte
+      s.player = cellCenter(layoutOf(s, c).entrance);
+      const devant = placesPublic(s, c, e)[0]!;
+      const sp = spectaclesDispo(s, c)[0]!;
+      expect(lancerSpectacle(s, c, sp.id).ok).toBe(true);
+      expect(s.patronSpectacle?.path.length).toBeGreaterThan(0);
+      expect(s.scene!.etape).toBe('arrivee');
+      // le joueur ne peut pas l'emmener ailleurs
+      const avant = { ...s.player };
+      movePlayer(s, c, 1, 0);
+      expect(s.player).toEqual(avant);
+      // il court à 7,2 cases par seconde (il marche à 3,6)
+      const p0 = { ...s.player };
+      step(s, c);
+      if (s.patronSpectacle?.path.length) expect(Math.hypot(s.player.x - p0.x, s.player.y - p0.y)).toBeCloseTo(c.scene.vitessePatron * 0.05, 2);
+      expect(c.scene.vitessePatron).toBeCloseTo(3.6 * 2);
+      // le spectacle ne compte pas pendant qu'il court
+      expect(s.scene!.t).toBe(0);
+      commence(s);
+      expect(s.patronSpectacle).toBeUndefined();
+      expect(s.scene!.etape).toBeUndefined();
+      const d = cellCenter(devant);
+      expect(Math.hypot(s.player.x - d.x, s.player.y - d.y)).toBeLessThan(0.05);
+      // personne d'autre sur sa case
+      expect(s.clients.some((q) => q.scene && q.scene.vers[0] === devant[0] && q.scene.vers[1] === devant[1])).toBe(false);
+      // il bouge de nouveau librement pendant le spectacle
+      let bouge = false;
+      for (const [dx, dy] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]] as const) {
+        const ici = { ...s.player };
+        movePlayer(s, c, dx, dy);
+        bouge ||= s.player.x !== ici.x || s.player.y !== ici.y;
+      }
+      expect(bouge).toBe(true);
+    }
+  });
+
+  it('le patron occupé (course de joie) : on réessaie dans quelques secondes ; jamais bloqué s’il ne peut pas arriver', () => {
+    const s = salleAvecScene('ville-mafieuse', 14);
+    s.patronCourse = { reste: 3, path: [], parle: 0, machine: false, facing: 1 };
+    expect(spectacleBloque(s, c)).toMatch(/occupé/);
+    advance(s, c, 4);
+    expect(spectacleBloque(s, c)).toBeNull();
+    expect(lancerSpectacle(s, c, 'chanteur').ok).toBe(true);
+    // il ne peut plus avancer (chemin perdu) : le spectacle commence quand même au bout du délai
+    s.patronSpectacle!.path = [[0, 0]];
+    advance(s, c, ARRIVEE_SPECTACLE + 0.5);
+    expect(s.scene?.etape).toBeUndefined();
+    expect(s.patronSpectacle).toBeUndefined();
   });
 
   it('les clients du public ne restent pas dans les murs : leur case est accessible', () => {
@@ -345,6 +425,8 @@ describe('le mariage (Las Vegas)', () => {
     });
     jusqua(s, () => s.scene === null);
     expect(s.patronMariage).toBeUndefined();
+    // les invités se relèvent, ressortent de leur rang, puis retournent jouer
+    jusqua(s, () => !s.clients.some((q) => q.phase === 'scene' || q.scene), 10);
     expect(s.clients.some((q) => q.phase === 'scene' || q.scene)).toBe(false);
     expect(s.repos.mariage).toBeGreaterThan(0);
     expect(lancerMariage(s, c).ok).toBe(false);
@@ -352,6 +434,114 @@ describe('le mariage (Las Vegas)', () => {
     advance(s, c, c.scene.mariage.duree + 1);
     expect(s.effets.some((e) => e.id.startsWith('mariage#'))).toBe(false);
     expect(mods(s, c).generosite).toBeCloseTo(generosite, 5);
+  });
+
+  it('dix-huit chaises, neuf de chaque côté de l’allée, face au pupitre ; le patron derrière le pupitre', () => {
+    const def = c.equipment['zone-mariage']!;
+    for (const rot of [0, 1, 2, 3] as Rot[]) {
+      const pl = placesMariage(c, { uid: 1, defId: def.id, x: 10, y: 10, rot, level: 1, pile: 0, prixPaye: 0 } as never);
+      expect(pl.chaises.length).toBe(18);
+      // de part et d'autre de l'allée (qui passe entre les deux mariés)
+      const axe = rot % 2 ? 1 : 0;
+      const milieu = (pl.maries[0][axe] + pl.maries[1][axe] + 1) / 2;
+      expect(pl.chaises.filter((q) => q.siege[axe] + 0.5 < milieu).length).toBe(9);
+      expect(pl.chaises.filter((q) => q.siege[axe] + 0.5 > milieu).length).toBe(9);
+      // le patron est de l'autre côté du pupitre par rapport aux mariés et aux chaises
+      const cote = (p: { x: number; y: number }) => (rot % 2 ? p.x - pl.pupitre.x : p.y - pl.pupitre.y);
+      const mar = cellCenter(pl.maries[0]);
+      expect(Math.sign(cote(pl.patronPoint))).toBe(-Math.sign(cote(mar)));
+      for (const ch of pl.chaises) expect(Math.sign(cote(cellCenter(ch.siege)))).toBe(Math.sign(cote(mar)));
+    }
+  });
+
+  it('les invités s’assoient sur les chaises (une chacun) et le patron célèbre pile derrière le pupitre', () => {
+    const s = vegasAvecMariage(15, 18);
+    expect(lancerMariage(s, c).ok).toBe(true);
+    const pl = placesMariage(c, zoneMariageOf(s, c)!);
+    jusqua(s, () => s.scene?.etape === 'ceremonie');
+    expect(Math.hypot(s.player.x - pl.patronPoint.x, s.player.y - pl.patronPoint.y)).toBeLessThan(0.01);
+    jusqua(s, () => s.scene?.etape === 'fete');
+    const invites = s.clients.filter((q) => q.scene?.role === 'public');
+    const assis = invites.filter((q) => q.scene!.etape === 'attend');
+    expect(assis.length).toBeGreaterThanOrEqual(4);
+    expect(invites.length).toBeLessThanOrEqual(c.scene.mariage.invites);
+    const sieges = new Set<string>();
+    for (const q of assis) {
+      const ch = q.scene!.siege!;
+      expect(pl.chaises.some((o) => o.siege[0] === ch[0] && o.siege[1] === ch[1])).toBe(true);
+      expect(sieges.has(`${ch}`)).toBe(false);
+      sieges.add(`${ch}`);
+      const p = cellCenter(ch);
+      expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeLessThan(0.01);
+      expect(q.sit).toBe(1);
+      // tourné vers le pupitre
+      if (Math.abs(pl.pupitre.x - q.x) > 0.1) expect(q.facing).toBe(pl.pupitre.x < q.x ? -1 : 1);
+    }
+    // à la fin, tout le monde se relève et repart, sans rester dans les chaises
+    jusqua(s, () => s.scene === null);
+    jusqua(s, () => !s.clients.some((q) => q.scene), 10);
+    const l = layoutOf(s, c);
+    for (const q of s.clients) {
+      const [x, y] = [Math.floor(q.x * SUB), Math.floor(q.y * SUB)];
+      if (q.phase === 'flane') expect(pl.chaises.some((o) => o.siege[0] === x && o.siege[1] === y)).toBe(false);
+    }
+    expect(l).toBeDefined();
+  });
+
+  it('fermer le jeu pendant que les invités sont assis : ils se relèvent dans l’allée', () => {
+    const s = vegasAvecMariage(16, 18);
+    expect(lancerMariage(s, c).ok).toBe(true);
+    jusqua(s, () => s.scene?.etape === 'ceremonie');
+    const pl = placesMariage(c, zoneMariageOf(s, c)!);
+    const r = deserialize(serialize(s, 0), c);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    for (const q of r.state.clients) {
+      const [x, y] = [Math.floor(q.x * SUB), Math.floor(q.y * SUB)];
+      expect(pl.chaises.some((o) => o.siege[0] === x && o.siege[1] === y)).toBe(false);
+    }
+    advance(r.state, c, 20);
+    expect(r.state.clients.some((q) => q.phase === 'scene')).toBe(false);
+  });
+
+  it('une sauvegarde avec l’ancienne petite zone de mariage : reposée au même endroit si possible, sinon remboursée', () => {
+    const s = vegasAvecMariage(17, 0);
+    const e = zoneMariageOf(s, c)!;
+    const vieux = JSON.parse(serialize(s, 0));
+    vieux.state.version = 19;
+    const r = deserialize(JSON.stringify(vieux), c);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.version).toBe(STATE_VERSION);
+    const z = zoneMariageOf(r.state, c);
+    if (z) {
+      expect(canPlace(c, roomOf(r.state, c), r.state.equipment.filter((q) => q !== z), z).ok).toBe(true);
+      expect(Math.hypot(z.x - e.x, z.y - e.y)).toBeLessThan(12);
+      expect(r.state.money).toBe(s.money);
+    } else expect(r.state.money).toBeGreaterThan(s.money);
+    // salle pleine : plus de place nulle part → remboursée en entier
+    const t = vegasAvecMariage(18, 0);
+    const vieux2 = JSON.parse(serialize(t, 0));
+    vieux2.state.version = 19;
+    const autres = vieux2.state.equipment.filter((q: { defId: string }) => q.defId !== 'zone-mariage');
+    const zoneVieille = vieux2.state.equipment.find((q: { defId: string }) => q.defId === 'zone-mariage');
+    // on remplit tout l'espace libre avec des machines
+    const remplie = createGame(c, 1, 'las-vegas');
+    remplie.zones = t.zones;
+    remplie.equipment = autres;
+    for (let i = 0; i < 400; i++) {
+      const p = packedPlacement(c, roomOf(remplie, c), remplie.equipment, 'machine-sept') ?? packedPlacement(c, roomOf(remplie, c), remplie.equipment, Object.values(c.equipment).find((d) => d.lieux.includes('las-vegas') && d.categorie === 'machine')!.id);
+      if (!p) break;
+      remplie.equipment.push({ uid: 5000 + i, defId: p.defId, x: p.x, y: p.y, rot: p.rot, level: 1, pile: 0, prixPaye: 0 } as never);
+    }
+    vieux2.state.equipment = [...remplie.equipment, zoneVieille];
+    const r2 = deserialize(JSON.stringify(vieux2), c);
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    if (!zoneMariageOf(r2.state, c)) {
+      expect(r2.state.money).toBeGreaterThan(t.money);
+      expect(r2.notice).toMatch(/remboursée/);
+    }
   });
 
   it('pendant un spectacle, pas de mariage (et inversement)', () => {

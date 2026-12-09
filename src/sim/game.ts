@@ -32,7 +32,7 @@ import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientCo
 import { updateScene } from './scene.ts';
 import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, ServiceDef, TenueDef, VenueDef, ZoneDef, Verre } from './types.ts';
 
-export const STATE_VERSION = 19;
+export const STATE_VERSION = 20;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -704,7 +704,7 @@ export function upgradeStaff(s: GameState, c: Content, staffId: string): Result 
 /** Le patron se déplace (appelé par l'affichage, avec collisions). */
 export function movePlayer(s: GameState, c: Content, dx: number, dy: number): void {
   // il traîne quelqu'un dehors, court de joie, hurle (jackpot) ou célèbre un mariage
-  if (s.patronEscorte != null || s.patronCourse || s.patronJackpot || s.patronMariage) return;
+  if (s.patronEscorte != null || s.patronCourse || s.patronJackpot || s.patronMariage || s.patronSpectacle) return;
   if (dx || dy) s.patronKO = false; // le joueur le fait bouger : il se relève
   s.player = moveWithCollision(layoutOf(s, c), s.player, dx, dy);
 }
@@ -733,6 +733,8 @@ function layoutChanged(s: GameState, c: Content, ev: SimEvent[], changedUid: num
       continue;
     }
     if (cl.phase === 'installe' || cl.phase === 'joue' || cl.phase === 'leve' || cl.phase === 'pause') continue; // à sa place : on ne le bouge pas
+    // invité assis sur sa chaise de mariage (la zone ne bouge pas pendant le mariage) : il y reste
+    if (cl.phase === 'scene' && cl.scene?.siege && (cl.scene.etape === 'glisse' || cl.scene.etape === 'attend')) continue;
     unstick(l, cl);
     repathClient(s, c, cl);
   }
@@ -1749,7 +1751,7 @@ function jackpotPossible(s: GameState, c: Content): boolean {
 /** Un jackpot ou une grosse mise est en train de se jouer : pas d'autre avant la fin (10 s environ). */
 export function spectacleEnCours(s: GameState): boolean {
   // ni pendant un mariage (le patron célèbre)
-  if (s.patronJackpot || s.patronCourse || s.scene?.type === 'mariage') return true;
+  if (s.patronJackpot || s.patronCourse || s.patronSpectacle || s.scene?.type === 'mariage') return true;
   return s.clients.some((q) => q.fete || q.phase === 'court' || (q.phase === 'ko' && q.timer > 0));
 }
 
@@ -1886,19 +1888,21 @@ function updateOnlooker(s: GameState, c: Content, cl: Client, dt: number, ev: Si
 
 /**
  * Il va regarder le spectacle (ou se marier) sur cette case : un joueur quitte sa place (qui reste la sienne),
- * un client qui se baladait y va directement. Renvoie false s'il ne peut pas y aller.
+ * un client qui se baladait y va directement. Invité d'un mariage (`siege`) : de cette case, il va s'asseoir sur sa chaise.
+ * Renvoie false s'il ne peut pas y aller.
  */
-export function goToScene(s: GameState, c: Content, cl: Client, role: 'public' | 'marie', vers: Cell, regarde: { x: number; y: number }): boolean {
+export function goToScene(s: GameState, c: Content, cl: Client, role: 'public' | 'marie', vers: Cell, regarde: { x: number; y: number }, siege?: Cell): boolean {
+  const chaise = siege ? { siege } : {};
   if (cl.phase === 'joue' && cl.seat) {
     const out = seatExit(s, c, cl);
     if (!out) return false;
     const o = center(out);
-    cl.scene = { role, etape: 'sort', x: o.x, y: o.y, reste: 0.25, vers, regarde };
+    cl.scene = { role, etape: 'sort', x: o.x, y: o.y, reste: 0.25, vers, regarde, ...chaise };
     cl.path = [];
   } else if (cl.phase === 'flane') {
     const p = pathFor(s, c, cl, [vers]);
     if (!p) return false;
-    cl.scene = { role, etape: 'va', x: cl.x, y: cl.y, reste: 0, vers, regarde };
+    cl.scene = { role, etape: 'va', x: cl.x, y: cl.y, reste: 0, vers, regarde, ...chaise };
     cl.path = p;
   } else return false;
   cl.phase = 'scene';
@@ -1925,6 +1929,16 @@ export function leaveScene(s: GameState, c: Content, cl: Client): void {
 /** Il descend de son tabouret, marche jusqu'à sa case, puis regarde la scène. Sa patience ne s'use pas pendant ce temps. */
 function updateSceneClient(s: GameState, c: Content, cl: Client, dt: number): void {
   const k = cl.scene;
+  // invité assis : à la fin (ou si tout s'arrête), il se relève et ressort de son rang avant de repartir
+  if (k?.siege && !s.scene && (k.etape === 'glisse' || k.etape === 'attend')) k.etape = 'releve';
+  if (k?.etape === 'releve') {
+    if (cl.sit > 0) {
+      cl.sit = Math.max(0, cl.sit - dt / SIT_TIME);
+      return;
+    }
+    if (longer(cl, center(k.vers), dt)) leaveScene(s, c, cl);
+    return;
+  }
   if (!k || !s.scene) {
     leaveScene(s, c, cl);
     return;
@@ -1940,10 +1954,33 @@ function updateSceneClient(s: GameState, c: Content, cl: Client, dt: number): vo
     return;
   }
   if (k.etape === 'va') {
-    if (walk(cl, WALK * (c.npcs[cl.npcId]?.vitesse ?? 1) * modsOf(s, c).vitesseClients, dt)) k.etape = 'attend';
+    if (walk(cl, WALK * (c.npcs[cl.npcId]?.vitesse ?? 1) * modsOf(s, c).vitesseClients, dt)) k.etape = k.siege ? 'glisse' : 'attend';
     return;
   }
+  if (k.etape === 'glisse' && k.siege) {
+    // il longe le rang jusqu'à sa chaise, puis s'assoit
+    if (!longer(cl, center(k.siege), dt)) return;
+    cl.sit = Math.min(1, cl.sit + dt / SIT_TIME);
+    if (cl.sit >= 1) k.etape = 'attend';
+  }
   if (Math.abs(k.regarde.x - cl.x) > 0.1) cl.facing = k.regarde.x < cl.x ? -1 : 1;
+}
+
+/** Un invité longe son rang de chaises (en pas chassés, un peu lentement). Renvoie true quand il est arrivé. */
+function longer(cl: Client, cible: { x: number; y: number }, dt: number): boolean {
+  const dx = cible.x - cl.x;
+  const dy = cible.y - cl.y;
+  const d = Math.hypot(dx, dy);
+  const pas = WALK * 0.5 * dt;
+  if (d <= pas) {
+    cl.x = cible.x;
+    cl.y = cible.y;
+    return true;
+  }
+  cl.x += (dx / d) * pas;
+  cl.y += (dy / d) * pas;
+  if (Math.abs(dx) > 0.01) cl.facing = dx < 0 ? -1 : 1;
+  return false;
 }
 
 /** Le patron marche (mariage : jusqu'au pupitre). Renvoie true quand il est arrivé. */
@@ -2430,12 +2467,31 @@ function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): voi
   }
   if (s.patronKO) return; // évanoui : il ne fait plus rien
   if (s.patronMariage) {
-    // il va célébrer le mariage (le joueur reprend la main à la fin)
+    // il va célébrer le mariage, pile derrière le pupitre (le joueur reprend la main à la fin)
     const k = s.patronMariage;
     if (k.path.length) {
       const next = center(k.path[0]!);
       if (Math.abs(next.x - s.player.x) > 0.03) k.facing = next.x > s.player.x ? 1 : -1;
       walkPatron(s, k.path, WALK * 1.4, dt);
+    } else if (k.fin) {
+      const dx = k.fin.x - s.player.x;
+      const dy = k.fin.y - s.player.y;
+      const d = Math.hypot(dx, dy);
+      const pas = WALK * dt;
+      if (d <= pas) {
+        s.player = { ...k.fin };
+        delete k.fin;
+      } else s.player = { x: s.player.x + (dx / d) * pas, y: s.player.y + (dy / d) * pas };
+    }
+    return;
+  }
+  if (s.patronSpectacle) {
+    // il court voir le spectacle, deux fois plus vite que d'habitude (le joueur le reprend quand ça commence)
+    const k = s.patronSpectacle;
+    if (k.path.length) {
+      const next = center(k.path[0]!);
+      if (Math.abs(next.x - s.player.x) > 0.03) k.facing = next.x > s.player.x ? 1 : -1;
+      walkPatron(s, k.path, c.scene.vitessePatron, dt);
     }
     return;
   }

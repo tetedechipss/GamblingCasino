@@ -11,6 +11,8 @@ import { sfx } from './sfx.ts';
 export const SPECTACLE_IMAGES: Record<string, { file: string; size: number }> = {
   'sp:chanteur': { file: 'chanteur.png', size: 32 },
   'sp:rockstar': { file: 'rockstar.png', size: 32 },
+  'sp:apprenti': { file: 'apprenti.png', size: 32 },
+  'sp:apprenti-brule': { file: 'apprenti-brule.png', size: 32 },
   'sp:magicien': { file: 'magicien.png', size: 32 },
   'sp:magicien-brule': { file: 'magicien-brule.png', size: 32 },
   'sp:grand-magicien': { file: 'grand-magicien.png', size: 32 },
@@ -97,6 +99,8 @@ export class SpectacleView {
   private dernierT = 0;
   private tourIdx = -1;
   private sortie = false;
+  /** Image du magicien en scène (débutant, Grand Ploufini, Magnifique) : sa version noircie finit par « -brule ». */
+  private texMagicien = 'sp:magicien';
   /** Dernière position connue de chaque artiste (pour la bulle et la sortie). */
   private pos: { x: number; y: number }[] = [];
   private placeActuelle: ScenePlace | null = null;
@@ -189,7 +193,8 @@ export class SpectacleView {
       this.mariage(sc);
       this.dernierT = sc.t;
     }
-    const sp = sc?.type === 'spectacle' ? this.h.session.content.scene.spectacles[sc.id] : undefined;
+    // tant que le patron court jusqu'à la scène, le spectacle n'a pas commencé : rien sur scène
+    const sp = sc?.type === 'spectacle' && sc.etape !== 'arrivee' ? this.h.session.content.scene.spectacles[sc.id] : undefined;
     const place = sc && sp ? this.h.place(sc.uid) : null;
     if (!sc || !sp || !place) {
       if (this.artistes.length && !this.sortie) this.partir();
@@ -209,6 +214,7 @@ export class SpectacleView {
       case 'rockstar':
         this.chanteur(sc, sp, place, t, passe, sp.artiste === 'rockstar');
         break;
+      case 'apprenti':
       case 'magicien':
       case 'grand-magicien':
         this.magicien(sc, sp, place, t, avant, passe);
@@ -217,7 +223,8 @@ export class SpectacleView {
         this.danseuses(sc, place, t, passe);
         break;
     }
-    if (passe(sc.duree - SORTIE) && sp.artiste !== 'magicien') {
+    // feu d'artifice au salut, sauf après un numéro raté
+    if (passe(sc.duree - SORTIE) && !sc.rate) {
       const p = this.pos[Math.min(1, this.pos.length - 1)];
       if (p) this.h.fireworks(p.x, p.y - 30);
     }
@@ -510,8 +517,9 @@ export class SpectacleView {
     const v = 0.3;
     const u0 = -0.15;
     const tex = `sp:${sp.artiste}`;
+    this.texMagicien = tex;
     const a = this.artistes[0]!;
-    if (a.texture.key !== tex) a.setTexture(tex);
+    if (a.texture.key !== tex && a.texture.key !== `${tex}-brule`) a.setTexture(tex);
     if (this.entree(0, p, t, u0, v)) return;
     const now = this.scene.time.now / 1000;
     const tour = tourEnCours(sc, sp);
@@ -662,7 +670,7 @@ export class SpectacleView {
         // raté : la fumée se dissipe… il est toujours là, tout noir, et il tousse
         if (passe(6.2)) sfx.rate();
         const brule = l >= 5.7 && l < 10.8;
-        const tex = brule ? 'sp:magicien-brule' : 'sp:magicien';
+        const tex = brule && this.scene.textures.exists(`${this.texMagicien}-brule`) ? `${this.texMagicien}-brule` : this.texMagicien;
         if (a.texture.key !== tex) a.setTexture(tex);
         const toux = l > 6 && l < 7.8 ? (Math.floor(now / 0.12) % 2 ? 1 : 0) : 0;
         this.poser(0, p, u0, v, l < 7 ? F.joue : alterne(F.joue, F.joue2, 0.4), 1, toux);

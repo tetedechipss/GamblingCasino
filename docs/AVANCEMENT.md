@@ -330,8 +330,8 @@ L'ancien bouton des spectacles de Las Vegas (mécanique du lieu) n'existe plus :
 
 | Lieu | Scène (Décoration, une par lieu, dos à un mur) | Prix | Spectacles |
 |---|---|---|---|
-| 3 Salle des fêtes | Estrade (8 × 3 + public devant) | 108 000 $ | 🎤 Johnny Paillettes, chanteur de charme |
-| 4 Ville mafieuse | Scène à rideau rouge (10 × 3) | 1,68 M$ | 🎤 le même chanteur, 🎩 Ploufini (rate une fois sur deux, en commençant par un raté) |
+| 3 Salle des fêtes | Estrade (8 × 3 + public devant) | 108 000 $ | 🐇 le petit Ploufini, magicien débutant (rate tous ses tours) |
+| 4 Ville mafieuse | Scène à rideau rouge (10 × 3) | 1,68 M$ | 🎤 Johnny Paillettes, chanteur de charme ; 🎩 le Grand Ploufini, mieux habillé (rate une fois sur deux, en commençant par un raté) |
 | 5 Las Vegas | Grande scène (12 × 4) | 48 M$ | 🎸 rock star, 🪄 Ploufini le Magnifique (réussit toujours), 💃 4 danseuses |
 
 - [x] **Lancer** : toucher la scène ou la pastille « Lancer un spectacle ! » (à gauche). Le menu montre pour chaque spectacle le bonus (réussi / raté), la durée ⏱️, le repos 😴 et le cachet (= revenu de 25 à 30 s). Un seul spectacle à la fois ; pendant le spectacle, la pastille montre le temps restant et le bonus.
@@ -348,3 +348,11 @@ L'ancien bouton des spectacles de Las Vegas (mécanique du lieu) n'existe plus :
 - [x] **Vérifié** (`tests/lot5.test.ts`, 25 tests) : chaque scène tient dans la salle de départ et dans chaque espace achetable sans couper le passage ; bonus pendant / fin ; 20 min de spectacles sans spectateur coincé ; raté une fois sur deux ; verrous ; sauvegarde, déménagement et ancienne sauvegarde ; mariage complet, annulé, sans mariés, fermé en cours. Navigateur (PC + téléphone) : captures `*-40` à `*-47`, scène tournée `*-43`, habits `atelier-2b-habits-mariage.png`.
 - [x] **Rythme** (`npm run balance -- --rapide`, 4 parties) : cave 23 min, arrière-salle 90, salle des fêtes 117, ville mafieuse 126 (creux max 57 s), arrivée à Las Vegas 6 h 01, fin du voyage 8 h 57 (9 h 09 au lot 4). Rien à compenser.
 - Le joueur automatique achète la scène et lance des spectacles ; il ne célèbre pas de mariages.
+
+### Retouches du lot 5 (demandes du créateur après le lot)
+
+- [x] **Artistes par lieu** : salle des fêtes = le petit Ploufini, magicien débutant qui rate **tous** ses tours (⏳ +30 %, pull rayé, cape rapiécée, chapeau cabossé) ; ville mafieuse = le chanteur ringard et le Grand Ploufini, mieux habillé (costume violet, nœud papillon rouge, moustache) ; Las Vegas inchangé. `spectacles.json` → `rateTout`.
+- [x] **Le patron court voir le spectacle** : au lancement, il court (7,2 cases/s, deux fois sa vitesse de marche : `spectacles.json` → `vitessePatron`) jusqu'au premier rang. Le joueur ne le dirige plus pendant la course ; le spectacle (et son bonus) commence quand il est arrivé, puis le joueur le reprend en main. Au plus 15 s d'attente : s'il est coincé, il est posé devant la scène et le spectacle commence. Pendant la course : ni jackpot ni grosse mise. Lancement refusé si le patron est occupé (course de joie, cri, évanoui, tricheur) : « réessaie dans quelques secondes ».
+- [x] **Mariage** : le patron se tient **derrière le pupitre** (on voit sa tête et ses épaules au-dessus du livre). **18 chaises**, 9 de chaque côté de l'allée (3 rangs de 3). Les invités (12 au plus) entrent dans leur rang par l'allée ou par le bout, longent le rang jusqu'à leur chaise et **s'assoient face au pupitre** ; à la fin, ils se relèvent et repartent. Les chaises sont des images à part (`mariage_chaise_N.png`) pour que chaque invité passe devant le rang de devant. On ne marie plus deux fois le même personnage (sauf s'il n'y a que lui).
+- [x] **Sauvegardes** : version 20. La zone de mariage, plus grande (8 × 6 petites cases), est reposée au même endroit si la place suffit, sinon le plus près possible, sinon remboursée en entier (avec un message). Un invité assis quand le jeu se ferme se relève dans l'allée au retour.
+- [x] **Vérifié** (`tests/lot5.test.ts`, 32 tests) : artistes de chaque lieu, course du patron (vitesse, joueur bloqué puis libre, pas de bonus avant le début, délai maximum), 18 chaises 9 + 9 dans les 4 sens, invités assis une chaise chacun et tournés vers le pupitre, patron pile derrière le pupitre, fermeture du jeu invités assis, ancienne zone de mariage. Captures `*-42-spectacle-3-apprenti-magicien-N.png`, `*-46/47-mariage-*.png`.

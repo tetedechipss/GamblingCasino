@@ -4,7 +4,7 @@
 // Ce fichier décide de tout (durées, bonus, public, répliques) ; src/game/ ne fait que le dessiner.
 import { addEffet, applyActions, revenuRef } from './mecaniques.ts';
 import { equipmentCenter, goToScene, layoutOf, leaveScene, pathTo, reachMap, STANDING } from './game.ts';
-import { cellCenter, footprintCells, publicCells, rotateCell } from './grid.ts';
+import { cellCenter, publicCells, rotateCell } from './grid.ts';
 import { pick, random } from './rng.ts';
 import type { Cell, Client, Content, Effet, GameState, PlacedEquipment, SceneEnCours, SimEvent, SpectacleDef, TourDef } from './types.ts';
 
@@ -61,9 +61,15 @@ export function prixSpectacle(s: GameState, c: Content, sp: SpectacleDef): numbe
   return Math.round(revenuRef(s, c) * sp.prixSecondes);
 }
 
-/** Cette fois-ci, le numéro rate-t-il ? Une fois sur deux, en commençant par un raté (sans hasard). */
+/** Cette fois-ci, le numéro rate-t-il ? Toujours pour le débutant ; sinon une fois sur deux, en commençant par un raté (sans hasard). */
 export function rateCetteFois(s: GameState, sp: SpectacleDef): boolean {
+  if (sp.rateTout) return true;
   return !!sp.rate && (s.sceneCompte[sp.id] ?? 0) % 2 === 0;
+}
+
+/** Le patron est-il pris par autre chose (il traîne un tricheur, court de joie, hurle, est évanoui) ? */
+function patronOccupe(s: GameState): boolean {
+  return s.patronEscorte != null || !!s.patronCourse || !!s.patronJackpot || !!s.patronKO;
 }
 
 /** Bonus de ce spectacle (réussi ou raté). */
@@ -77,8 +83,12 @@ export function spectacleBloque(s: GameState, c: Content): string | null {
   if (s.scene?.type === 'spectacle') return 'Un spectacle est déjà en cours';
   if (s.scene?.type === 'mariage') return 'Attends la fin du mariage';
   if (s.repos.spectacle > 0) return `La troupe se repose encore ${Math.ceil(s.repos.spectacle)} s`;
+  if (patronOccupe(s)) return 'Le patron est occupé, réessaie dans quelques secondes';
   return null;
 }
+
+/** Le patron attend au plus tant de secondes d'être devant la scène ; après, le spectacle commence quand même. */
+export const ARRIVEE_SPECTACLE = 15;
 
 export function lancerSpectacle(s: GameState, c: Content, id: string, ev: SimEvent[] = []): Result {
   const sp = spectaclesDispo(s, c).find((q) => q.id === id);
@@ -92,15 +102,36 @@ export function lancerSpectacle(s: GameState, c: Content, id: string, ev: SimEve
   const rate = rateCetteFois(s, sp);
   const numero = s.sceneCompte[sp.id] ?? 0;
   s.sceneCompte = { ...s.sceneCompte, [sp.id]: numero + 1 };
-  s.scene = { type: 'spectacle', id: sp.id, uid: e.uid, t: 0, duree: sp.duree, rate, numero };
+  s.scene = { type: 'spectacle', id: sp.id, uid: e.uid, t: 0, duree: sp.duree, rate, numero, etape: 'arrivee', depuis: 0 };
   s.stats.spectacles++;
-  const b = bonusSpectacle(sp, rate);
-  // le bonus dure exactement le spectacle (et il est retiré à la fin, quoi qu'il arrive)
+  // le patron court se mettre au premier rang (le joueur ne le dirige plus jusqu'au début du spectacle)
+  const devant = placesPublic(s, c, e)[0];
+  const chemin = devant ? pathTo(s, c, s.player, [devant]) : null;
+  if (devant && !chemin) s.player = cellCenter(devant);
+  if (devant) {
+    s.patronSpectacle = { path: chemin ?? [], facing: 1 };
+    delete s.patronCourse;
+  }
+  inviterPublic(s, c, e, sp.spectateurs, devant ? [devant] : []);
+  ev.push({ type: 'scene', quoi: 'debut', texte: `${sp.icone} ${sp.nom} : le patron court voir ça !`, uid: e.uid });
+  return { ok: true };
+}
+
+/** Le patron est devant la scène : le spectacle commence, avec son bonus (qui dure exactement le spectacle). */
+function commencerSpectacle(s: GameState, c: Content, sc: SceneEnCours, sp: SpectacleDef, e: PlacedEquipment, ev: SimEvent[]): void {
+  delete sc.etape;
+  delete sc.depuis;
+  const k = s.patronSpectacle;
+  delete s.patronSpectacle;
+  // arrivé (ou rattrapé par le temps) : il regarde la scène
+  if (k?.path.length) {
+    const fin = k.path[k.path.length - 1]!;
+    s.player = cellCenter(fin);
+  }
+  const b = bonusSpectacle(sp, sc.rate);
   addEffet(s, { base: 'scene', nom: sp.nom, icone: sp.icone, effets: b.effets, duree: sp.duree, bon: true });
   applyActions(s, c, b.actions, ev, sp.nom);
-  inviterPublic(s, c, e, sp.spectateurs);
   ev.push({ type: 'scene', quoi: 'debut', texte: `${sp.icone} ${sp.nom} : que le spectacle commence !`, uid: e.uid });
-  return { ok: true };
 }
 
 /** Tour de magie en cours (magiciens), avec le temps écoulé depuis son début. */
@@ -120,6 +151,12 @@ function updateSpectacle(s: GameState, c: Content, sc: SceneEnCours, dt: number,
   const e = s.equipment.find((q) => q.uid === sc.uid);
   if (!sp || !e) {
     finSpectacle(s, c, ev);
+    return;
+  }
+  if (sc.etape === 'arrivee') {
+    // le temps du spectacle ne compte pas tant que le patron n'est pas devant la scène
+    sc.depuis = (sc.depuis ?? 0) + dt;
+    if (!s.patronSpectacle?.path.length || sc.depuis >= ARRIVEE_SPECTACLE) commencerSpectacle(s, c, sc, sp, e, ev);
     return;
   }
   const avant = sc.t;
@@ -151,6 +188,7 @@ function finSpectacle(s: GameState, c: Content, ev: SimEvent[]): void {
   if (!sc) return;
   const sp = c.scene.spectacles[sc.id];
   libererPublic(s, c);
+  delete s.patronSpectacle;
   s.effets = s.effets.filter((q) => !q.id.startsWith('scene#'));
   s.repos.spectacle = sp?.repos ?? 0;
   s.scene = null;
@@ -218,18 +256,11 @@ function spectateurs(s: GameState): Client[] {
 }
 
 /**
- * Invite des clients à regarder, jusqu'à `max` : d'abord ceux qui se baladent (ils n'ont rien de mieux à faire),
+ * Clients qui peuvent venir regarder, dans l'ordre : d'abord ceux qui se baladent (ils n'ont rien de mieux à faire),
  * puis quelques joueurs, les plus proches (au plus la moitié du public, pour que les tables continuent de tourner).
  */
-export function inviterPublic(s: GameState, c: Content, e: PlacedEquipment, max: number, exclure: readonly Cell[] = [], dehors = false): void {
+function candidatsPublic(s: GameState, mid: { x: number; y: number }, max: number): Client[] {
   const deja = spectateurs(s);
-  let place = max - deja.length;
-  if (place <= 0) return;
-  const pris = new Set([...s.clients.filter((q) => q.scene).map((q) => q.scene!.vers), ...exclure].map((q) => `${q[0]},${q[1]}`));
-  // mariage : les invités se tiennent autour de la zone, pas dans l'allée (on voit les mariés)
-  const zone = dehors ? new Set(footprintCells(c.equipment[e.defId]!, e.x, e.y, e.rot).map(([x, y]) => `${x},${y}`)) : null;
-  const libres = placesPublic(s, c, e).filter(([x, y]) => !pris.has(`${x},${y}`) && !zone?.has(`${x},${y}`));
-  const mid = equipmentCenter(c, e);
   const loin = (q: Client) => Math.hypot(q.x - mid.x, q.y - mid.y);
   const flaneurs = s.clients.filter((q) => q.phase === 'flane' && !q.triche).sort((a, b) => loin(a) - loin(b));
   const joueursMax = Math.ceil(max / 2) - deja.filter((q) => q.seat).length;
@@ -237,7 +268,17 @@ export function inviterPublic(s: GameState, c: Content, e: PlacedEquipment, max:
     .filter((q) => q.phase === 'joue' && q.seat && q.seat.index < STANDING && !q.triche && !q.fete && !q.ruine && q.miseDans === undefined)
     .sort((a, b) => loin(a) - loin(b))
     .slice(0, Math.max(0, joueursMax));
-  for (const q of [...flaneurs, ...joueurs]) {
+  return [...flaneurs, ...joueurs];
+}
+
+/** Invite des clients à regarder le spectacle, debout devant la scène, jusqu'à `max`. */
+export function inviterPublic(s: GameState, c: Content, e: PlacedEquipment, max: number, exclure: readonly Cell[] = []): void {
+  let place = max - spectateurs(s).length;
+  if (place <= 0) return;
+  const pris = new Set([...s.clients.filter((q) => q.scene).map((q) => q.scene!.vers), ...exclure].map((q) => `${q[0]},${q[1]}`));
+  const libres = placesPublic(s, c, e).filter(([x, y]) => !pris.has(`${x},${y}`));
+  const mid = equipmentCenter(c, e);
+  for (const q of candidatsPublic(s, mid, max)) {
     if (place <= 0 || !libres.length) return;
     const vers = libres[0]!;
     if (!goToScene(s, c, q, 'public', vers, mid)) continue;
@@ -246,9 +287,35 @@ export function inviterPublic(s: GameState, c: Content, e: PlacedEquipment, max:
   }
 }
 
-/** Le public retourne jouer (ou se balader). */
+/** Invite des clients au mariage, jusqu'à `max` : chacun prend une chaise libre (les premiers rangs d'abord) et s'y assoit. */
+export function inviterInvites(s: GameState, c: Content, e: PlacedEquipment, max: number): void {
+  let place = max - spectateurs(s).length;
+  if (place <= 0) return;
+  const pl = placesMariage(c, e);
+  const l = layoutOf(s, c);
+  const reach = reachMap(s, c);
+  const ok = (q: Cell) => q[0] >= 0 && q[1] >= 0 && q[0] < l.w && q[1] < l.h && reach[q[1] * l.w + q[0]] === 1;
+  const prises = new Set(s.clients.filter((q) => q.scene?.siege).map((q) => `${q.scene!.siege![0]},${q.scene!.siege![1]}`));
+  const libres = pl.chaises.filter((ch) => !prises.has(`${ch.siege[0]},${ch.siege[1]}`) && ch.acces.some(ok));
+  const pupitre = pl.pupitre;
+  for (const q of candidatsPublic(s, equipmentCenter(c, e), max)) {
+    if (place <= 0 || !libres.length) return;
+    const ch = libres[0]!;
+    if (!goToScene(s, c, q, 'public', ch.acces.find(ok)!, pupitre, ch.siege)) continue;
+    libres.shift();
+    place--;
+  }
+}
+
+/** Le public retourne jouer (ou se balader) ; un invité assis se relève d'abord et ressort de son rang. */
 function libererPublic(s: GameState, c: Content): void {
-  for (const q of s.clients) if (q.phase === 'scene' && q.scene?.role === 'public') leaveScene(s, c, q);
+  for (const q of s.clients) if (q.phase === 'scene' && q.scene?.role === 'public') quitterScene(s, c, q);
+}
+
+function quitterScene(s: GameState, c: Content, q: Client): void {
+  const k = q.scene;
+  if (k?.siege && (k.etape === 'glisse' || k.etape === 'attend' || k.etape === 'releve')) k.etape = 'releve';
+  else leaveScene(s, c, q);
 }
 
 // ---------- Boucle ----------
@@ -270,6 +337,7 @@ export function arreterScene(s: GameState, c: Content): void {
   else if (s.scene) finMariage(s, c, []);
   s.effets = s.effets.filter((q) => !q.id.startsWith('scene#'));
   delete s.patronMariage;
+  delete s.patronSpectacle;
 }
 
 // ---------- Mariage (Las Vegas) ----------
@@ -286,7 +354,7 @@ export function mariageBloque(s: GameState, c: Content): string | null {
   if (s.scene?.type === 'spectacle') return 'Attends la fin du spectacle';
   if (s.repos.mariage > 0) return `Prochain mariage dans ${Math.ceil(s.repos.mariage)} s`;
   if (mariables(s).length < 2) return 'Il faut au moins 2 clients dans la salle';
-  if (s.patronEscorte != null || s.patronCourse || s.patronJackpot || s.patronKO) return 'Le patron est occupé, réessaie dans quelques secondes';
+  if (patronOccupe(s)) return 'Le patron est occupé, réessaie dans quelques secondes';
   return null;
 }
 
@@ -297,18 +365,62 @@ export const CEREMONIE = { question1: 0.5, oui1: 3.5, question2: 5, oui2: 8, mar
 /** La fête autour des mariés, après le « oui ». */
 export const FETE = 9;
 
+/** Une chaise du mariage : la case où l'on s'assoit, et les cases du même rang d'où l'on y entre (les plus proches d'abord). */
+export interface ChaiseMariage {
+  siege: Cell;
+  acces: Cell[];
+}
+
 /**
- * Places du mariage, en petites cases (zone en rotation 0 : pupitre en haut au milieu, allée au milieu des chaises) :
- * les deux mariés en haut de l'allée, juste devant le pupitre, le patron à côté du pupitre.
+ * Places du mariage, lues dans la forme de la zone (equipment.json, rotation 0) : le pupitre est la première rangée
+ * de cases T ; le patron se tient juste derrière (rangée du dessus), les deux mariés juste devant (rangée du dessous) ;
+ * les autres cases T sont les chaises, de part et d'autre de l'allée. Tout en petites cases, rotation comprise.
  */
-export function placesMariage(c: Content, e: PlacedEquipment): { maries: [Cell, Cell]; patron: Cell[] } {
+export function placesMariage(c: Content, e: PlacedEquipment): {
+  maries: [Cell, Cell];
+  patron: Cell[];
+  /** Pile derrière le pupitre (cases du décor). */
+  patronPoint: { x: number; y: number };
+  /** Milieu du pupitre (cases du décor) : les invités le regardent. */
+  pupitre: { x: number; y: number };
+  chaises: ChaiseMariage[];
+} {
   const def = c.equipment[e.defId]!;
   const at = (x: number, y: number): Cell => {
     const [rx, ry] = rotateCell([x, y], def.largeur, def.hauteur, e.rot);
     return [e.x + rx, e.y + ry];
   };
-  const mid = Math.floor(def.largeur / 2);
-  return { maries: [at(mid - 1, 2), at(mid, 2)], patron: [at(mid + 1, 0), at(mid - 2, 0), at(mid + 1, 1), at(mid - 2, 1)] };
+  const forme = def.forme;
+  const rp = Math.max(0, forme.findIndex((row) => row.includes('T')));
+  const xs = [...(forme[rp] ?? '')].flatMap((ch, x) => (ch === 'T' ? [x] : []));
+  const x0 = xs[0] ?? 0;
+  const x1 = xs[xs.length - 1] ?? x0;
+  const milieu = (a: Cell, b: Cell) => {
+    const p = cellCenter(a);
+    const q = cellCenter(b);
+    return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+  };
+  const derriere = rp > 0 ? xs.map((x) => at(x, rp - 1)) : [at(x0, rp + 1), at(x1, rp + 1)];
+  const chaises: (ChaiseMariage & { rang: number; d: number })[] = [];
+  forme.forEach((row, y) => {
+    if (y <= rp) return;
+    [...row].forEach((ch, x) => {
+      if (ch !== 'T') return;
+      // on entre dans le rang par l'allée (cases A du même rang) ou par le bout du rang (juste hors de la zone)
+      const bouts = [-1, row.length, ...[...row].flatMap((q, i) => (q === 'A' ? [i] : []))];
+      bouts.sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
+      chaises.push({ siege: at(x, y), acces: bouts.map((i) => at(i, y)), rang: y, d: Math.abs(bouts[0]! - x) });
+    });
+  });
+  // premiers rangs d'abord, et dans un rang les chaises au bord de l'allée d'abord
+  chaises.sort((a, b) => a.rang - b.rang || a.d - b.d);
+  return {
+    maries: [at(x0, rp + 1), at(x1, rp + 1)],
+    patron: derriere,
+    patronPoint: milieu(derriere[0]!, derriere[derriere.length - 1]!),
+    pupitre: milieu(at(x0, rp), at(x1, rp)),
+    chaises: chaises.map(({ siege, acces }) => ({ siege, acces })),
+  };
 }
 
 /** Nom d'un client, tel qu'on le lit dans sa fiche. */
@@ -333,6 +445,8 @@ export function lancerMariage(s: GameState, c: Content, ev: SimEvent[] = []): Re
   const centres = pl.maries.map(cellCenter);
   while (candidats.length && elus.length < 2) {
     const q = candidats.splice(Math.floor(random(s) * candidats.length), 1)[0]!;
+    // pas deux fois le même personnage (« Lil' Jeton épouse Lil' Jeton »), sauf s'il n'y a que lui
+    if (elus[0]?.npcId === q.npcId && candidats.some((o) => o.npcId !== q.npcId)) continue;
     const i = elus.length;
     if (goToScene(s, c, q, 'marie', pl.maries[i]!, centres[1 - i]!)) elus.push(q);
   }
@@ -340,16 +454,16 @@ export function lancerMariage(s: GameState, c: Content, ev: SimEvent[] = []): Re
     for (const q of elus) leaveScene(s, c, q);
     return { ok: false, reason: 'Les clients ne peuvent pas aller jusqu’au pupitre' };
   }
-  // le patron va à côté du pupitre
+  // le patron va derrière le pupitre
   const vers = pl.patron.filter(ok);
   const chemin = (vers.length && pathTo(s, c, s.player, vers)) || [];
   if (!chemin.length && vers.length) s.player = cellCenter(vers[0]!);
-  s.patronMariage = { path: chemin, facing: 1 };
+  s.patronMariage = { path: chemin, facing: 1, ...(vers.length ? { fin: pl.patronPoint } : {}) };
   delete s.patronCourse;
   const numero = s.sceneCompte['mariage'] ?? 0;
   s.sceneCompte = { ...s.sceneCompte, mariage: numero + 1 };
   s.scene = { type: 'mariage', id: 'mariage', uid: e.uid, t: 0, duree: ARRIVEE_MAX + CEREMONIE.maries + FETE, rate: false, numero, maries: [elus[0]!.id, elus[1]!.id], etape: 'arrivee', depuis: 0, dit: 0 };
-  inviterPublic(s, c, e, c.scene.mariage.invites, pl.patron, true);
+  inviterInvites(s, c, e, c.scene.mariage.invites);
   const md = c.scene.mariage;
   ev.push({ type: 'scene', quoi: 'debut', texte: `${md.icone} Mariage de ${nomDe(s, c, elus[0]!.id)} et ${nomDe(s, c, elus[1]!.id)} !`, uid: e.uid });
   return { ok: true };
@@ -371,7 +485,9 @@ function updateMariage(s: GameState, c: Content, sc: SceneEnCours, dt: number, e
   }
   const [a, b] = maries as [Client, Client];
   if (sc.etape === 'arrivee') {
-    const prets = a.scene!.etape === 'attend' && b.scene!.etape === 'attend' && !s.patronMariage?.path.length;
+    // d'autres invités viennent s'asseoir tant qu'il reste des chaises
+    if (Math.floor((sc.t - dt) / 2) !== Math.floor(sc.t / 2)) inviterInvites(s, c, e, md.invites);
+    const prets = a.scene!.etape === 'attend' && b.scene!.etape === 'attend' && !s.patronMariage?.path.length && !s.patronMariage?.fin;
     if (prets || sc.t >= ARRIVEE_MAX) {
       sc.etape = 'ceremonie';
       sc.depuis = sc.t;
@@ -415,7 +531,7 @@ function remplir(modele: string, a: string, b: string): string {
 
 function finMariage(s: GameState, c: Content, ev: SimEvent[], annule = false): void {
   const sc = s.scene;
-  for (const q of s.clients) if (q.phase === 'scene') leaveScene(s, c, q);
+  for (const q of s.clients) if (q.phase === 'scene') quitterScene(s, c, q);
   delete s.patronMariage;
   // annulé : on peut réessayer bientôt
   s.repos.mariage = annule ? Math.min(20, c.scene.mariage.repos) : c.scene.mariage.repos;

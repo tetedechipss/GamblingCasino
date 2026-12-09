@@ -242,7 +242,8 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
     const croupiers = staffCount(s, 'croupier');
     const libre = tbl.find((e) => !s.staff.some((q) => q.id === 'croupier' && q.targetUid === e.uid));
     const d = libre && dealerSpot(c, libre);
-    if (d) s.player = { ...d };
+    // (pas pendant qu'il court voir un spectacle ou célèbre un mariage : le jeu le guide)
+    if (d && !s.patronSpectacle && !s.patronMariage) s.player = { ...d };
 
     // Embauches.
     const tryHire = (id: string) => {

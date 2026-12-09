@@ -207,6 +207,7 @@ function testSpectacle(session: Session, id: string): void {
   const st = session.state;
   const c = session.content;
   arreterScene(st, c);
+  libererPatron(st);
   st.repos.spectacle = 0;
   if (st.clients.length < 8) for (let i = 0; i < 8; i++) st.fileArrivees.push('*');
   st.money += prixSpectacle(st, c, c.scene.spectacles[id]!);
@@ -220,11 +221,21 @@ function testMariage(session: Session): void {
   const st = session.state;
   const c = session.content;
   arreterScene(st, c);
+  libererPatron(st);
   st.repos.mariage = 0;
-  if (mariables(st).length < 2) {
-    for (let i = 0; i < 4; i++) G.spawnClient(st, c, [], '*');
+  // assez de monde pour remplir une bonne partie des chaises
+  if (mariables(st).length < 2 || st.clients.length < 16) {
+    for (let i = st.clients.length; i < 16; i++) G.spawnClient(st, c, [], '*');
     G.advance(st, c, 12);
+    libererPatron(st);
   }
   session.lancerMariage();
   session.panel.set('none');
+}
+
+/** Le patron arrête ce qu'il faisait (course de joie, cri, évanouissement) : le test se lance tout de suite. */
+function libererPatron(st: Session['state']): void {
+  delete st.patronCourse;
+  delete st.patronJackpot;
+  st.patronKO = false;
 }

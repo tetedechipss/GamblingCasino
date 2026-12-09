@@ -90,9 +90,12 @@ outSet('tele-moderne', () => [C.bigTvFront(), C.bigTvSide(), C.bigTvBack(), C.mi
 out(`${A}/equipment/radio_0.png`, C.radio);
 for (const r of [0, 1, 2, 3]) out(`${A}/equipment/mariage_${r}.png`, () => L.mariage(r));
 out(`${A}/equipment/mariage_allee.png`, L.mariageAllee);
+for (const r of [0, 1, 2, 3]) out(`${A}/equipment/mariage_chaise_${r}.png`, () => L.chaiseSeule(r));
 // Spectacles (lot 5) : artistes et accessoires
 out(`${A}/spectacles/chanteur.png`, SP.chanteur);
 out(`${A}/spectacles/rockstar.png`, SP.rockstar);
+out(`${A}/spectacles/apprenti.png`, SP.apprentiBande);
+out(`${A}/spectacles/apprenti-brule.png`, SP.apprentiBrule);
 out(`${A}/spectacles/magicien.png`, SP.magicienBande);
 out(`${A}/spectacles/magicien-brule.png`, SP.magicienBrule);
 out(`${A}/spectacles/grand-magicien.png`, SP.grandMagicien);

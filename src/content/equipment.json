@@ -905,7 +905,7 @@
     "id": "scene-estrade",
     "nom": "Estrade de la fête",
     "nomCourt": "Scène",
-    "description": "Une simple estrade en bois, dos au mur. On y fait monter un chanteur : pendant le spectacle, tout le casino en profite. Touche-la pour lancer un spectacle.",
+    "description": "Une simple estrade en bois, dos au mur. Le petit Ploufini, magicien débutant, y rate tous ses tours : pendant le spectacle, tout le casino en profite. Touche-la pour lancer un spectacle.",
     "categorie": "deco",
     "prix": 600,
     "revenuParPlace": 0,
@@ -918,7 +918,7 @@
     "mur": true,
     "qualite": 0.2,
     "attractivite": 0.05,
-    "scene": {"spectacles": ["chanteur"], "style": "estrade"}
+    "scene": {"spectacles": ["apprenti-magicien"], "style": "estrade"}
   },
   {
     "id": "scene-rideau",
@@ -962,12 +962,12 @@
     "id": "zone-mariage",
     "nom": "Zone de mariage",
     "nomCourt": "Mariage",
-    "description": "Un pupitre pour le prêtre, huit chaises et une allée au milieu. Touche-la pour marier deux clients : le patron célèbre, puis tout le casino fait la fête.",
+    "description": "Un pupitre pour le prêtre, dix-huit chaises (neuf de chaque côté) et une allée au milieu. Touche-la pour marier deux clients : le patron célèbre derrière le pupitre, les invités s'assoient, puis tout le casino fait la fête.",
     "categorie": "deco",
     "prix": 15000,
     "revenuParPlace": 0,
     "plafond": 0,
-    "forme": ["AATTAA", "AAAAAA", "TTAATT", "TTAATT", "TTAATT"],
+    "forme": ["..AAAA..", "..ATTA..", "AAAAAAAA", "TTTAATTT", "TTTAATTT", "TTTAATTT"],
     "places": [],
     "lieux": ["las-vegas"],
     "imagesParRotation": ["mariage_0.png", "mariage_1.png", "mariage_2.png", "mariage_3.png"],
@@ -976,6 +976,7 @@
     "lumiere": 1,
     "aura": {"rayon": 3, "patience": 0.2},
     "fond": "mariage_allee.png",
+    "imagesChaise": ["mariage_chaise_0.png", "mariage_chaise_1.png", "mariage_chaise_2.png", "mariage_chaise_3.png"],
     "max": 1,
     "mariage": true
   }

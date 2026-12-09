@@ -210,7 +210,7 @@ describe('zone de mariage et objets retirés', () => {
       poser(s, 'zone-mariage', rot);
       const l = buildLayout(roomOf(s, c), c, s.equipment);
       const allee = [...l.allee.keys()].filter((i) => l.allee[i]);
-      expect(allee.length).toBe(16);
+      expect(allee.length).toBe(20);
       for (const i of allee) expect(isWalkable(l, i % l.w, Math.floor(i / l.w))).toBe(true);
       const i = allee[0]!;
       const tabouret = { defId: 'machine-sept', x: i % l.w, y: Math.floor(i / l.w), rot: 0 as const };

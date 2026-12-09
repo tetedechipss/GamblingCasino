@@ -1,6 +1,27 @@
 {
-  "_aide": "Spectacles des scènes (lieux 3 à 5) et mariage de Las Vegas. Chaque scène (equipment.json → scene.spectacles) dit lesquels on peut y donner. duree et repos en secondes ; prixSecondes : le cachet vaut le revenu de tant de secondes. effets : mêmes codes que les cartes (arrivees = 👥, qualite = ⭐ en étoiles, patience = ⏳, generosite = 💰). rate : bonus plus faibles quand le numéro rate (une fois sur deux, en commençant par un raté).",
+  "_aide": "Spectacles des scènes (lieux 3 à 5) et mariage de Las Vegas. Chaque scène (equipment.json → scene.spectacles) dit lesquels on peut y donner. duree et repos en secondes ; prixSecondes : le cachet vaut le revenu de tant de secondes. effets : mêmes codes que les cartes (arrivees = 👥, qualite = ⭐ en étoiles, patience = ⏳, generosite = 💰). rate : bonus plus faibles quand le numéro rate (une fois sur deux, en commençant par un raté). rateTout : il rate tous ses tours (ses effets sont déjà ceux d'un raté). vitessePatron : le patron court voir le spectacle à cette vitesse (cases par seconde, il marche à 3,6), puis le joueur le reprend en main quand le spectacle commence. mariage.invites : invités assis sur les chaises, au plus.",
+  "vitessePatron": 7.2,
   "spectacles": [
+    {
+      "id": "apprenti-magicien",
+      "nom": "Le petit Ploufini, magicien débutant",
+      "icone": "🐇",
+      "artiste": "apprenti",
+      "description": "Costume de location trop grand, chapeau cabossé, cape rapiécée : il rate absolument tous ses tours. Le lapin s'enfuit, les colombes tombent, tout prend feu… Le public rit tellement qu'il reste plus longtemps.",
+      "duree": 50,
+      "repos": 80,
+      "prixSecondes": 20,
+      "effets": [{"code": "patience", "mult": 1.3}],
+      "rateTout": true,
+      "spectateurs": 6,
+      "textes": [],
+      "tours": [
+        {"id": "lapin", "annonce": "Euh… Mesdames, messieurs… un lapin ! Normalement.", "reussi": "", "rate": "Pompon ! Reviens ! Il a mangé mon ticket de bus !"},
+        {"id": "colombes", "annonce": "Les colombes ! J'ai répété toute la nuit !", "reussi": "", "rate": "Elles dorment. Elles dorment toujours à cette heure-là."},
+        {"id": "disparition", "annonce": "Attention… je vais DISPARAÎTRE !", "reussi": "", "rate": "Kof ! Kof ! Quelqu'un a un extincteur ?"},
+        {"id": "cartes", "annonce": "Pensez très fort à une carte !", "reussi": "", "rate": "Oups. Elles sont toutes par terre. C'était voulu !"}
+      ]
+    },
     {
       "id": "chanteur",
       "nom": "Johnny Paillettes, le chanteur de charme",
@@ -27,7 +48,7 @@
       "nom": "Le Grand Ploufini et ses tours",
       "icone": "🎩",
       "artiste": "magicien",
-      "description": "Haut-de-forme, cape et baguette. Une fois sur deux, tout rate : le lapin s'enfuit, la fumée le noircit… Le public adore quand même et reste plus longtemps.",
+      "description": "Il a progressé depuis la salle des fêtes : vrai costume violet, nœud papillon, cape doublée de rouge. Mais une fois sur deux, tout rate encore : le lapin s'enfuit, la fumée le noircit… Le public adore quand même et reste plus longtemps.",
       "duree": 60,
       "repos": 90,
       "prixSecondes": 25,
@@ -47,7 +68,7 @@
       "nom": "Johnny Paillettes, devenu rock star",
       "icone": "🎸",
       "artiste": "rockstar",
-      "description": "Le chanteur de la salle des fêtes a percé : blouson de cuir, guitare électrique et flammes sur scène. Tout Las Vegas se presse au casino, et la clientèle la plus chic avec.",
+      "description": "Le chanteur de la ville mafieuse a percé : blouson de cuir, guitare électrique et flammes sur scène. Tout Las Vegas se presse au casino, et la clientèle la plus chic avec.",
       "duree": 75,
       "repos": 100,
       "prixSecondes": 30,
@@ -112,7 +133,7 @@
     "repos": 120,
     "effets": [{"code": "generosite", "mult": 1.3}, {"code": "arrivees", "mult": 1.3}],
     "duree": 60,
-    "invites": 6,
+    "invites": 12,
     "questions": [
       "{a}, voulez-vous prendre {b} pour époux·se ?",
       "{a}, acceptez-vous {b}, pour le meilleur et pour le jackpot ?",

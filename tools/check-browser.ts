@@ -581,10 +581,12 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
     });
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}/${name}-40-menu-scene-${n}.png` });
-    // le magicien du lieu 4 quatre fois de suite : raté (lapin), réussi (colombes), raté (disparition), réussi (cartes)
-    const runs: [string, number][] = r.ids.flatMap((id): [string, number][] => (id === 'magicien' ? [1, 2, 3, 4].map((k): [string, number] => [id, k]) : [[id, 0]]));
-    /** Le bon moment pour la photo (secondes après le lancement) : pendant un saut, juste après un tour… */
-    const moment: Record<string, number> = { chanteur: 8.5, rockstar: 6.9, magicien: 9.5, 'grand-magicien': 9.5, danseuses: 6 };
+    // le magicien du lieu 4 quatre fois de suite : raté (lapin), réussi (colombes), raté (disparition), réussi (cartes) ;
+    // le débutant du lieu 3 deux fois (il rate tout : lapin, puis colombes)
+    const fois: Record<string, number> = { magicien: 4, 'apprenti-magicien': 2 };
+    const runs: [string, number][] = r.ids.flatMap((id): [string, number][] => (fois[id] ? Array.from({ length: fois[id] }, (_, k): [string, number] => [id, k + 1]) : [[id, 0]]));
+    /** Le bon moment pour la photo (secondes après le début du spectacle) : pendant un saut, juste après un tour… */
+    const moment: Record<string, number> = { chanteur: 8.5, rockstar: 6.9, 'apprenti-magicien': 9.5, magicien: 9.5, 'grand-magicien': 9.5, danseuses: 6 };
     for (const [id, run] of runs) {
       const fichier = `${n}-${run ? `${id}-${run}` : id}`;
       const ok = await page.evaluate(async (sp) => {
@@ -592,6 +594,10 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
         const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
         S.arreterScene(s.state, s.content);
         s.state.repos.spectacle = 0;
+        // le patron ne court plus après une grosse mise (sinon il faut attendre quelques secondes)
+        delete s.state.patronCourse;
+        delete s.state.patronJackpot;
+        s.state.patronKO = false;
         s.lancerSpectacle(sp);
         return s.state.scene?.id === sp;
       }, id);
@@ -637,6 +643,9 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
       const spot = Grid.findPlacement(c, G.roomOf(st, c), st.equipment, e.defId, [rot === 1 ? v.largeur * 2 - 4 : 4, v.hauteur], rot, e.uid, true);
       if (!spot || !G.move(st, c, e.uid, spot.x, spot.y, rot).ok) return null;
       st.repos.spectacle = 0;
+      delete st.patronCourse;
+      delete st.patronJackpot;
+      st.patronKO = false;
       s.emit([{ type: 'layout' }]);
       s.lancerSpectacle('danseuses');
       const [w, h] = Grid.rotatedSize(c.equipment[e.defId], rot);
@@ -669,7 +678,7 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
       const spot = Grid.findPlacement(c, G.roomOf(st, c), st.equipment, 'zone-mariage', [(z.x + z.largeur / 2) * 2, (z.y + z.hauteur / 2) * 2 + 4], 0);
       if (!spot || !G.buy(st, c, spot).ok) return null;
     }
-    for (let i = 0; i < 6; i++) G.spawnClient(st, c, [], '*');
+    for (let i = 0; i < 14; i++) G.spawnClient(st, c, [], '*');
     G.advance(st, c, 15);
     st.repos.mariage = 0;
     s.emit([{ type: 'layout' }]);
@@ -702,6 +711,8 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
     await page.evaluate(() => (window as unknown as { __session: any }).__session.popup.set(null)); // eslint-disable-line @typescript-eslint/no-explicit-any
     await grosPlan(zone, `${name}-47-mariage-fete.png`, 70);
     await attendre('sc === null');
+    // les invités se relèvent et ressortent de leur rang
+    await page.waitForTimeout(2500);
     const apres = await page.evaluate(() => {
       const st = (window as unknown as { __session: any }).__session.state; // eslint-disable-line @typescript-eslint/no-explicit-any
       return { scene: st.clients.filter((q: { phase: string }) => q.phase === 'scene').length, patron: !!st.patronMariage, mariages: st.stats.mariages };

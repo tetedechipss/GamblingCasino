@@ -70,7 +70,11 @@ function SceneChip({ session }: { session: Session }) {
   let chip: preact.ComponentChildren;
   let k: number;
   let etat: 'actif' | 'pret' | '' = '';
-  if (sc && sp) {
+  if (sc && sp && sc.etape === 'arrivee') {
+    k = 1;
+    etat = 'actif';
+    chip = <>{sp.icone} Le patron court voir le spectacle…</>;
+  } else if (sc && sp) {
     k = 1 - sc.t / sc.duree;
     etat = 'actif';
     chip = (
@@ -194,7 +198,7 @@ export function ScenePanel({ session }: { session: Session }) {
               <div class="scene-encours-titre">
                 {enCours.icone} {enCours.nom}
               </div>
-              <div class="scene-encours-temps">Encore {mmss(sc.duree - sc.t)}</div>
+              <div class="scene-encours-temps">{sc.etape === 'arrivee' ? 'Le patron arrive, le spectacle va commencer !' : `Encore ${mmss(sc.duree - sc.t)}`}</div>
               <div class="meca-bar">
                 <span style={{ width: `${Math.round((1 - sc.t / sc.duree) * 100)}%` }} />
               </div>
@@ -212,7 +216,13 @@ export function ScenePanel({ session }: { session: Session }) {
                   <h3>{sp.nom}</h3>
                   <p class="desc">{sp.description}</p>
                   <p class="stats">
-                    {sp.rate ? (
+                    {sp.rateTout ? (
+                      <>
+                        Bonus : {texteEffets(c, sp.effets)}
+                        <br />
+                        Il rate tous ses tours… et le public adore !
+                      </>
+                    ) : sp.rate ? (
                       <>
                         Réussi : {texteEffets(c, sp.effets)} · Raté : {texteEffets(c, sp.rate.effets)}
                         <br />

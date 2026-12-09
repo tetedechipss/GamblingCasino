@@ -339,6 +339,35 @@ function versScenes(s: Raw, c: Content): Raw {
   return out;
 }
 
+/**
+ * La zone de mariage s'agrandit (dix-huit chaises, le patron derrière le pupitre) : elle est reposée au même endroit
+ * (même milieu) si la place suffit, sinon le plus près possible ; s'il n'y a de place nulle part, elle est remboursée.
+ */
+function versChaises(s: Raw, c: Content): Raw {
+  const venue = c.venues[String(s['venueId'])];
+  const def = c.equipment['zone-mariage'];
+  if (!venue || !def || !Array.isArray(s['equipment'])) return s;
+  const equipment = s['equipment'] as PlacedEquipment[];
+  const e = equipment.find((q) => q.defId === 'zone-mariage');
+  if (!e) return s;
+  const autres = equipment.filter((q) => q !== e && c.equipment[q.defId]);
+  const zones = [...new Set([...venue.zones.filter((z) => z.prix === 0).map((z) => z.id), ...(Array.isArray(s['zones']) ? (s['zones'] as string[]) : [])])];
+  const room: Room = { venue, zones };
+  // ancienne taille : 6 × 5 petites cases (rotation 0)
+  const [ow, oh] = e.rot % 2 ? [5, 6] : [6, 5];
+  const [nw, nh] = e.rot % 2 ? [def.hauteur, def.largeur] : [def.largeur, def.hauteur];
+  const voulu: Candidate = { defId: e.defId, x: e.x - Math.floor((nw - ow) / 2), y: e.y - Math.floor((nh - oh) / 2), rot: e.rot };
+  const place = canPlace(c, room, autres, voulu).ok ? voulu : findPlacement(c, room, autres, e.defId, [voulu.x, voulu.y], e.rot);
+  if (place) return { ...s, equipment: [...autres, { ...e, x: place.x, y: place.y, rot: place.rot }] };
+  const rendu = remboursement(e, venue.id, c);
+  return {
+    ...s,
+    equipment: autres,
+    money: num(s['money'], 0) + rendu,
+    _notice: `La zone de mariage s’est agrandie et n’avait plus la place : elle t’a été remboursée en entier (+${formatMoney(rendu)}).`,
+  };
+}
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -351,6 +380,7 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   16: versBoissons,
   17: versServeurs,
   18: versScenes,
+  19: versChaises,
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -464,6 +494,7 @@ export function sanitize(s: GameState, c: Content): GameState {
   );
   out.scene = null;
   delete out.patronMariage;
+  delete out.patronSpectacle;
   // ni spectacle ni mariage en cours au retour, ni leur bonus (jamais de bonus qui resterait pour toujours)
   out.effets = out.effets.filter((e) => !e.id.startsWith('scene#') && !e.id.startsWith('mariage#'));
   out.equipment = (Array.isArray(s.equipment) ? s.equipment : base.equipment)
@@ -489,6 +520,9 @@ export function sanitize(s: GameState, c: Content): GameState {
   for (const cl of out.clients)
     if (cl.phase === 'scene' || cl.scene) {
       // il regardait le spectacle (ou se mariait) : il retourne à sa place, ou se balade
+      // (assis sur une chaise du mariage : il se relève d'abord dans l'allée, d'où il était entré dans le rang)
+      const k = cl.scene;
+      if (k?.siege && Array.isArray(k.vers)) Object.assign(cl, center(k.vers));
       delete cl.scene;
       cl.sit = 0;
       cl.path = [];

@@ -199,7 +199,9 @@ export function disco(): Pix {
   return p;
 }
 
-// ---------- Zone de mariage (lieu 5) : pupitre, huit chaises et une allée ----------
+// ---------- Zone de mariage (lieu 5) : pupitre, dix-huit chaises et une allée ----------
+// L'image de la zone ne porte que le pupitre ; chaque chaise est une petite image à part (le jeu la pose sur sa case),
+// pour qu'un invité assis passe devant la chaise du rang de devant et derrière le dossier de la sienne.
 
 const CHAISE = { bois: hex('#f4f0ea'), ombre: hex('#c4bcb4'), coussin: hex('#c0304a'), ruban: hex('#ff9ac0') };
 
@@ -211,9 +213,9 @@ function chaiseMariage(p: Pix, x: number, y: number, vers: number): void {
   p.rect(x - 6, y - 10, 12, 4, coussin);
   p.rect(x - 6, y - 7, 12, 1, ombre);
   if (vers === 0) {
-    // de dos : le dossier cache l'assise, avec son nœud rose
-    p.rect(x - 6, y - 20, 12, 13, bois);
-    p.rect(x - 3, y - 18, 6, 6, ombre);
+    // de dos : le dossier (bas, pour qu'on voie les épaules de l'invité assis) cache l'assise, avec son nœud rose
+    p.rect(x - 6, y - 17, 12, 10, bois);
+    p.rect(x - 3, y - 15, 6, 3, ombre);
     p.rect(x - 6, y - 11, 12, 2, ruban);
     p.rect(x - 1, y - 12, 2, 4, shade(ruban, -0.25));
   } else if (vers === 2) {
@@ -249,48 +251,45 @@ function pupitre(p: Pix, x: number, y: number, vers: number): void {
   p.rect(x - 1, y - 9, 2, 1, hex('#ffd04a'));
 }
 
-/** rot 0 : pupitre au fond, chaises vues de dos ; puis un quart de tour à chaque fois. */
+/** Taille du corps de la zone (cases T, rotation 0) : 8 × 5 petites cases ; le pupitre est sur la première rangée. */
+const ZW = 128;
+const ZH = 80;
+
+/** rot 0 : le pupitre au fond, au milieu ; puis un quart de tour à chaque fois. 20 px de marge en haut (le livre). */
 export function mariage(rot: number): Pix {
-  const [lw, lh] = rot % 2 ? [80, 96] : [96, 80];
+  const [lw, lh] = rot % 2 ? [ZH, ZW] : [ZW, ZH];
   const p = new Pix(lw, lh + 20);
-  const tourner = (x: number, y: number): [number, number] => {
-    let w = 96;
-    let h = 80;
-    for (let i = 0; i < rot; i++) {
-      [x, y] = [h - y, x];
-      [w, h] = [h, w];
-    }
-    return [Math.round(x), Math.round(y)];
-  };
-  const meubles: { x: number; y: number; autel: boolean }[] = [];
-  const [ax, ay] = tourner(48, 12);
-  meubles.push({ x: ax, y: ay, autel: true });
-  for (const cx of [8, 24, 72, 88])
-    for (const cy of [44, 68]) {
-      const [x, y] = tourner(cx, cy);
-      meubles.push({ x, y, autel: false });
-    }
-  // du fond vers l'avant ; les pieds sont un peu sous le centre de leur place
-  for (const m of meubles.sort((a, b) => a.y - b.y)) {
-    if (m.autel) pupitre(p, m.x, m.y + 16 + 4, rot);
-    else chaiseMariage(p, m.x, m.y + 16 + 8, rot);
+  let [x, y] = [64, 8];
+  let [w, h] = [ZW, ZH];
+  for (let i = 0; i < rot; i++) {
+    [x, y] = [h - y, x];
+    [w, h] = [h, w];
   }
+  pupitre(p, Math.round(x), Math.round(y) + 20, rot);
   p.outline(OUT);
   return p;
 }
 
-/** L'allée rouge semée de pétales, posée au sol (tourne avec la zone). */
+/** Une chaise seule (rot : sens de la zone). Le pied est en (9, 24) : le jeu le pose 4 px sous le milieu de sa case. */
+export function chaiseSeule(rot: number): Pix {
+  const p = new Pix(18, 28);
+  chaiseMariage(p, 9, 24, rot);
+  p.outline(OUT);
+  return p;
+}
+
+/** L'allée rouge semée de pétales, posée au sol (tourne avec la zone) : devant le pupitre, puis entre les chaises. */
 export function mariageAllee(): Pix {
-  const p = new Pix(96, 80);
+  const p = new Pix(ZW, ZH);
   const rouge = hex('#a8243a');
   const or = hex('#e8c25a');
-  p.rect(30, 2, 36, 16, rouge);
-  p.rect(36, 16, 24, 64, rouge);
-  for (const x of [36, 58]) p.rect(x, 18, 2, 62, or);
-  p.rect(30, 2, 36, 2, or);
-  p.rect(30, 16, 8, 2, or);
-  p.rect(58, 16, 8, 2, or);
-  for (const [x, y] of [[43, 27], [52, 35], [46, 46], [54, 55], [42, 62], [50, 72], [45, 21], [53, 68]] as const) {
+  p.rect(36, 18, 56, 14, rouge);
+  p.rect(50, 30, 28, 50, rouge);
+  for (const x of [50, 76]) p.rect(x, 32, 2, 48, or);
+  p.rect(36, 18, 56, 2, or);
+  p.rect(36, 30, 14, 2, or);
+  p.rect(78, 30, 14, 2, or);
+  for (const [x, y] of [[57, 37], [66, 45], [60, 54], [68, 62], [56, 68], [64, 75], [44, 23], [80, 25], [62, 24]] as const) {
     p.rect(x, y, 2, 2, hex('#ffd8e4'));
     p.set(x + 2, y + 1, hex('#ff9ac0'));
   }
