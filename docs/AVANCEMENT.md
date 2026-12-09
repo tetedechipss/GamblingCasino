@@ -382,7 +382,7 @@ Quatre étapes, un commit chacune : (1) cartes en 4 raretés, (2) look des carte
 
 ### Étape 2 — Le look des cartes
 
-- [x] **Une carte à jouer, façon valet, dame ou roi** (`src/ui/Carte.tsx`, utilisé par le jeu et l'atelier) : un cadre de la couleur de la rareté, une **illustration à l'endroit puis à l'envers** sur un fond coupé en deux par une diagonale, l'indice (lettre de rareté + symbole de la catégorie) dans deux coins, puis le texte sur un cadre sombre uni.
+- [x] **Une carte à jouer** (`src/ui/Carte.tsx`, utilisé par le jeu et l'atelier) : un cadre de la couleur de la rareté, une **illustration à l'endroit, au centre** (le dessin à l'envers du début a été retiré à la demande du créateur) sur un fond coupé en deux par une diagonale, l'indice (lettre de rareté + symbole de la catégorie) dans deux coins, puis le texte sur un cadre sombre uni.
 - [x] **Une illustration par type de carte** (`illustration` dans `cards.json` : un à trois dessins, par exemple `jeu:machine-sept jeu:machine-flamant`) : des images du jeu (objets, employés, clients, patron, effets). Les mêmes codes que les traits de patron : `jeu:`, `perso:`, `client:`, `patron:`, `fx:`. Un test vérifie que chaque dessin existe.
 - [x] **Rareté lisible de quatre façons** : couleur du cadre, lettre dans le coin (C, R, É, L), pastilles ♦ (1 à 4) et nom écrit dans une étiquette. Textes clairs sur fond sombre (contrastes de 7 à 17 pour 1, la règle d'accessibilité demande 4,5). Le reflet des légendaires ne passe que sur l'illustration, jamais sur le texte.
 - [x] La phrase drôle n'est montrée que si elle tient en entier (jamais coupée à mi-ligne) ; le « % » ne passe plus à la ligne tout seul (espace insécable).
@@ -407,3 +407,9 @@ Quatre étapes, un commit chacune : (1) cartes en 4 raretés, (2) look des carte
 ### Fin du lot 6
 
 Tests : 301 passent (16 fichiers). Build : ok. Pas encore équilibré : le poids des 4 raretés et le cumul de plusieurs légendaires (lot 7).
+
+### Retouches après essai sur téléphone (Safari)
+
+- [x] **Dessin des cartes à l'endroit seulement** (plus de copie à l'envers) ; le dessin est au centre et un peu plus grand.
+- [x] **Menus réduits sur écran peu haut** (`src/ui/echelle.ts`) : dans Safari, avec ses barres, un téléphone à l'horizontale n'offre que ~290 px de haut (menus faits pour ~400). En dessous de 400 px de haut, tout le HTML (menus, boutons, cartes) est réduit de `hauteur / 400` (0,73 pour 290 px ; jamais en dessous de 0,55). Le jeu (canevas) et le joystick ne changent pas. Les marges d'encoche et l'effet des boutons sont corrigés pour cette réduction. Les boutons gardent ~32 px de côté à 0,73 (un peu sous la règle des 44 px, voulu : le créateur demandait un affichage moins zoomé).
+- [x] **Vérifié** (`test-results/lot6/petit-ecran.mjs`, `petit-paquet.mjs`, écran tactile 874 × 290) : paquet, choix de 3 cartes, Tes cartes, boutique, clients, employés, options : rien ne dépasse de l'écran.

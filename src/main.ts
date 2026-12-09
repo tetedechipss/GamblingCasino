@@ -3,6 +3,7 @@ import { Session, TEST_SAVE_KEY } from './app/session.ts';
 import { loadContent } from './content/index.ts';
 import { startGame } from './game/index.ts';
 import { App } from './ui/App.tsx';
+import { installEchelle } from './ui/echelle.ts';
 import { installRipple } from './ui/ripple.ts';
 import './ui/style.css';
 
@@ -47,4 +48,5 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 const game = startGame(document.getElementById('game')!, session);
 if (import.meta.env.DEV) (window as unknown as { __game: unknown }).__game = game;
+installEchelle(document.getElementById('ui')!);
 render(h(App, { session }), document.getElementById('ui')!);

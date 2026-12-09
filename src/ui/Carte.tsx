@@ -1,5 +1,4 @@
-// Cartes bonus : une carte à jouer avec, comme un valet, une dame ou un roi, une illustration coupée en diagonale
-// et répétée à l'envers. Le texte est sur un fond sombre (toujours lisible) ; la rareté se lit de quatre façons :
+// Cartes bonus : une carte à jouer avec une illustration (à l'endroit) sur un fond coupé en diagonale. Le texte est sur un fond sombre (toujours lisible) ; la rareté se lit de quatre façons :
 // couleur du cadre, lettre dans le coin, pastilles ♦ et nom écrit.
 // Ce fichier ne dépend ni de la session ni de Phaser : l'atelier l'utilise aussi.
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -102,17 +101,14 @@ function Figures({ content, code, maxW, maxH }: { content: Content; code: string
   );
 }
 
-/** Dessin de fond d'une carte : la même image, en haut à gauche et à l'envers en bas à droite, coupées par une diagonale. */
+/** Dessin de fond d'une carte : l'image à l'endroit, au centre, sur un fond coupé par une diagonale. */
 export function CarteIllustration({ content, code, petite = false, famille, children }: { content: Content; code: string; petite?: boolean; famille?: FamilleCarte; children?: preact.ComponentChildren }) {
-  const maxW = petite ? 56 : 78;
-  const maxH = petite ? 30 : 42;
+  const maxW = petite ? 84 : 100;
+  const maxH = petite ? 54 : 72;
   return (
     <span class={`carte-art ${famille ? `fam-${famille}` : ''}`}>
       <span class="carte-rayons" />
       <span class="carte-demi">
-        <Figures content={content} code={code} maxW={maxW} maxH={maxH} />
-      </span>
-      <span class="carte-demi envers">
         <Figures content={content} code={code} maxW={maxW} maxH={maxH} />
       </span>
       {children}

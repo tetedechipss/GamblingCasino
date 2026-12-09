@@ -93,8 +93,7 @@ button.poker:focus-visible {
   transform: translateY(-4px) rotate(-1deg);
 }
 
-/* l'illustration : comme un valet, une dame ou un roi, le même dessin à l'endroit puis à l'envers,
-   sur un fond coupé en deux par une diagonale */
+/* l'illustration : le dessin à l'endroit, au centre, sur un fond coupé en deux par une diagonale */
 .carte-art {
   position: relative;
   flex: none;
@@ -115,13 +114,9 @@ button.poker:focus-visible {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  padding: 5px 5px 5px 28px;
-}
-
-.carte-demi.envers {
-  transform: rotate(180deg);
+  align-items: center;
+  justify-content: center;
+  padding: 4px 28px;
 }
 
 .carte-figures {
@@ -288,7 +283,7 @@ button.poker:focus-visible {
 }
 
 .poker.small .carte-demi {
-  padding: 3px 3px 3px 24px;
+  padding: 3px 24px;
 }
 
 .poker.small .poker-corner {
