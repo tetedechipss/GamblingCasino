@@ -132,7 +132,7 @@ const OUTLINE = hex('#1a1020');
 const WHITE = hex('#ffffff');
 const DARK = hex('#1a1020');
 
-interface Pose {
+export interface Pose {
   dy: number; // décalage vertical du corps entier
   headDy: number; // décalage de la tête (respiration)
   legs: 0 | 1 | 2 | 3; // phase de marche
@@ -828,7 +828,7 @@ function drawFrame(p: Pix, ox: number, oy: number, s: CharSpec, pose: Pose): voi
 }
 
 /** Un personnage seul, contour compris, dans une case de 32×32. */
-function drawFigure(s: CharSpec, pose: Pose): Pix {
+export function drawFigure(s: CharSpec, pose: Pose): Pix {
   const f = new Pix(32, 32);
   drawCape(f, s, pose);
   drawTail(f, s, pose);

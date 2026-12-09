@@ -105,6 +105,17 @@ export const sfx = {
     [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.14, 'square', 0.035, i * 0.11));
     tone(1319, 0.4, 'triangle', 0.05, 0.7);
   },
+  /** Tour de magie réussi : petite cascade scintillante. */
+  magie(): void {
+    if (!throttle('magie', 400)) return;
+    [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(f, 0.12, 'triangle', 0.03, i * 0.06));
+  },
+  /** Tour raté : trombone triste « wouin wouin wouiiin ». */
+  rate(): void {
+    if (!throttle('rate', 400)) return;
+    [[311, 0], [294, 0.35], [277, 0.7]].forEach(([f, d]) => tone(f!, 0.32, 'sawtooth', 0.03, d));
+    tone(262, 0.9, 'sawtooth', 0.03, 1.05, 240);
+  },
   /** Le parrain arrive : trois notes graves et menaçantes. */
   parrain(): void {
     [147, 139, 110].forEach((f, i) => tone(f, 0.45, 'sawtooth', 0.04, i * 0.35));

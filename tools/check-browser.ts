@@ -563,7 +563,8 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
       G.advance(st, c, 30);
       const e = st.equipment.find((q: { defId: string }) => q.defId === def.id);
       const [, h] = Grid.rotatedSize(def, e.rot);
-      st.player = Grid.cellCenter(Grid.nearestWalkable(G.layoutOf(st, c), (e.x + 4) / 2, Math.min((e.y + h) / 2 + 1, v.hauteur - 0.6)));
+      // le patron juste devant la scène : la caméra la cadre bien, même sur téléphone
+      st.player = Grid.cellCenter(Grid.nearestWalkable(G.layoutOf(st, c), (e.x + 4) / 2, Math.min((e.y + h) / 2 + 0.3, v.hauteur - 0.6)));
       s.emit([{ type: 'layout' }]);
       s.speed = 1;
       return { uid: e.uid as number, ids: def.scene.spectacles as string[] };
@@ -580,7 +581,12 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
     });
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}/${name}-40-menu-scene-${n}.png` });
-    for (const id of r.ids) {
+    // le magicien du lieu 4 quatre fois de suite : raté (lapin), réussi (colombes), raté (disparition), réussi (cartes)
+    const runs: [string, number][] = r.ids.flatMap((id): [string, number][] => (id === 'magicien' ? [1, 2, 3, 4].map((k): [string, number] => [id, k]) : [[id, 0]]));
+    /** Le bon moment pour la photo (secondes après le lancement) : pendant un saut, juste après un tour… */
+    const moment: Record<string, number> = { chanteur: 8.5, rockstar: 6.9, magicien: 9.5, 'grand-magicien': 9.5, danseuses: 6 };
+    for (const [id, run] of runs) {
+      const fichier = `${n}-${run ? `${id}-${run}` : id}`;
       const ok = await page.evaluate(async (sp) => {
         const S = await import('/src/sim/scene.ts' as string);
         const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -593,11 +599,13 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
         errors.push(`[test] lieu ${n} : spectacle « ${id} » pas lancé`);
         continue;
       }
-      await page.waitForTimeout(7000);
       await page.evaluate(() => (window as unknown as { __session: any }).__session.popup.set(null)); // eslint-disable-line @typescript-eslint/no-explicit-any
-      await page.waitForTimeout(150);
-      await page.screenshot({ path: `${OUT}/${name}-41-spectacle-${id}.png` });
-      await grosPlan(r.uid, `${name}-42-spectacle-${id}.png`);
+      // attendre le bon moment, en temps de jeu (le jeu peut ralentir pendant les captures)
+      await page.waitForFunction((t) => ((window as unknown as { __session: any }).__session.state.scene?.t ?? 99) >= t, moment[id] ?? 7, { timeout: 30000 }).catch(() => undefined); // eslint-disable-line @typescript-eslint/no-explicit-any
+      await page.evaluate(() => (window as unknown as { __session: any }).__session.popup.set(null)); // eslint-disable-line @typescript-eslint/no-explicit-any
+      await page.waitForTimeout(60);
+      await page.screenshot({ path: `${OUT}/${name}-41-spectacle-${fichier}.png` });
+      await grosPlan(r.uid, `${name}-42-spectacle-${fichier}.png`);
       // fin accélérée : personne ne reste devant la scène, plus de bonus
       const fin = await page.evaluate(async () => {
         const G = await import('/src/sim/game.ts' as string);
@@ -612,6 +620,37 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
       });
       if (fin.scene || fin.public || fin.bonus) errors.push(`[test] lieu ${n}, ${id} : après la fin ${JSON.stringify(fin)}`);
     }
+  }
+  // Las Vegas, scène tournée contre le mur de droite (rotation 1) : la troupe s'y place aussi
+  for (const rot of [1]) {
+    const r = await page.evaluate(async (rot) => {
+      const G = await import('/src/sim/game.ts' as string);
+      const Grid = await import('/src/sim/grid.ts' as string);
+      const S = await import('/src/sim/scene.ts' as string);
+      const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const st = s.state;
+      const c = s.content;
+      S.arreterScene(st, c);
+      const e = S.sceneOf(st, c);
+      if (!e) return null;
+      const v = c.venues[st.venueId];
+      const spot = Grid.findPlacement(c, G.roomOf(st, c), st.equipment, e.defId, [rot === 1 ? v.largeur * 2 - 4 : 4, v.hauteur], rot, e.uid, true);
+      if (!spot || !G.move(st, c, e.uid, spot.x, spot.y, rot).ok) return null;
+      st.repos.spectacle = 0;
+      s.emit([{ type: 'layout' }]);
+      s.lancerSpectacle('danseuses');
+      const [w, h] = Grid.rotatedSize(c.equipment[e.defId], rot);
+      st.player = Grid.cellCenter(Grid.nearestWalkable(G.layoutOf(st, c), (spot.x + w / 2) / 2, (spot.y + h / 2) / 2));
+      return e.uid as number;
+    }, rot);
+    if (r === null) {
+      errors.push(`[test] Las Vegas : scène impossible à tourner (rotation ${rot})`);
+      continue;
+    }
+    await page.waitForFunction(() => ((window as unknown as { __session: any }).__session.state.scene?.t ?? 99) >= 7, undefined, { timeout: 30000 }).catch(() => undefined); // eslint-disable-line @typescript-eslint/no-explicit-any
+    await page.evaluate(() => (window as unknown as { __session: any }).__session.popup.set(null)); // eslint-disable-line @typescript-eslint/no-explicit-any
+    await page.waitForTimeout(60);
+    await grosPlan(r, `${name}-43-scene-tournee-${rot}.png`);
   }
   await page.evaluate(() => (window as unknown as { __session: any }).__session.panel.set('none')); // eslint-disable-line @typescript-eslint/no-explicit-any
   return errors;

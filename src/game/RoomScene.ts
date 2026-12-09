@@ -9,6 +9,7 @@ import { bodyRect, dealerPoint, ownedMask, rotatedSize, seatPoints, shapeCells, 
 import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent, Client } from '../sim/types.ts';
 import type { Controls } from './controls.ts';
 import { sfx, vibrate } from './sfx.ts';
+import { SPECTACLE_IMAGES, SpectacleView } from './spectacle.ts';
 
 /** Case du décor, en pixels. */
 const T = 32;
@@ -86,6 +87,8 @@ interface Pose {
   debout?: boolean;
   /** Évanoui par terre : plus aucun mouvement (ni animation, ni rebond). */
   ko?: boolean;
+  /** Regarde un spectacle : il sautille et applaudit. */
+  applaudit?: boolean;
 }
 
 /** Image affichée d'abord pour un objet (la première d'une animation, ou celle de la rotation 0). */
@@ -131,6 +134,8 @@ export class RoomScene extends Phaser.Scene {
   private charTex = new Map<string, { key: string; mode: CharMode }>();
   private failed = new Set<string>();
   private overlay!: Phaser.GameObjects.Graphics;
+  /** Le spectacle sur scène (artistes, tours, projecteurs). */
+  private spectacle!: SpectacleView;
   /** Barres de progression (réparation, expulsion), redessinées à chaque image. */
   private bars!: Phaser.GameObjects.Graphics;
   /** Étiquettes d'effets d'agencement (mode aménagement). */
@@ -181,6 +186,7 @@ export class RoomScene extends Phaser.Scene {
     for (const f of tiles) this.load.image(f, `${BASE}assets/tiles/${f}.png`);
     for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'panne', 'plateau', ...VERRES]) this.load.image(f, `${BASE}assets/fx/${f}.png`);
     this.load.image('stool', `${BASE}assets/equipment/stool.png`);
+    for (const [key, im] of Object.entries(SPECTACLE_IMAGES)) this.load.spritesheet(key, `${BASE}assets/spectacles/${im.file}`, { frameWidth: im.size, frameHeight: im.size });
     this.load.image('char:patron', `${BASE}assets/characters/patron.png`);
     for (const t of c.tenues) this.load.image(`char:patron-${t.id}`, `${BASE}assets/characters/patron/${t.id}.png`);
     this.load.image('char:fallback', `${BASE}assets/characters/fallback.png`);
@@ -204,6 +210,19 @@ export class RoomScene extends Phaser.Scene {
     this.bars = this.add.graphics().setDepth(9700);
     this.ghost = this.add.image(0, 0, 'coin').setVisible(false).setDepth(9001).setAlpha(0.8);
     this.player = this.makeChar(this.patronTex());
+    this.spectacle = new SpectacleView(this, {
+      session: this.session,
+      place: (uid) => {
+        const e = this.session.state.equipment.find((q) => q.uid === uid);
+        const def = e && this.session.content.equipment[e.defId];
+        const v = this.eqs.get(uid);
+        if (!e || !def || !v) return null;
+        const b = bodyRect(def, e.x, e.y, e.rot);
+        return { L: this.ox + b.x * S, T: this.oy + b.y * S, W: b.w * S, H: b.h * S, rot: e.rot, depth: v.sprite.depth };
+      },
+      bulle: (text) => this.buildBubble(text, false),
+      fireworks: (x, y) => this.fireworks(x, y),
+    });
     this.session.onEvents((ev) => this.pendingEvents.push(...ev));
     this.setupPointer();
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layoutCamera());
@@ -567,6 +586,7 @@ export class RoomScene extends Phaser.Scene {
 
     this.syncEquipment();
     this.syncCharacters(before, stepped, alpha);
+    this.spectacle.update();
     const tex = this.patronTex();
     if (tex.key !== this.player.tex) {
       // nouvelle tenue (déménagement)
@@ -830,6 +850,7 @@ export class RoomScene extends Phaser.Scene {
         ...(cl.fete ? { fete: cl.fete.type } : cl.phase === 'court' ? { fete: 'jackpot' as const } : {}),
         ...(depth !== undefined ? { depth } : {}),
         ...(standingAt?.debout ? { debout: true } : {}),
+        ...(cl.phase === 'scene' && cl.scene?.etape === 'attend' && s.state.scene ? { applaudit: true } : {}),
       });
       const view = this.chars.get(`c${cl.id}`)!;
       if (cl.earning) this.clientFx(cl.npcId, view);
@@ -945,6 +966,7 @@ export class RoomScene extends Phaser.Scene {
         .setPosition(Math.round(w.x), dt.handsY + Math.round(Math.sin(now * 6 + v.phase) * 0.6))
         .setDepth(dt.handsDepth);
     } else v.hands?.setVisible(false);
+    if (pose.applaudit && Math.sin(now * 5 + v.phase * 3) > 0.55) dy -= 2;
     if (pose.fete === 'jackpot') {
       dy -= Math.round(Math.abs(Math.sin(now * 12 + v.phase)) * 3);
       angle = Math.sin(now * 9) * 6;
@@ -1091,6 +1113,10 @@ export class RoomScene extends Phaser.Scene {
       case 'patron-dit':
         this.showBubble(this.player, e.text, e.mood === 'colere');
         break;
+      case 'scene-dit':
+        if (e.qui === 'patron') this.showBubble(this.player, e.text, false);
+        else this.spectacle.dit(e.text);
+        break;
       case 'expulse': {
         const v = this.chars.get(`c${e.clientId}`);
         if (v) this.floatText('Attrapé !', v.sprite.x, v.sprite.y - 32, '#ff8a8a');
@@ -1114,6 +1140,32 @@ export class RoomScene extends Phaser.Scene {
         strokeThickness: Math.max(1, 3 * this.cssToWorld),
       })
       .setResolution(this.zoomLevel * 1.5);
+  }
+
+  /** Une bulle de dialogue, pointe en (0, 0). */
+  private buildBubble(text: string, angry: boolean): { c: Phaser.GameObjects.Container; w: number } {
+    const k = this.cssToWorld;
+    const label = this.add
+      .text(0, 0, text, {
+        fontFamily: FONT,
+        fontSize: `${13 * k}px`,
+        color: '#1a1020',
+        align: 'center',
+        wordWrap: { width: 150 * k },
+      })
+      .setOrigin(0.5, 1)
+      .setResolution(this.zoomLevel * 1.5);
+    const pad = 6 * k;
+    const bw = label.width + pad * 2;
+    const bh = label.height + pad * 2;
+    const g = this.add.graphics();
+    g.fillStyle(angry ? 0xffe0e0 : 0xfffbea, 1);
+    g.lineStyle(Math.max(1, 2 * k), angry ? 0xc0303a : 0x1a1020, 1);
+    g.fillRoundedRect(-bw / 2, -bh - 5 * k, bw, bh, 6 * k);
+    g.strokeRoundedRect(-bw / 2, -bh - 5 * k, bw, bh, 6 * k);
+    g.fillTriangle(-4 * k, -5.5 * k, 4 * k, -5.5 * k, 0, 0);
+    label.setPosition(0, -5 * k - pad);
+    return { c: this.add.container(0, 0, [g, label]).setDepth(10000), w: bw };
   }
 
   private showBubble(v: CharView, text: string, angry: boolean): void {
