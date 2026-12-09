@@ -701,8 +701,68 @@ export interface Regles {
 /** Statistiques affichées en émojis (statistiques.json) : les mêmes partout dans le jeu. */
 export type StatId = 'revenu' | 'places' | 'clients' | 'machines' | 'qualite' | 'patience' | 'attrait' | 'jackpot' | 'grosGain';
 
+/** Étapes du tutoriel de la cave, dans l'ordre (la logique est dans src/sim/tutoriel.ts, les textes dans tutoriel.json). */
+export const ETAPES_TUTO = [
+  'marcher',
+  'table',
+  'dealer',
+  'gros-gain',
+  'ramasser',
+  'tricheur',
+  'boissons',
+  'etoiles',
+  'client-rare',
+  'embaucher',
+  'machine',
+  'jackpot',
+  'panne',
+  'bricoleur',
+  'cartes',
+  'demenager',
+  'fin',
+] as const;
+export type EtapeTuto = (typeof ETAPES_TUTO)[number];
+
+/** Textes d'une étape : ce que dit le Parrain (une réplique = 2 lignes au plus sur un petit téléphone). */
+export interface EtapeTutoDef {
+  /** Répliques, dites l'une après l'autre. {gain}, {prix}, {bail}… sont remplacés par les vrais chiffres. */
+  repliques: string[];
+  /** Variante sur écran tactile (joystick au lieu du clavier), si différente. */
+  repliquesTactile?: string[];
+  /** Affichée tant que l'événement attendu n'a pas eu lieu (le tricheur n'est pas encore entré, la table est vide…). */
+  attente?: string;
+}
+
+/** Tutoriel de la cave (tutoriel.json). */
+export interface TutorielDef {
+  parrain: { nom: string };
+  /** Argent de départ en plus des achats du tutoriel (table à boissons, dealer, machine à sous). */
+  marge: number;
+  /** Objets et employé du tutoriel (ids de equipment.json et staff.json). */
+  table: string;
+  boissons: string;
+  machine: string;
+  dealer: string;
+  bricoleur: string;
+  /** Point où marcher à la première étape (cases du décor). */
+  pointMarche: [number, number];
+  /** Argent à faire gagner à la table en étant son dealer. */
+  gainDealer: number;
+  /** Clients forcés : le tricheur, le client rare, et un amateur de machines à sous (pour le jackpot). */
+  tricheur: string;
+  clientRare: string;
+  clientMachine: string;
+  /** Ce que dit le Parrain quand il avance l'argent qui manque. */
+  avance: string;
+  /** « Passer le tutoriel » : où poser la table et la table à boissons (petites cases, coin haut-gauche). */
+  passer: { table: [number, number]; boissons: [number, number] };
+  etapes: Record<EtapeTuto, EtapeTutoDef>;
+}
+
 export interface Content {
   statistiques: Record<StatId, { emoji: string; nom: string }>;
+  /** Tutoriel de la cave (null : pas de tutoriel). */
+  tutoriel: TutorielDef | null;
   equipment: Record<string, EquipmentDef>;
   venues: Record<string, VenueDef>;
   staff: Record<string, StaffDef>;
@@ -943,6 +1003,28 @@ export interface Meta {
   fin: { temps: number; vue: boolean } | null;
 }
 
+/** Tutoriel en cours (sauvegardé : en rouvrant le jeu, on reprend à la même étape). */
+export interface TutoState {
+  /** Numéro de l'étape (ETAPES_TUTO). */
+  etape: number;
+  /** Argent gagné au début de l'étape (étape « dealer »). */
+  depart: number;
+  /** L'événement forcé de l'étape a eu lieu (gros gain, tricheur, client rare, jackpot, panne, paquet). */
+  fait: boolean;
+  /** Client ou objet visé par l'événement forcé (tricheur, client rare, machine en panne). */
+  cible: number | null;
+  /** Étape « client rare » : le menu Clients a été ouvert. */
+  ouvert: boolean;
+  /** Argent ramassé au début de l'étape (étape « ramasser »), cartes possédées (étape « cartes »). */
+  repere: number;
+  /** Secondes passées dans l'étape (le tricheur attend une place libre, mais pas trop longtemps). */
+  t: number;
+  /** Argent avancé par le Parrain pendant cette étape (au plus le prix de l'achat demandé). */
+  avance: number;
+  /** Petite phrase du Parrain en plus (« Je t'avance ça. »), jusqu'à l'étape suivante. */
+  aparte: string | null;
+}
+
 /** Positions des personnages (x, y) : en cases du décor (32 px), avec virgules. */
 export interface GameState {
   version: number;
@@ -1011,6 +1093,8 @@ export interface GameState {
   patronSpectacle?: { path: Cell[]; facing: 1 | -1 };
   /** Ce qui se garde d'un lieu à l'autre. */
   meta: Meta;
+  /** Tutoriel de la cave en cours (absent ou null : pas de tutoriel, ou il est fini). */
+  tuto?: TutoState | null;
   stats: {
     totalEarned: number;
     manualCollected: number;
@@ -1084,4 +1168,6 @@ export type SimEvent =
   | { type: 'pourboire'; clientId: number; amount: number }
   /** La fin du voyage est atteinte. */
   | { type: 'fin' }
+  /** Tutoriel : étape suivante, argent avancé par le Parrain, tutoriel terminé (ou passé). */
+  | { type: 'tuto'; quoi: 'etape' | 'avance' | 'fin'; amount?: number }
   | { type: 'layout' };

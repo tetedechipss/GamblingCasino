@@ -30,9 +30,10 @@ import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
 import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
 import { updateScene } from './scene.ts';
+import { tutoBloqueExpulsion, tutoBloqueRamassage, tutoBouge, tutoRevendu, tableOfferte, updateTuto } from './tutoriel.ts';
 import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, ServiceDef, TenueDef, VenueDef, ZoneDef, Verre } from './types.ts';
 
-export const STATE_VERSION = 23;
+export const STATE_VERSION = 24;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -100,6 +101,8 @@ export function multPrix(s: GameState, c: Content): number {
 export function priceOf(s: GameState, c: Content, defId: string): number {
   const def = c.equipment[defId];
   if (!def) return Infinity;
+  // tutoriel : la première table de poker est offerte
+  if (tableOfferte(s, c, defId)) return 0;
   return Math.round(def.prix * multPrix(s, c) * PRICE_GROWTH ** countOwned(s, defId) * modsOf(s, c).prix);
 }
 
@@ -547,6 +550,8 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     repos: { spectacle: 0, mariage: 0 },
     sceneCompte: {},
     meta: newMeta(),
+    // le tutoriel est lancé à part (nouvelle partie du joueur), jamais par le simulateur d'équilibrage
+    tuto: null,
     stats: {
       totalEarned: 0,
       manualCollected: 0,
@@ -652,6 +657,7 @@ export function sell(s: GameState, c: Content, uid: number, ev: SimEvent[] = [])
   s.money += resaleValue(e);
   s.equipment.splice(i, 1);
   layoutChanged(s, c, ev, uid);
+  if (s.tuto) tutoRevendu(s, c, e.defId);
   return { ok: true };
 }
 
@@ -724,12 +730,13 @@ export function movePlayer(s: GameState, c: Content, dx: number, dy: number): vo
   // il traîne quelqu'un dehors, court de joie, hurle (jackpot) ou célèbre un mariage
   if (s.patronEscorte != null || s.patronCourse || s.patronJackpot || s.patronMariage || s.patronSpectacle) return;
   if (dx || dy) s.patronKO = false; // le joueur le fait bouger : il se relève
+  if ((dx || dy) && s.tuto) tutoBouge(s);
   s.player = moveWithCollision(layoutOf(s, c), s.player, dx, dy);
 }
 
 // ---------- Changement d'agencement ----------
 
-function layoutChanged(s: GameState, c: Content, ev: SimEvent[], changedUid: number): void {
+export function layoutChanged(s: GameState, c: Content, ev: SimEvent[], changedUid: number): void {
   invalidateLayout(s);
   const l = layoutOf(s, c);
   const exists = new Set(s.equipment.map((e) => e.uid));
@@ -876,7 +883,7 @@ function slideTo(p: { x: number; y: number }, target: { x: number; y: number }, 
 // ---------- Clients ----------
 
 /** Places libres (assises), ou places debout autour des tables si `standing`. */
-function freeSeats(s: GameState, c: Content, standing = false): { uid: number; index: number; genre: string }[] {
+export function freeSeats(s: GameState, c: Content, standing = false): { uid: number; index: number; genre: string }[] {
   // les chaises des décorations (pauses) ne sont pas des places de jeu
   const taken = new Set(s.clients.filter((q) => q.seat).map((q) => `${q.seat!.uid}:${q.seat!.index}`));
   const out: { uid: number; index: number; genre: string }[] = [];
@@ -926,7 +933,8 @@ export function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: s
       n.qualiteMin <= stars &&
       (!n.jeuxExclusifs || n.jeuxPreferes.some((g) => games.has(g))) &&
       (n.comportement !== 'nocturne' || dark) &&
-      (n.comportement !== 'tricheur' || !m.sansTricheur),
+      // pendant le tutoriel, le tricheur n'entre que quand le Parrain l'annonce
+      (n.comportement !== 'tricheur' || (!m.sansTricheur && !s.tuto)),
   );
   const npc =
     (forced && forced !== '*' ? c.npcs[forced] : undefined) ?? pickWeighted(s, eligible, (n) => n.poids * (n.rarete === 'commun' ? 1 : m.rares));
@@ -956,7 +964,8 @@ export function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: s
   if (npc.comportement === 'tricheur' && comportementActif(c, 'tricheur')) {
     cl.triche = true;
     cl.patience *= c.regles.tricheur.patienceMult;
-  } else if (npc.grosseMise > 0 && random(s) < npc.grosseMise) {
+  } else if (!s.tuto && npc.grosseMise > 0 && random(s) < npc.grosseMise) {
+    // (pendant le tutoriel, le seul gros gain est celui que montre le Parrain)
     // cette fois, il va miser énormément (et perdre)
     const [a, b] = c.regles.grosseMise.apres;
     cl.miseDans = randRange(s, a, b);
@@ -1519,7 +1528,8 @@ export function breakAfter(c: Content, e: PlacedEquipment): number {
 /** La machine s'use quand elle tourne ; au bout d'un moment, elle tombe en panne. */
 function wearOut(s: GameState, c: Content, e: PlacedEquipment, dt: number, ev: SimEvent[]): void {
   const limit = breakAfter(c, e);
-  if (!Number.isFinite(limit) || modsOf(s, c).sansPanne) return;
+  // pendant le tutoriel, la seule panne est celle que montre le Parrain
+  if (!Number.isFinite(limit) || modsOf(s, c).sansPanne || s.tuto) return;
   e.usure += dt;
   if (e.usure >= limit && !e.panne) {
     e.panne = true;
@@ -1764,6 +1774,8 @@ function steal(s: GameState, c: Content, cl: Client, e: PlacedEquipment, dt: num
 // ---------- Jackpots et grosses mises (jamais pendant l'absence : la simulation ne tourne pas) ----------
 
 function jackpotPossible(s: GameState, c: Content): boolean {
+  // pendant le tutoriel, le seul jackpot est celui que montre le Parrain
+  if (s.tuto) return false;
   if (s.stats.totalEarned < c.regles.jackpot.apresGains * venueOf(s, c).multiplicateur) return false;
   return !spectacleEnCours(s);
 }
@@ -2573,7 +2585,7 @@ function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): voi
     if (broken.reparation >= 1) repair(s, broken, 'patron', ev);
   }
   // Expulser : rester un instant à côté du tricheur.
-  const cheat = s.clients.find((cl) => isCheating(cl) && dist(cl, s.player) <= PATRON_CLIENT_REACH);
+  const cheat = tutoBloqueExpulsion(s) ? undefined : s.clients.find((cl) => isCheating(cl) && dist(cl, s.player) <= PATRON_CLIENT_REACH);
   if (cheat) {
     cheat.expulsion += dt / Math.max(0.1, c.regles.tricheur.dureeExpulsion);
     if (!broken) s.patronAction = { type: 'expulser', progress: Math.min(1, cheat.expulsion) };
@@ -2585,7 +2597,8 @@ function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): voi
       break;
     }
   }
-  // Ramassage automatique : il suffit de se tenir à côté de la pile.
+  // Ramassage automatique : il suffit de se tenir à côté de la pile (le tutoriel le montre à son étape : l'argent s'entasse d'abord).
+  if (tutoBloqueRamassage(s)) return;
   s.playerCollectTimer -= dt;
   if (s.playerCollectTimer > 0) return;
   let best: PlacedEquipment | null = null;
@@ -2670,13 +2683,15 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
 
   updatePatron(s, c, dt, ev);
   updateFullTables(s, c, dt);
+  updateTuto(s, c, dt, ev);
 
   const k = Math.min(1, dt / INCOME_SMOOTHING);
   s.stats.incomeRate += (incomeThisTick / dt - s.stats.incomeRate) * k;
   const kc = Math.min(1, dt / Math.max(dt, c.regles.horsLigne.lissage));
   s.stats.ramassageCaissiers += (staffCollectedThisTick / dt - s.stats.ramassageCaissiers) * kc;
   if (s.money < 0) s.money = 0;
-  checkMilestones(s, c, ev);
+  // pendant le tutoriel, le premier paquet de cartes est celui que donne le Parrain
+  if (!s.tuto) checkMilestones(s, c, ev);
   checkFin(s, c, ev);
   return ev;
 }

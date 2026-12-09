@@ -251,6 +251,7 @@ async function installerLieu(page: Page, n: number, scene = false): Promise<void
       const v = Object.values(c.venues as Record<string, Any>).find((q) => q.numero === num)!;
       s.replaceState(num === 1 ? s.state : P.arriverDirectement(s.state, c, v.id));
       const st = s.state;
+      st.tuto = null; // le tutoriel a ses propres écrans (tuto-…)
       st.money = 1e9;
       const z = v.zones.find((q: Any) => q.prix === 0);
       const ici = Object.values(c.equipment as Record<string, Any>).filter((d) => d.lieux.includes(v.id));
@@ -320,6 +321,40 @@ const ouvrirDemenagement = (page: Page) =>
     s.openMove();
   });
 
+
+/** Nouvelle partie, tutoriel amené à l'étape demandée (les achats des étapes d'avant sont faits), quelques secondes de jeu. */
+const etapeTutoriel = (page: Page, etape: string, secondes = 4) =>
+  page.evaluate(
+    async ([id, sec]) => {
+      const G = await import('/src/sim/game.ts' as string);
+      const Grid = await import('/src/sim/grid.ts' as string);
+      const T = await import('/src/sim/types.ts' as string);
+      const s = session();
+      s.resetGame();
+      s.speed = 0;
+      const st = s.state;
+      const c = s.content;
+      const k = c.tutoriel;
+      const n = T.ETAPES_TUTO.indexOf(id);
+      const avant = (q: string) => T.ETAPES_TUTO.indexOf(q) < n;
+      const poser = (defId: string, [x, y]: [number, number]) => {
+        const spot = Grid.findPlacement(c, G.roomOf(st, c), st.equipment, defId, [x, y], 0);
+        if (spot) G.buy(st, c, spot);
+      };
+      if (avant('marcher')) st.player = { x: k.pointMarche[0], y: k.pointMarche[1] };
+      if (avant('table')) poser(k.table, k.passer.table);
+      if (avant('boissons')) poser(k.boissons, k.passer.boissons);
+      if (avant('embaucher')) G.hire(st, c, k.dealer);
+      if (avant('machine')) poser(k.machine, [2, 8]);
+      st.tuto = { ...st.tuto, etape: n, depart: st.stats.totalEarned, t: 0 };
+      if (avant('dealer')) for (let i = 0; i < 4; i++) G.spawnClient(st, c, [], '*');
+      G.advance(st, c, sec);
+      s.emit([{ type: 'layout' }]);
+      s.notify();
+    },
+    [etape, secondes] as const,
+  );
+
 const ECRANS: Ecran[] = [
   { id: 'tourne-ton-telephone', vertical: 'seul', go: async () => undefined },
   {
@@ -334,6 +369,46 @@ const ECRANS: Ecran[] = [
       });
       await page.waitForTimeout(2500);
       await page.evaluate(() => (session().speed = 0));
+    },
+  },
+  {
+    id: 'tuto-boutique',
+    vertical: 'jamais',
+    go: async (page) => {
+      await etapeTutoriel(page, 'table');
+      await ouvrir(page, 'boutique');
+      await page.waitForTimeout(800);
+    },
+  },
+  {
+    id: 'tuto-tricheur',
+    jeu: true,
+    vertical: 'jamais',
+    go: async (page) => {
+      await etapeTutoriel(page, 'tricheur', 20);
+      await page.waitForTimeout(1500);
+      await page.click('[data-testid=tuto-suite]', { force: true }).catch(() => undefined);
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    id: 'tuto-clients',
+    vertical: 'jamais',
+    go: async (page) => {
+      await etapeTutoriel(page, 'client-rare', 3);
+      await ouvrir(page, 'clients');
+      await page.waitForTimeout(1200);
+    },
+  },
+  {
+    id: 'tuto-passer',
+    jeu: true,
+    vertical: 'jamais',
+    go: async (page) => {
+      await etapeTutoriel(page, 'machine', 3);
+      await page.waitForTimeout(500);
+      await page.click('[data-testid=tuto-passer]', { force: true });
+      await page.waitForTimeout(300);
     },
   },
   ...[1, 2, 3, 4, 5].map(

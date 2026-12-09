@@ -1,0 +1,159 @@
+{
+  "_aide": "Tutoriel de la cave (nouvelle partie). Don Pépino guide le joueur étape par étape. L'ordre des étapes et ce qui les fait avancer sont dans src/sim/tutoriel.ts ; ici, seulement les textes et quelques réglages. Une réplique = 2 lignes au plus sur un petit téléphone (environ 85 caractères). {gain}, {bail}, {remplissage} sont remplacés par les vrais chiffres. « repliquesTactile » remplace « repliques » sur téléphone et tablette. « attente » s'affiche tant que l'événement attendu n'a pas eu lieu. L'apparence du Parrain sert à dessiner son portrait (npm run art).",
+  "parrain": {
+    "nom": "Don Pépino",
+    "apparence": {
+      "tete": "humain",
+      "peau": "#e8b48c",
+      "cheveux": "#2a1c18",
+      "coiffure": "degarni",
+      "habit": "costume",
+      "haut": "#6a3c8c",
+      "bas": "#55307a",
+      "motif": "fines-rayures",
+      "chapeau": "feutre",
+      "chapeauCouleur": "#f0e4c8",
+      "cravate": "#f0a020",
+      "moustache": "#2a1c18",
+      "dentOr": true,
+      "cigare": true
+    }
+  },
+  "marge": 15,
+  "table": "poker-cave",
+  "boissons": "table-whisky",
+  "machine": "machine-pourrie",
+  "dealer": "croupier",
+  "bricoleur": "bricoleur",
+  "pointMarche": [2.5, 2.5],
+  "gainDealer": 12,
+  "tricheur": "tricheur-a-fausse-moustache",
+  "clientRare": "chevalier-anachronique",
+  "clientMachine": "mamie-jackpot",
+  "avance": "Je t'avance ça. Tu me rendras… un jour.",
+  "passer": { "table": [6, 1], "boissons": [10, 10] },
+  "etapes": {
+    "marcher": {
+      "repliques": [
+        "Bienvenue dans ta cave, petit ! Moi, c'est Don Pépino. Ton parrain… d'affaires.",
+        "Ça sent le moisi ? C'est l'odeur du succès. Enfin, bientôt.",
+        "Pour marcher : les flèches ou ZQSD. Va sur le rond doré, là."
+      ],
+      "repliquesTactile": [
+        "Bienvenue dans ta cave, petit ! Moi, c'est Don Pépino. Ton parrain… d'affaires.",
+        "Ça sent le moisi ? C'est l'odeur du succès. Enfin, bientôt.",
+        "Pour marcher, pose le pouce à gauche de l'écran et glisse. Va sur le rond doré."
+      ]
+    },
+    "table": {
+      "repliques": [
+        "Un casino sans table, c'est juste une cave. Ouvre la boutique.",
+        "Pose la table de poker. Celle-là, c'est cadeau. Ne t'habitue pas."
+      ]
+    },
+    "dealer": {
+      "repliques": [
+        "Des clients ! Mais une table ne rapporte que si un dealer la tient.",
+        "Le dealer, pour l'instant, c'est toi. Va derrière la table, sur le tapis vert.",
+        "Reste là jusqu'à ce que la table ait gagné {gain}."
+      ]
+    },
+    "gros-gain": {
+      "attente": "Continue de distribuer… J'ai le nez pour ces choses-là.",
+      "repliques": [
+        "Tu as vu ? Ce client a tout misé d'un coup… et tout perdu !",
+        "Quand un client perd gros, le casino gagne gros : c'est un gros gain 🤑.",
+        "Certains clients en font plus que d'autres. Leur 🤑 est dans l'onglet Clients."
+      ]
+    },
+    "ramasser": {
+      "attente": "La table est presque vide : distribue encore un peu pour la remplir.",
+      "repliques": [
+        "Les billets s'empilent sur la table. Ils ne vont pas se ranger tout seuls !",
+        "Passe tout près de la table pour ramasser l'argent."
+      ]
+    },
+    "tricheur": {
+      "attente": "Hmm… J'ai comme un mauvais pressentiment.",
+      "repliques": [
+        "Un tricheur ! La fausse moustache ne trompe personne. Enfin, presque.",
+        "Il te vole un peu chaque seconde : regarde le compteur rouge sur sa tête.",
+        "Approche-toi de lui et reste un instant à côté : il prendra la porte."
+      ]
+    },
+    "boissons": {
+      "repliques": [
+        "Bien joué ! Maintenant, un peu de confort : achète la table à boissons.",
+        "Les clients s'y servent un verre et ⏳ ils restent plus longtemps.",
+        "Les autres décorations donnent d'autres bonus. Touche un symbole pour son nom."
+      ]
+    },
+    "etoiles": {
+      "repliques": [
+        "Tu vois les étoiles, en haut ? C'est la qualité de ta clientèle.",
+        "Plus il y en a, plus les clients sont riches. Ici, une étoile, c'est déjà beau."
+      ]
+    },
+    "client-rare": {
+      "attente": "Tiens, tiens… Quelqu'un de spécial arrive.",
+      "repliques": [
+        "Un client rare ! On n'en voit pas tous les jours, des comme ça.",
+        "Il vient d'entrer dans ta collection. Ouvre l'onglet Clients pour le voir.",
+        "Regarde sa fiche : ses goûts, et son taux de gros gains 🤑. Puis ferme."
+      ]
+    },
+    "embaucher": {
+      "repliques": [
+        "Être dealer toute la journée, ça use. Embauche un dealer dès que possible.",
+        "Il tiendra la table à ta place, et toi, tu seras libre de bouger.",
+        "Il y a aussi le ramasseur et le videur. On en reparlera."
+      ]
+    },
+    "machine": {
+      "repliques": [
+        "Maintenant, une machine à sous : elle tourne toute seule, sans dealer.",
+        "Mais parfois, un client décroche le jackpot, et c'est le casino qui paie.",
+        "Regarde le 💸 sur sa fiche, dans la boutique : c'est son taux de jackpot."
+      ]
+    },
+    "jackpot": {
+      "attente": "Laisse la machine tourner un peu…",
+      "repliques": [
+        "Aïe ! Un jackpot. Ça arrive, mais en moyenne la machine rapporte.",
+        "Et un jackpot ne coûte jamais plus de quelques secondes de revenus. Respire."
+      ]
+    },
+    "panne": {
+      "repliques": [
+        "Et voilà, la machine est en panne. Du matériel d'occasion, que veux-tu.",
+        "Approche-toi d'elle et reste à côté le temps de la réparer."
+      ]
+    },
+    "bricoleur": {
+      "repliques": [
+        "Le bricoleur répare les pannes à ta place. Il est dans le menu Employés.",
+        "Le videur chasse les tricheurs, le ramasseur ramasse l'argent. Une famille !"
+      ]
+    },
+    "cartes": {
+      "repliques": [
+        "Un cadeau de la famille : un paquet de cartes bonus ! Ouvre-le.",
+        "Tu choisis 1 carte parmi 3. Ces bonus te suivent partout, même en déménageant.",
+        "Alors choisis bien !"
+      ]
+    },
+    "demenager": {
+      "repliques": [
+        "Un jour, on quittera cette cave. Pour déménager, il faut deux choses.",
+        "Le bail du prochain lieu, {bail}, et une salle remplie à {remplissage}.",
+        "Le bouton Déménager clignotera quand tu seras prêt. Le voilà."
+      ]
+    },
+    "fin": {
+      "repliques": [
+        "À toi de jouer, patron ! Moi, j'ai une sauce tomate sur le feu.",
+        "Je repasserai quand tu déménageras. Fais-moi honneur !"
+      ]
+    }
+  }
+}

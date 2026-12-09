@@ -1,7 +1,8 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
 import { CODES_EFFETS } from './mods.ts';
-import type { CarteDef, ComportementDef, SerieCarteDef, RareteCarte, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
+import { ETAPES_TUTO } from './types.ts';
+import type { CarteDef, EtapeTutoDef, TutorielDef, ComportementDef, SerieCarteDef, RareteCarte, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -26,6 +27,8 @@ export interface RawContent {
   statistiques?: unknown;
   /** Spectacles des scènes et mariage (spectacles.json). */
   spectacles?: unknown;
+  /** Tutoriel de la cave (tutoriel.json). Absent : pas de tutoriel. */
+  tutoriel?: unknown;
   npcs: RawNpc[];
 }
 
@@ -361,8 +364,10 @@ export function buildContent(raw: RawContent): Content {
     tenues: tenuesOf(raw.patron),
     fin: { ...FIN_PAR_DEFAUT, ...(isObj(raw.fin) ? (raw.fin as Partial<FinDef>) : {}) },
     scene: spectaclesOf(raw.spectacles),
+    tutoriel: null,
     warnings,
   };
+  content.tutoriel = tutorielOf(raw.tutoriel, content, warnings);
   const checkEffets = (what: string, effets: Effet[] | undefined) => {
     for (const e of effets ?? [])
       if (!(CODES_EFFETS as readonly string[]).includes(e.code)) warnings.push(`${what} : effet « ${e.code} » inconnu (voir src/sim/mods.ts).`);
@@ -409,4 +414,54 @@ export function buildContent(raw: RawContent): Content {
       if (!content.equipment[jeu])
         warnings.push(`Client « ${npc.id} » : le jeu préféré « ${jeu} » n'existe pas (équipements : ${Object.keys(content.equipment).join(', ')}).`);
   return content;
+}
+
+/** Une réplique tient en 2 lignes sur un petit téléphone horizontal (au-delà, un message prévient le créateur). */
+export const REPLIQUE_MAX = 90;
+
+/**
+ * Tutoriel de la cave (tutoriel.json) : vérifie que chaque étape a ses répliques et que les objets, employés et clients
+ * cités existent. Un oubli donne un message clair, jamais un plantage (la réplique manquante est simplement vide).
+ */
+function tutorielOf(raw: unknown, c: Content, warnings: string[]): TutorielDef | null {
+  if (!isObj(raw)) return null;
+  const where = 'tutoriel.json';
+  const t = raw as unknown as TutorielDef;
+  const etapesBrutes = isObj(raw['etapes']) ? (raw['etapes'] as Record<string, unknown>) : {};
+  const etapes = {} as Record<(typeof ETAPES_TUTO)[number], EtapeTutoDef>;
+  const liste = (v: unknown): string[] => (Array.isArray(v) ? v.filter((q): q is string => typeof q === 'string') : []);
+  for (const id of ETAPES_TUTO) {
+    const e = etapesBrutes[id];
+    if (!isObj(e) || !liste(e['repliques']).length) warnings.push(`${where} : l'étape « ${id} » n'a pas de répliques.`);
+    const d: EtapeTutoDef = { repliques: isObj(e) ? liste(e['repliques']) : [] };
+    if (isObj(e) && Array.isArray(e['repliquesTactile'])) d.repliquesTactile = liste(e['repliquesTactile']);
+    if (isObj(e) && typeof e['attente'] === 'string') d.attente = e['attente'];
+    for (const r of [...d.repliques, ...(d.repliquesTactile ?? []), ...(d.attente ? [d.attente] : [])])
+      if (r.length > REPLIQUE_MAX) warnings.push(`${where}, étape « ${id} » : réplique trop longue pour un téléphone (${r.length} > ${REPLIQUE_MAX}) : « ${r} »`);
+    etapes[id] = d;
+  }
+  for (const id of Object.keys(etapesBrutes)) if (!(ETAPES_TUTO as readonly string[]).includes(id)) warnings.push(`${where} : étape « ${id} » inconnue (ignorée).`);
+  for (const k of ['table', 'boissons', 'machine'] as const) if (!c.equipment[t[k]]) warnings.push(`${where} : « ${k} » : l'objet « ${t[k]} » n'existe pas dans equipment.json.`);
+  for (const k of ['dealer', 'bricoleur'] as const) if (!c.staff[t[k]]) warnings.push(`${where} : « ${k} » : l'employé « ${t[k]} » n'existe pas dans staff.json.`);
+  for (const k of ['tricheur', 'clientRare', 'clientMachine'] as const) if (!c.npcs[t[k]]) warnings.push(`${where} : « ${k} » : le client « ${t[k]} » n'existe pas.`);
+  const point = (v: unknown, d: [number, number]): [number, number] =>
+    Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n)) ? [v[0] as number, v[1] as number] : d;
+  const passer = isObj(raw['passer']) ? raw['passer'] : {};
+  return {
+    parrain: { nom: isObj(raw['parrain']) && typeof raw['parrain']['nom'] === 'string' ? raw['parrain']['nom'] : 'Le Parrain' },
+    marge: typeof t.marge === 'number' && t.marge >= 0 ? t.marge : 0,
+    table: String(t.table),
+    boissons: String(t.boissons),
+    machine: String(t.machine),
+    dealer: String(t.dealer),
+    bricoleur: String(t.bricoleur),
+    pointMarche: point(t.pointMarche, [2.5, 2.5]),
+    gainDealer: typeof t.gainDealer === 'number' && t.gainDealer > 0 ? t.gainDealer : 10,
+    tricheur: String(t.tricheur),
+    clientRare: String(t.clientRare),
+    clientMachine: String(t.clientMachine),
+    avance: typeof t.avance === 'string' ? t.avance : '',
+    passer: { table: point(passer['table'], [6, 1]), boissons: point(passer['boissons'], [10, 10]) },
+    etapes,
+  };
 }

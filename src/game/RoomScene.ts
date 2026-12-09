@@ -242,6 +242,16 @@ export class RoomScene extends Phaser.Scene {
       },
     });
     this.session.onEvents((ev) => this.pendingEvents.push(...ev));
+    // flèches du tutoriel : un point de la salle (cases du décor) → pixels CSS à l'écran, et taille d'une case
+    this.session.projeter = (x, y) => {
+      const cam = this.cameras.main;
+      const canvas = this.game.canvas;
+      if (!canvas) return null;
+      const r = canvas.getBoundingClientRect();
+      const z = (cam.zoom * r.width) / Math.max(1, canvas.width);
+      const w = this.toWorld(x, y);
+      return { x: r.left + (w.x - cam.worldView.x) * z, y: r.top + (w.y - cam.worldView.y) * z, k: T * z };
+    };
     this.setupPointer();
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layoutCamera());
     this.layoutCamera();
@@ -1883,13 +1893,15 @@ export class RoomScene extends Phaser.Scene {
     const vw = cam.width / cam.zoom;
     const vh = cam.height / cam.zoom;
     const hud = 56 * this.cssToWorld; // hauteur du bandeau, en unités du monde
+    // tutoriel : la boîte du Parrain occupe le bas de l'écran, la salle peut remonter au-dessus
+    const bas = this.session.state.tuto && !building ? 84 * this.cssToWorld : 0;
     const p = this.toWorld(this.session.state.player.x, this.session.state.player.y);
     const wantX = building ? this.panX : p.x;
-    const wantY = building ? this.panY : p.y - hud / 2;
+    const wantY = building ? this.panY : p.y - hud / 2 + bas / 2;
     const clamp = (val: number, lo: number, hi: number, view: number) =>
       hi - lo <= view ? (lo + hi) / 2 : Phaser.Math.Clamp(val, lo + view / 2, hi - view / 2);
     const tx = clamp(wantX, minX, maxX, vw);
-    const ty = clamp(wantY, minY - hud, maxY, vh);
+    const ty = clamp(wantY, minY - hud, maxY + bas, vh);
     if (building) {
       this.panX = tx;
       this.panY = ty;

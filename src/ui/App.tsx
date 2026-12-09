@@ -12,6 +12,7 @@ import { useStore } from './hooks.ts';
 import { CarteVisuelle, TraitTile, trierCartes } from './Carte.tsx';
 import { FinScreen } from './Fin.tsx';
 import { DemandeCard, ScenePanel, StatusColumn } from './Lieux.tsx';
+import { Tutoriel } from './Tutoriel.tsx';
 
 export function App({ session }: { session: Session }) {
   useStore(session.version);
@@ -38,6 +39,7 @@ export function App({ session }: { session: Session }) {
       <PopupWindow session={session} />
       <FinScreen session={session} />
       <Toasts session={session} />
+      <Tutoriel session={session} />
       <div class="rotate-hint">
         <div class="rotate-phone">📱</div>
         <p>Tourne ton téléphone</p>
@@ -342,7 +344,7 @@ function Shop({ session }: { session: Session }) {
             </div>
             <div class="buttons">
               <button class={`buy ${can && !(d.max && owned >= d.max) ? '' : 'disabled'}`} onClick={() => session.startPlacing(d.id)} data-testid={`buy-${d.id}`}>
-                {d.max && owned >= d.max ? 'Maximum' : formatMoney(price)}
+                {d.max && owned >= d.max ? 'Maximum' : price === 0 ? 'Offerte' : formatMoney(price)}
               </button>
               {d.categorie !== 'deco' && owned > 0 && (
                 <button
@@ -627,6 +629,11 @@ function Collection({ session }: { session: Session }) {
   // et la pastille du bouton s'éteint.
   const [discovered] = useState(() => session.discovered.get());
   useEffect(() => session.discovered.set([]), [session]);
+  // tutoriel : « ouvre la page Clients », puis « referme-la »
+  useEffect(() => {
+    session.tutoSignal('clients-ouvert');
+    return () => session.tutoSignal('clients-ferme');
+  }, [session]);
   const liste = listerClients(s, c);
   const seenCount = liste.filter((l) => l.vu).length;
   const lieux = compteurParLieu(liste);

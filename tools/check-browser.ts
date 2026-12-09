@@ -50,6 +50,13 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.click('[data-testid=redemarrage-ok]').catch(() => errors.push('[test] bouton du message de redémarrage introuvable'));
   const copie = await page.evaluate(() => localStorage.getItem('cave-a-vegas/sauvegarde-avant-retouches'));
   if (!copie?.includes('123456')) errors.push('[test] l’ancienne partie n’a pas été gardée en copie');
+  // la nouvelle partie commence par le tutoriel (vérifié en entier par npm run tuto) : ici on le met de côté
+  if (!(await page.waitForSelector('[data-testid=tuto]', { timeout: 3000 }).catch(() => null))) errors.push('[test] pas de tutoriel au début d’une nouvelle partie');
+  await page.evaluate(() => {
+    const s = (window as unknown as { __session: { state: { tuto: unknown }; notify(): void } }).__session;
+    s.state.tuto = null;
+    s.notify();
+  });
   await page.waitForTimeout(6000); // ~50 s de jeu accéléré
   await page.screenshot({ path: `${OUT}/${name}-1-debut.png` });
 

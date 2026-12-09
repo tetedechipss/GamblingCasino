@@ -25,6 +25,8 @@ const testSave = import.meta.env.DEV && new URLSearchParams(location.search).has
 const session = new Session(content, testMode ? null : (globalThis.localStorage ?? null), testSave ? TEST_SAVE_KEY : undefined);
 session.startAutosave();
 if (testMode) {
+  // essai d'un client : pas de tutoriel
+  session.state.tuto = null;
   session.state.money = 2000;
   // la cave commence vide : pour cet essai, une table de poker et la table à boissons sont déjà posées
   const st = session.state;

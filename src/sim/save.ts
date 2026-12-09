@@ -4,7 +4,7 @@ import { drawCards, choiceCount } from './cards.ts';
 import { formatMoney } from './format.ts';
 import { center, createGame, doorCell, newEquipment, newMeta, STATE_VERSION } from './game.ts';
 import { buildLayout, canPlace, cellAt, entranceCell, findPlacement, footprintCells, isPatronFree, rotatedSize, type Candidate, type Room } from './grid.ts';
-import type { Client, Content, GameState, PlacedEquipment, StaffMember } from './types.ts';
+import { ETAPES_TUTO, type Client, type Content, type GameState, type PlacedEquipment, type StaffMember } from './types.ts';
 
 export const SAVE_FORMAT = 1;
 const CODE_PREFIX = 'CAVE1:';
@@ -483,6 +483,8 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   20: versSansDos,
   21: versRaretes,
   22: versDealers,
+  // le tutoriel de la cave n'existait pas : une partie déjà commencée n'en a pas
+  23: (s) => ({ ...s, tuto: null }),
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -676,8 +678,27 @@ export function sanitize(s: GameState, c: Content): GameState {
   const l = buildLayout({ venue, zones: out.zones }, c, out.equipment);
   const [px, py] = cellAt(num(out.player?.x, -1), num(out.player?.y, -1));
   if (!out.player || !isPatronFree(l, px, py)) out.player = base.player;
+  out.tuto = sanitizeTuto(s.tuto, venue.numero);
   out.version = STATE_VERSION;
   return out;
+}
+
+/** Tutoriel sauvegardé : on reprend à la même étape (seulement dans la cave ; une étape inconnue = plus de tutoriel). */
+function sanitizeTuto(t: GameState['tuto'], numeroLieu: number): GameState['tuto'] {
+  if (!t || typeof t !== 'object' || numeroLieu !== 1) return null;
+  const etape = Math.floor(num(t.etape, -1));
+  if (etape < 0 || etape >= ETAPES_TUTO.length) return null;
+  return {
+    etape,
+    depart: num(t.depart, 0),
+    fait: t.fait === true,
+    cible: typeof t.cible === 'number' ? t.cible : null,
+    ouvert: t.ouvert === true,
+    repere: num(t.repere, 0),
+    t: Math.max(0, num(t.t, 0)),
+    avance: Math.max(0, num(t.avance, 0)),
+    aparte: typeof t.aparte === 'string' ? t.aparte : null,
+  };
 }
 
 function sanitizeMeta(m: GameState['meta'] | undefined, c: Content): GameState['meta'] {

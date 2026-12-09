@@ -124,6 +124,16 @@ export default function TestMenu({ session }: { session: Session }) {
               <div class="row wrap">
                 <button
                   onClick={() => {
+                    session.resetGame();
+                    session.toast('Test : nouvelle partie, tutoriel depuis le début', 'succes');
+                    close();
+                  }}
+                  data-testid="test-tutoriel"
+                >
+                  Recommencer le tutoriel
+                </button>
+                <button
+                  onClick={() => {
                     for (let i = 0; i < 60; i++) session.state.fileArrivees.push('*');
                     session.toast('60 clients arrivent (test de performance)', 'succes');
                     close();

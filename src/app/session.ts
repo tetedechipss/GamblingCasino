@@ -8,6 +8,7 @@ import { buyNode, demenager, moveStatus, nextVenue, traitOffer } from '../sim/pr
 import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
 import { answerDemande } from '../sim/mecaniques.ts';
 import { lancerMariage, lancerSpectacle } from '../sim/scene.ts';
+import { passerTutoriel, startTutorial, tutoSignal, tutoSuivant } from '../sim/tutoriel.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
 import { Store } from './store.ts';
 import { sfx } from '../game/sfx.ts';
@@ -80,6 +81,11 @@ export class Session {
   ouvrirPaquet = false;
   /** Paquets déjà annoncés par la fenêtre (on n'annonce que les nouveaux). */
   private paquetsVus = 0;
+  /**
+   * Position à l'écran (pixels CSS) d'un point de la salle (cases du décor), et taille d'une case : fourni par l'affichage
+   * (RoomScene), utilisé par les flèches du tutoriel. null tant que le jeu n'est pas prêt.
+   */
+  projeter: ((x: number, y: number) => { x: number; y: number; k: number } | null) | null = null;
   /** Direction du joystick tactile (-1..1). */
   readonly stick = { dx: 0, dy: 0 };
   /** Vitesse du temps (bouton ×1 / ×2 / ×4 ; en dev, ?vitesse=10 pour les tests). */
@@ -187,6 +193,9 @@ export class Session {
         sfx.demande();
       } else if (e.type === 'reponse') {
         this.toast(`${e.titre} : ${e.texte}`, e.bon ? 'succes' : 'info');
+      } else if (e.type === 'tuto') {
+        if (e.quoi === 'etape') sfx.card();
+        else if (e.quoi === 'avance') sfx.coin();
       } else if (e.type === 'fin') {
         this.popup.set(null);
         this.panel.set('none');
@@ -210,6 +219,11 @@ export class Session {
     if (paquets < this.paquetsVus) this.paquetsVus = paquets;
     if (this.popup.get() || this.panel.get() !== 'none' || this.build.get().mode !== 'off' || this.absence.get() || this.redemarrage.get() || this.nouveautes.get()) return;
     const s = this.state;
+    // pendant le tutoriel, c'est le Parrain qui annonce le paquet
+    if (s.tuto) {
+      this.paquetsVus = paquets;
+      return;
+    }
     if (!s.demenagementPropose && moveStatus(s, this.content).ok) {
       s.demenagementPropose = true;
       this.popup.set('demenager');
@@ -630,6 +644,46 @@ export class Session {
     this.notify();
   }
 
+  // ---------- Tutoriel de la cave ----------
+
+  /** Appui sur « Continuer » dans la boîte du Parrain. */
+  tutoContinuer(): void {
+    const ev: SimEvent[] = [];
+    if (tutoSuivant(this.state, this.content, ev)) {
+      this.emit(ev);
+      this.saveNow();
+    }
+    this.notify();
+  }
+
+  /** Le menu Clients s'ouvre ou se ferme (étape « client rare »). */
+  tutoSignal(quoi: 'clients-ouvert' | 'clients-ferme'): void {
+    if (!this.state.tuto) return;
+    const ev: SimEvent[] = [];
+    tutoSignal(this.state, this.content, quoi, ev);
+    this.emit(ev);
+    this.saveNow();
+    this.notify();
+  }
+
+  /** « Passer le tutoriel » (après confirmation) : table de poker et table à boissons posées. */
+  passerTutoriel(): void {
+    const ev: SimEvent[] = [];
+    passerTutoriel(this.state, this.content, ev);
+    this.build.set({ mode: 'off' });
+    this.emit(ev);
+    this.toast('Tutoriel passé : ta table de poker et ta table à boissons sont posées. Bonne chance, patron !', 'succes');
+    this.saveNow();
+    this.notify();
+  }
+
+  /** Nouvelle partie : la cave vide, et le tutoriel du Parrain. */
+  private nouvellePartie(): GameState {
+    const s = G.createGame(this.content, (Date.now() ^ (Math.random() * 1e9)) | 0);
+    startTutorial(s, this.content);
+    return s;
+  }
+
   // ---------- Sauvegarde ----------
 
   private loadOrCreate(): GameState {
@@ -657,7 +711,7 @@ export class Session {
         queueMicrotask(() => this.toast(`Sauvegarde illisible (${r.error}). Nouvelle partie lancée, l'ancienne est mise de côté.`, 'erreur'));
       }
     }
-    return G.createGame(this.content, (Date.now() ^ (Math.random() * 1e9)) | 0);
+    return this.nouvellePartie();
   }
 
   saveNow(): void {
@@ -720,8 +774,9 @@ export class Session {
     this.notify();
   }
 
+  /** Nouvelle partie (Options, menu de test) : la cave vide, avec le tutoriel du Parrain. */
   resetGame(): void {
-    this.state = G.createGame(this.content, (Date.now() ^ (Math.random() * 1e9)) | 0);
+    this.state = this.nouvellePartie();
     this.build.set({ mode: 'off' });
     this.popup.set(null);
     this.paquetsVus = 0;

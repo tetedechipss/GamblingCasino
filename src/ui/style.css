@@ -2088,3 +2088,270 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
     font-size: 16px;
   }
 }
+
+/* ---------- Tutoriel de la cave (Don Pépino) ---------- */
+
+.tuto-boite {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(10px + var(--safe-b));
+  width: min(640px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(30, 14, 18, 0.96);
+  border: 3px solid var(--gold);
+  border-radius: 14px;
+  padding: 6px 10px 6px 6px;
+  box-shadow: 0 4px 0 #0c0810;
+  animation: pop 0.2s ease-out;
+}
+
+.tuto-portrait {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  background-color: #4a2030;
+  background-repeat: no-repeat;
+  background-size: 256px auto;
+  background-position: 0 0;
+  image-rendering: pixelated;
+  border: 2px solid #7a4a3a;
+}
+
+.tuto-texte {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (pointer: fine) {
+  #ui .tuto-texte {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+}
+
+.tuto-nom {
+  display: block;
+  font-size: 13px;
+  color: var(--gold);
+}
+
+.tuto-num {
+  font-weight: normal;
+  font-size: 12px;
+  color: #b8a8c8;
+  margin-left: 4px;
+}
+
+.tuto-dit {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+/* la fin de la phrase est déjà là, invisible : la boîte ne change pas de taille pendant que le texte s'écrit */
+.tuto-reste {
+  visibility: hidden;
+}
+
+.tuto-jauge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #e8d8b8;
+}
+
+.tuto-barre {
+  flex: 1;
+  max-width: 160px;
+  height: 7px;
+  border-radius: 4px;
+  background: #3a2a48;
+  overflow: hidden;
+}
+
+.tuto-barre span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transition: width 0.3s linear;
+}
+
+.tuto-note {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #ffd75e;
+  font-style: italic;
+}
+
+.tuto-boutons,
+.tuto-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+  align-items: center;
+}
+
+.tuto-actions {
+  margin-top: 6px;
+  justify-content: flex-end;
+}
+
+/* « Passer » : discret */
+#ui .tuto-passer {
+  font-size: 12px;
+  color: #b8a8c8;
+  background: transparent;
+  border-color: #5a3a48;
+  box-shadow: none;
+  padding: 4px 8px;
+}
+
+.tuto-suite {
+  font-size: 16px;
+  font-weight: bold;
+  min-width: 56px;
+}
+
+/* flèches et ombre : par-dessus tout, sans jamais gêner les doigts */
+.tuto-couche {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.tuto-ombre {
+  position: absolute;
+  inset: 0;
+  animation: fade 0.3s ease-out;
+}
+
+.tuto-fleche {
+  position: absolute;
+  width: 36px;
+  height: 44px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+}
+
+.tuto-fleche svg {
+  display: block;
+}
+
+/* la pointe de la flèche touche le point (left/top) donné */
+.tuto-fleche.bas {
+  margin: -44px 0 0 -18px;
+  animation: tuto-bas 0.8s ease-in-out infinite;
+}
+
+.tuto-fleche.haut {
+  margin: 0 0 0 -18px;
+  animation: tuto-haut 0.8s ease-in-out infinite;
+}
+
+.tuto-fleche.haut svg {
+  transform: rotate(180deg);
+}
+
+.tuto-fleche.droite {
+  margin: -22px 0 0 -40px;
+  animation: tuto-droite 0.8s ease-in-out infinite;
+}
+
+.tuto-fleche.droite svg {
+  transform: rotate(-90deg);
+}
+
+@keyframes tuto-bas {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes tuto-haut {
+  50% {
+    transform: translateY(10px);
+  }
+}
+
+@keyframes tuto-droite {
+  50% {
+    transform: translateX(-10px);
+  }
+}
+
+.tuto-cercle {
+  position: absolute;
+  border: 3px solid var(--gold);
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(255, 215, 94, 0.8);
+  animation: tuto-pulse 1s ease-in-out infinite;
+}
+
+@keyframes tuto-pulse {
+  50% {
+    transform: scale(1.15);
+    opacity: 0.6;
+  }
+}
+
+/* Téléphone à l'horizontale : la boîte est en bas à gauche, à côté du menu (deux colonnes à droite) */
+@media (max-height: 500px) and (pointer: coarse) {
+  .tuto-boite {
+    left: calc(8px + var(--safe-l));
+    right: calc(186px + var(--safe-r));
+    width: auto;
+    transform: none;
+    bottom: calc(6px + var(--safe-b));
+    gap: 8px;
+    padding: 4px 6px 4px 4px;
+    border-width: 2px;
+  }
+  .tuto-portrait {
+    width: 52px;
+    height: 52px;
+    background-size: 208px auto;
+  }
+  .tuto-dit {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 760px) and (pointer: coarse) {
+  .tuto-boite {
+    right: calc(132px + var(--safe-r));
+  }
+  .tuto-nom {
+    display: none;
+  }
+  .tuto-dit {
+    font-size: 13px;
+  }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .tuto-couche {
+    display: none;
+  }
+}
+
+/* l'élément des menus à toucher : un cadre doré qui clignote (la flèche peut passer sur un bouton voisin) */
+.tuto-cadre {
+  position: absolute;
+  border: 3px solid var(--gold);
+  border-radius: 12px;
+  box-shadow: 0 0 10px rgba(255, 215, 94, 0.8);
+  animation: tuto-clignote 1s ease-in-out infinite;
+}
+
+@keyframes tuto-clignote {
+  50% {
+    opacity: 0.35;
+  }
+}

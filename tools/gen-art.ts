@@ -207,6 +207,10 @@ out(`${A}/characters/fallback.png`, () => drawSingle(fallback));
 const tenues = (JSON.parse(readFileSync(join(root, 'src/content/patron.json'), 'utf8')) as { tenues: { id: string; apparence?: CharSpec }[] }).tenues;
 for (const t of tenues) if (t.apparence) out(`${A}/characters/patron/${t.id}.png`, () => drawSheet(t.apparence!));
 
+// Le Parrain du tutoriel (src/content/tutoriel.json → parrain.apparence) : son portrait dans la boîte de dialogue.
+const parrain = (JSON.parse(readFileSync(join(root, 'src/content/tutoriel.json'), 'utf8')) as { parrain?: { apparence?: CharSpec } }).parrain;
+if (parrain?.apparence) out(`${A}/characters/parrain.png`, () => drawSheet(parrain.apparence!));
+
 // Clients : chaque npc.json qui a une « apparence » (composée dans l'atelier PNJ) donne son sprite.png.
 // Un client avec une image importée n'a pas d'apparence : son image n'est jamais touchée.
 const N = 'src/content/npcs';
