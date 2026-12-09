@@ -190,37 +190,6 @@ export const machineTerroir = (): Pix[] => quatre(terroirFront(), terroirSide(),
 
 // ---------- Décoration ----------
 
-/** Boule à facettes (suspendue). 40×48 : le fil, puis la boule. */
-export function bouleDisco(): Pix {
-  const p = new Pix(40, 48);
-  p.rect(19, 0, 2, 20, hex('#6a6e78'));
-  p.rect(16, 18, 8, 3, hex('#3a3e48'));
-  const cx = 20;
-  const cy = 33;
-  p.ellipse(cx, cy, 13, 13, hex('#7a869a'));
-  for (let y = cy - 13; y <= cy + 13; y++)
-    for (let x = cx - 13; x <= cx + 13; x++) {
-      const dx = x + 0.5 - cx;
-      const dy = y + 0.5 - cy;
-      if (Math.hypot(dx, dy) > 12.6) continue;
-      const col = Math.floor((x + Math.round((dy * dy) / 40) * Math.sign(dx)) / 4);
-      const row = Math.floor(y / 4);
-      if (x % 4 === 0 || y % 4 === 0) continue; // joints
-      const light = ((col * 7 + row * 13) % 5) / 5;
-      const side = (-dx - dy) / 26;
-      p.set(x, y, shade(hex('#b8c4d8'), Math.max(-0.45, Math.min(0.9, side + light * 0.5 - 0.15))));
-    }
-  for (const [x, y, c] of [[14, 29, '#ff8ae8'], [25, 37, '#8af0ff'], [27, 28, '#ffe070'], [15, 40, '#8aff9a']] as const)
-    p.rect(x, y, 3, 3, hex(c));
-  p.outline(OUT);
-  // éclats
-  for (const [x, y] of [[5, 24], [35, 30], [8, 43]] as const) {
-    p.rect(x - 2, y, 5, 1, hex('#ffffff', 200));
-    p.rect(x, y - 2, 1, 5, hex('#ffffff', 200));
-  }
-  return p;
-}
-
 /** Table ronde de kermesse à nappe à carreaux, avec verres et carafe (les chaises sont dessinées à part). 64×64, vue de dessus. */
 export function tableChaises(): Pix {
   const p = new Pix(64, 64);

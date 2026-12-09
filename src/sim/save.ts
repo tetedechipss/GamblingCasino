@@ -173,6 +173,13 @@ const MIRAGE_DORE: Conversion = {
   rembourses: ['machine-terroir', 'machine-coffre', 'plante', 'neon', 'tableau', 'toilettes', 'canape', 'roue-kermesse', 'barbe-a-papa', 'piano', 'sic-bo', 'roue-million'],
 };
 
+/** Retours du créateur sur le lot 3 : rien au plafond, des objets retirés, la chapelle devient une zone de mariage (autre forme). */
+const OBJETS_RETIRES: Conversion[] = [
+  { lieu: 'petite-ville', nom: SALLE_DES_FETES.nom, remplacants: {}, rembourses: ['boule-disco'] },
+  { lieu: 'ville-mafieuse', nom: TREFLE_NOIR.nom, remplacants: {}, rembourses: ['lustre', 'tapis-ours'] },
+  { lieu: 'las-vegas', nom: MIRAGE_DORE.nom, remplacants: {}, rembourses: ['pole-dance', 'tapis-zebre', 'chapelle'] },
+];
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -181,6 +188,7 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   12: convertir(SALLE_DES_FETES),
   13: convertir(TREFLE_NOIR),
   14: convertir(MIRAGE_DORE),
+  15: (s, c) => OBJETS_RETIRES.reduce((etat, k) => convertir(k)(etat, c), s),
 };
 
 export function serialize(s: GameState, now: number): string {

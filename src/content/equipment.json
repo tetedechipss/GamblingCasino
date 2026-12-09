@@ -172,7 +172,7 @@
     "prix": 1500,
     "revenuParPlace": 0,
     "plafond": 0,
-    "forme": ["TTTTTT", "TTTTTT", "TTTTTT", "TTTTTT"],
+    "forme": ["TTTT", "TTTT", "TTTT"],
     "places": [],
     "lieux": ["arriere-salle"],
     "imagesParRotation": ["billard_0.png", "billard_1.png", "billard_0.png", "billard_1.png"],
@@ -332,24 +332,6 @@
     "lieux": ["petite-ville"],
     "imagesParRotation": ["tableau-douteux_0.png", "tableau-douteux_0.png", "tableau-douteux_0.png", "tableau-douteux_0.png"],
     "qualite": 0.25
-  },
-  {
-    "id": "boule-disco",
-    "nom": "Boule disco",
-    "nomCourt": "Boule disco",
-    "description": "Elle date du bal de 1983. Les reflets font tout oublier, surtout l'heure.",
-    "categorie": "deco",
-    "prix": 250,
-    "revenuParPlace": 0,
-    "plafond": 0,
-    "forme": ["TT", "TT"],
-    "places": [],
-    "lieux": ["petite-ville"],
-    "imagesParRotation": ["boule-disco.png", "boule-disco.png", "boule-disco.png", "boule-disco.png"],
-    "couche": "plafond",
-    "max": 2,
-    "lumiere": 1,
-    "aura": {"rayon": 3, "patience": 0.15}
   },
   {
     "id": "barbe-a-papa",
@@ -538,24 +520,6 @@
     "qualite": 0.35
   },
   {
-    "id": "lustre",
-    "nom": "Lustre",
-    "nomCourt": "Lustre",
-    "description": "Cristal et fausses bougies. D'un seul coup, la salle a l'air d'avoir de l'argent.",
-    "categorie": "deco",
-    "prix": 500,
-    "revenuParPlace": 0,
-    "plafond": 0,
-    "forme": ["TT", "TT"],
-    "places": [],
-    "lieux": ["ville-mafieuse"],
-    "imagesParRotation": ["lustre-suspendu.png", "lustre-suspendu.png", "lustre-suspendu.png", "lustre-suspendu.png"],
-    "couche": "plafond",
-    "max": 4,
-    "lumiere": 1,
-    "attractivite": 0.06
-  },
-  {
     "id": "zone-fumeur",
     "nom": "Zone fumeur",
     "nomCourt": "Fumoir",
@@ -590,24 +554,6 @@
     "max": 3,
     "attractivite": 0.03,
     "qualite": 0.08
-  },
-  {
-    "id": "tapis-ours",
-    "nom": "Peau d’ours",
-    "nomCourt": "Peau d’ours",
-    "description": "En synthétique, jure le patron. L'ours n'a pas l'air d'accord.",
-    "categorie": "deco",
-    "prix": 400,
-    "revenuParPlace": 0,
-    "plafond": 0,
-    "forme": ["TTTTTT", "TTTTTT", "TTTTTT", "TTTTTT"],
-    "places": [],
-    "lieux": ["ville-mafieuse"],
-    "image": "tapis-ours.png",
-    "couche": "sol",
-    "max": 3,
-    "attractivite": 0.04,
-    "qualite": 0.1
   },
   {
     "id": "machine-sept",
@@ -816,23 +762,6 @@
     "qualite": 0.8
   },
   {
-    "id": "pole-dance",
-    "nom": "Barre de cabaret",
-    "nomCourt": "Cabaret",
-    "description": "Un numéro de music-hall autour d'une barre dorée : haut-de-forme, boa et grands coups de pied. Personne ne regarde plus sa montre.",
-    "categorie": "deco",
-    "prix": 9000,
-    "revenuParPlace": 0,
-    "plafond": 0,
-    "forme": ["TTTT", "TTTT", "TTTT", "TTTT"],
-    "places": [],
-    "lieux": ["las-vegas"],
-    "imagesParRotation": ["danseuse_0.png", "danseuse_0.png", "danseuse_0.png", "danseuse_0.png"],
-    "animation": {"images": ["danseuse_0.png", "danseuse_1.png", "danseuse_2.png", "danseuse_3.png"], "parSeconde": 2.5},
-    "attractivite": 0.15,
-    "aura": {"rayon": 3, "patience": 0.15}
-  },
-  {
     "id": "fontaine",
     "nom": "Grande fontaine",
     "nomCourt": "Fontaine",
@@ -886,23 +815,6 @@
     "attractivite": 0.05
   },
   {
-    "id": "tapis-zebre",
-    "nom": "Tapis zèbre",
-    "nomCourt": "Zèbre",
-    "description": "Aucun zèbre n'a été consulté. Il est en moquette, bordé de rose.",
-    "categorie": "deco",
-    "prix": 1600,
-    "revenuParPlace": 0,
-    "plafond": 0,
-    "forme": ["TTTTTT", "TTTTTT", "TTTTTT", "TTTTTT"],
-    "places": [],
-    "lieux": ["las-vegas"],
-    "image": "tapis-zebre.png",
-    "couche": "sol",
-    "max": 3,
-    "attractivite": 0.04
-  },
-  {
     "id": "bar",
     "nom": "Comptoir de bar",
     "nomCourt": "Bar",
@@ -919,21 +831,22 @@
     "aura": {"rayon": 3, "patience": 0.2}
   },
   {
-    "id": "chapelle",
-    "nom": "Chapelle de mariage express",
-    "nomCourt": "Chapelle",
-    "description": "Ouverte 24 h/24. On s'y marie en 4 minutes, alliances en plastique offertes. Les jeunes mariés restent jouer pour fêter ça.",
+    "id": "zone-mariage",
+    "nom": "Zone de mariage",
+    "nomCourt": "Mariage",
+    "description": "Un pupitre pour le prêtre, huit chaises et une allée au milieu. On s'y dit oui, puis on retourne jouer pour fêter ça.",
     "categorie": "deco",
     "prix": 15000,
     "revenuParPlace": 0,
     "plafond": 0,
-    "forme": ["TTTT", "TTTT", "TTTT", "TTTT"],
+    "forme": ["AATTAA", "AAAAAA", "TTAATT", "TTAATT", "TTAATT"],
     "places": [],
     "lieux": ["las-vegas"],
-    "imagesParRotation": ["chapelle_0.png", "chapelle_0.png", "chapelle_0.png", "chapelle_0.png"],
+    "imagesParRotation": ["mariage_0.png", "mariage_1.png", "mariage_2.png", "mariage_3.png"],
     "qualite": 1,
     "attractivite": 0.25,
     "lumiere": 1,
-    "aura": {"rayon": 3, "patience": 0.2}
+    "aura": {"rayon": 3, "patience": 0.2},
+    "fond": "mariage_allee.png"
   }
 ]

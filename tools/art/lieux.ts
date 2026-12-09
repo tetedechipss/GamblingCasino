@@ -1,4 +1,4 @@
-// Décor des lieux 3 à 5 et chapelle de mariage (images provisoires, générées par npm run art).
+// Décor des lieux 3 à 5 (images provisoires, générées par npm run art).
 import { Pix, hex, shade } from './pixels.ts';
 
 let seed = 4321;
@@ -7,10 +7,6 @@ function rnd(): number {
   return seed / 2 ** 32;
 }
 const OUT = hex('#140c18');
-
-function groundShadow(p: Pix, cx: number, cy: number, rx: number, ry = 3): void {
-  p.ellipse(cx, cy, rx, ry, [0, 0, 0, 80]);
-}
 
 // ---------- Outils communs ----------
 
@@ -203,35 +199,100 @@ export function disco(): Pix {
   return p;
 }
 
-/** Chapelle de mariage express (décoration 4×4) : petite chapelle blanche, cœur au néon. */
-export function chapelle(): Pix {
-  const p = new Pix(64, 80);
-  groundShadow(p, 32, 74, 30, 5);
-  const white = hex('#f4f0ec');
-  // corps et toit
-  p.rect(8, 34, 48, 40, white);
-  p.rect(8, 34, 3, 40, shade(white, -0.15));
-  for (let k = 0; k < 18; k++) p.rect(8 + k, 34 - k, 48 - 2 * k, 1, hex('#c8a0d0'));
-  // clocher
-  p.rect(28, 4, 8, 14, white);
-  p.rect(31, 0, 2, 5, hex('#e8b84a'));
-  p.rect(29, 2, 6, 1, hex('#e8b84a'));
-  p.ellipse(32, 11, 2, 2, hex('#e8b84a'));
-  // porte et vitraux
-  p.rect(26, 52, 12, 22, hex('#8a4a2a'));
-  p.ellipse(32, 52, 6, 4, hex('#8a4a2a'));
-  p.rect(32, 54, 1, 20, hex('#5a2a1a'));
-  for (const x of [14, 44]) {
-    p.rect(x, 44, 6, 10, hex('#4ab0e8'));
-    p.rect(x, 48, 6, 1, hex('#e84ab8'));
+// ---------- Zone de mariage (lieu 5) : pupitre, huit chaises et une allée ----------
+
+const CHAISE = { bois: hex('#f4f0ea'), ombre: hex('#c4bcb4'), coussin: hex('#c0304a'), ruban: hex('#ff9ac0') };
+
+/** Une chaise blanche, pied avant en (x, y). Elle regarde vers « vers » : 0 = le haut, puis dans le sens des aiguilles. */
+function chaiseMariage(p: Pix, x: number, y: number, vers: number): void {
+  const { bois, ombre, coussin, ruban } = CHAISE;
+  p.ellipse(x, y, 7, 2, [0, 0, 0, 70]);
+  for (const dx of [-5, 4]) p.rect(x + dx, y - 6, 2, 6, ombre);
+  p.rect(x - 6, y - 10, 12, 4, coussin);
+  p.rect(x - 6, y - 7, 12, 1, ombre);
+  if (vers === 0) {
+    // de dos : le dossier cache l'assise, avec son nœud rose
+    p.rect(x - 6, y - 20, 12, 13, bois);
+    p.rect(x - 3, y - 18, 6, 6, ombre);
+    p.rect(x - 6, y - 11, 12, 2, ruban);
+    p.rect(x - 1, y - 12, 2, 4, shade(ruban, -0.25));
+  } else if (vers === 2) {
+    p.rect(x - 6, y - 21, 12, 12, bois);
+    p.rect(x - 4, y - 19, 8, 7, coussin);
+  } else {
+    // de profil : le dossier est du côté opposé à celui où l'on regarde
+    const dos = vers === 1 ? x - 7 : x + 4;
+    p.rect(dos, y - 22, 3, 16, bois);
+    p.rect(dos, y - 12, 3, 2, ruban);
   }
-  // cœur au néon
-  p.ellipse(29, 40, 3, 3, hex('#ff4a8a'));
-  p.ellipse(35, 40, 3, 3, hex('#ff4a8a'));
-  for (let k = 0; k < 5; k++) p.rect(26 + k, 42 + k, 12 - 2 * k, 1, hex('#ff4a8a'));
-  // panneau « 24 h/24 »
-  p.rect(46, 62, 14, 7, hex('#1a1a2a'));
-  p.rect(47, 64, 12, 3, hex('#ffe070'));
+}
+
+/** Le pupitre du prêtre : bois clair, croisillon de fleurs et grand livre ouvert. */
+function pupitre(p: Pix, x: number, y: number, vers: number): void {
+  const bois = hex('#9a5a2a');
+  p.ellipse(x, y, 11, 3, [0, 0, 0, 80]);
+  p.rect(x - 9, y - 3, 18, 3, shade(bois, -0.3));
+  p.rect(x - 6, y - 18, 12, 15, bois);
+  p.rect(x - 6, y - 18, 3, 15, shade(bois, 0.2));
+  p.rect(x - 10, y - 23, 20, 5, shade(bois, 0.12));
+  p.rect(x - 8, y - 27, 16, 5, hex('#fffaf0'));
+  p.rect(x, y - 27, 1, 5, hex('#a89a80'));
+  for (let k = 0; k < 3; k++) {
+    p.rect(x - 6, y - 26 + k * 1.5, 4, 1, hex('#b8ac98'));
+    p.rect(x + 2, y - 26 + k * 1.5, 4, 1, hex('#b8ac98'));
+  }
+  // cœur sur le devant (visible quand le pupitre fait face à la salle)
+  if (vers !== 0) return;
+  p.rect(x - 3, y - 13, 2, 2, hex('#ffd04a'));
+  p.rect(x + 1, y - 13, 2, 2, hex('#ffd04a'));
+  p.rect(x - 3, y - 11, 6, 2, hex('#ffd04a'));
+  p.rect(x - 1, y - 9, 2, 1, hex('#ffd04a'));
+}
+
+/** rot 0 : pupitre au fond, chaises vues de dos ; puis un quart de tour à chaque fois. */
+export function mariage(rot: number): Pix {
+  const [lw, lh] = rot % 2 ? [80, 96] : [96, 80];
+  const p = new Pix(lw, lh + 20);
+  const tourner = (x: number, y: number): [number, number] => {
+    let w = 96;
+    let h = 80;
+    for (let i = 0; i < rot; i++) {
+      [x, y] = [h - y, x];
+      [w, h] = [h, w];
+    }
+    return [Math.round(x), Math.round(y)];
+  };
+  const meubles: { x: number; y: number; autel: boolean }[] = [];
+  const [ax, ay] = tourner(48, 12);
+  meubles.push({ x: ax, y: ay, autel: true });
+  for (const cx of [8, 24, 72, 88])
+    for (const cy of [44, 68]) {
+      const [x, y] = tourner(cx, cy);
+      meubles.push({ x, y, autel: false });
+    }
+  // du fond vers l'avant ; les pieds sont un peu sous le centre de leur place
+  for (const m of meubles.sort((a, b) => a.y - b.y)) {
+    if (m.autel) pupitre(p, m.x, m.y + 16 + 4, rot);
+    else chaiseMariage(p, m.x, m.y + 16 + 8, rot);
+  }
   p.outline(OUT);
+  return p;
+}
+
+/** L'allée rouge semée de pétales, posée au sol (tourne avec la zone). */
+export function mariageAllee(): Pix {
+  const p = new Pix(96, 80);
+  const rouge = hex('#a8243a');
+  const or = hex('#e8c25a');
+  p.rect(30, 2, 36, 16, rouge);
+  p.rect(36, 16, 24, 64, rouge);
+  for (const x of [36, 58]) p.rect(x, 18, 2, 62, or);
+  p.rect(30, 2, 36, 2, or);
+  p.rect(30, 16, 8, 2, or);
+  p.rect(58, 16, 8, 2, or);
+  for (const [x, y] of [[43, 27], [52, 35], [46, 46], [54, 55], [42, 62], [50, 72], [45, 21], [53, 68]] as const) {
+    p.rect(x, y, 2, 2, hex('#ffd8e4'));
+    p.set(x + 2, y + 1, hex('#ff9ac0'));
+  }
   return p;
 }

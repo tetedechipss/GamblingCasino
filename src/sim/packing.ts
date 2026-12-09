@@ -9,7 +9,7 @@ export function packedPlacement(c: Content, room: Room, equipment: readonly Plac
   const def = c.equipment[defId];
   if (!def) return null;
   const l = buildLayout(room, c, equipment);
-  // tapis et lustres : la première place libre à leur étage (ils ne gênent personne)
+  // tapis : la première place libre au sol (ils ne gênent personne)
   if (def.couche) {
     const [w, h] = rotatedSize(def, 0);
     for (let y = 0; y <= l.h - h; y++)
@@ -22,7 +22,7 @@ export function packedPlacement(c: Content, room: Room, equipment: readonly Plac
   const used = (x: number, y: number) => {
     if (x < 0 || y < 0 || x >= l.w || y >= l.h) return true;
     const i = y * l.w + x;
-    return !l.owned[i] || l.blocked[i]! !== 0;
+    return !l.owned[i] || l.blocked[i]! !== 0 || l.allee[i]! !== 0;
   };
   // toutes les places libres avec leur score, puis la vérification complète (chemins) dans l'ordre :
   // même résultat qu'en vérifiant chaque place, mais bien plus rapide dans les grandes salles

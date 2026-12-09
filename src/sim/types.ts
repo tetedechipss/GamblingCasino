@@ -60,10 +60,10 @@ export interface EquipmentDef {
   /** Décoration : effet sur les jeux proches (rayon en cases du décor, 0 = collé). machines : revenu des seules machines. */
   aura?: { rayon: number; patience?: number; revenu?: number; machines?: number };
   /**
-   * Objet qui ne prend pas de place : « sol » (tapis, on marche dessus et on pose des meubles dessus),
-   * « plafond » (lustre, boule à facettes). Il ne compte pas dans le remplissage de la salle.
+   * Objet qui ne prend pas de place : « sol » (tapis, on marche dessus et on pose des meubles dessus).
+   * Il ne compte pas dans le remplissage de la salle.
    */
-  couche?: 'sol' | 'plafond';
+  couche?: 'sol';
   /** Nombre d'exemplaires au plus (objets qui ne prennent pas de place). */
   max?: number;
   /**

@@ -67,7 +67,8 @@ export function rotatePoint(p: Pt, w: number, h: number, rot: Rot): Pt {
   return [x, y];
 }
 
-export type CellKind = 'T' | 'D' | 'P';
+/** A : allée de l'objet — on y marche, mais rien d'autre ne s'y pose. */
+export type CellKind = 'T' | 'D' | 'P' | 'A';
 
 /** Forme et places d'un objet posé en (0, 0), calculées une fois par objet et par rotation (tout se décale ensuite). */
 interface RelShape {
@@ -167,9 +168,10 @@ export interface Layout {
   blocked: Int32Array;
   /** 1 si c'est une place de croupier (le patron peut s'y mettre). */
   dealer: Uint8Array;
-  /** uid du tapis (sol) et de l'objet suspendu (plafond) sur la petite case : ils ne bloquent rien. */
+  /** uid du tapis sur la petite case : il ne bloque rien. */
   sol: Int32Array;
-  plafond: Int32Array;
+  /** uid de l'objet dont l'allée passe ici : on y marche, mais rien ne s'y pose. */
+  allee: Int32Array;
   aisle: Uint8Array;
   entrance: Cell;
   needs: Need[];
@@ -206,12 +208,16 @@ function needsOf(def: EquipmentDef, uid: number, x: number, y: number, rot: Rot)
 
 function stamp(l: Layout, def: EquipmentDef, uid: number, x: number, y: number, rot: Rot): void {
   if (def.couche) {
-    for (const [cx, cy] of footprintCells(def, x, y, rot)) if (inBounds(l, cx, cy)) l[def.couche][cy * l.w + cx] = uid;
+    for (const [cx, cy] of footprintCells(def, x, y, rot)) if (inBounds(l, cx, cy)) l.sol[cy * l.w + cx] = uid;
     return;
   }
   for (const { cell, kind } of shapeCells(def, x, y, rot)) {
     if (!inBounds(l, cell[0], cell[1])) continue;
     const i = cell[1] * l.w + cell[0];
+    if (kind === 'A') {
+      l.allee[i] = uid;
+      continue;
+    }
     l.blocked[i] = uid;
     if (kind === 'D') l.dealer[i] = 1;
   }
@@ -229,7 +235,7 @@ export function buildLayout(room: Room, content: Content, equipment: readonly Pl
     blocked: new Int32Array(w * h),
     dealer: new Uint8Array(w * h),
     sol: new Int32Array(w * h),
-    plafond: new Int32Array(w * h),
+    allee: new Int32Array(w * h),
     aisle: new Uint8Array(w * h),
     entrance: entranceCell(v),
     needs: [],
@@ -307,20 +313,18 @@ export function canPlaceOn(base: Layout, content: Content, cand: Candidate): Pla
   if (!def) return { ok: false, reason: 'Équipement inconnu' };
   const cells = footprintCells(def, cand.x, cand.y, cand.rot);
   for (const [x, y] of cells) if (!isOwned(base, x, y)) return { ok: false, reason: 'Ça dépasse de la salle' };
-  // Tapis et lustres : ni meubles, ni allée, ni accès ne les gênent ; seuls deux tapis (ou deux lustres) ne se superposent pas.
+  // Tapis : ni meubles, ni allée, ni accès ne les gênent ; seuls deux tapis ne se superposent pas.
   if (def.couche) {
-    const layer = base[def.couche];
-    if (cells.some(([x, y]) => layer[y * base.w + x] !== 0))
-      return { ok: false, reason: def.couche === 'sol' ? 'Il y a déjà un tapis ici' : 'Il y a déjà quelque chose au plafond ici' };
+    if (cells.some(([x, y]) => base.sol[y * base.w + x] !== 0)) return { ok: false, reason: 'Il y a déjà un tapis ici' };
     return { ok: true };
   }
   for (const [x, y] of cells) {
     const i = y * base.w + x;
     if (base.aisle[i]) return { ok: false, reason: "Ça tomberait dans l'allée de l'entrée" };
-    if (base.blocked[i]) return { ok: false, reason: 'Ça serait sur un autre équipement' };
+    if (base.blocked[i] || base.allee[i]) return { ok: false, reason: 'Ça serait sur un autre équipement' };
   }
   // On pose l'objet (sur une copie), puis on vérifie que chaque place reste atteignable depuis l'entrée.
-  const l: Layout = { ...base, blocked: base.blocked.slice(), dealer: base.dealer.slice(), needs: base.needs.slice() };
+  const l: Layout = { ...base, blocked: base.blocked.slice(), allee: base.allee.slice(), dealer: base.dealer.slice(), needs: base.needs.slice() };
   const before = l.needs.length;
   stamp(l, def, -1, cand.x, cand.y, cand.rot);
   const reach = reachableFrom(l, l.entrance);

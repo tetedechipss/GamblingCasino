@@ -929,62 +929,62 @@ export function bigTvBack(): Pix {
 
 /** Plateau de billard vu de dessus (couché), sans les pieds. */
 function billiardTop(): Pix {
-  const p = new Pix(96, 64);
+  const p = new Pix(64, 48);
   const wood = hex('#7a3a1a');
   const felt = hex('#17905a');
-  p.rect(2, 2, 92, 60, wood);
-  p.rect(2, 2, 92, 3, shade(wood, 0.25));
-  p.rect(8, 8, 80, 48, shade(felt, -0.28)); // bandes
-  p.rect(11, 11, 74, 42, felt);
+  p.rect(2, 4, 60, 40, wood);
+  p.rect(2, 4, 60, 2, shade(wood, 0.25));
+  p.rect(6, 8, 52, 32, shade(felt, -0.28)); // bandes
+  p.rect(8, 10, 48, 28, felt);
   // repères en nacre sur le bois
-  for (const x of [20, 31, 65, 76]) {
-    p.set(x, 5, hex('#f4f0e6'));
-    p.set(x, 58, hex('#f4f0e6'));
+  for (const x of [14, 22, 42, 50]) {
+    p.set(x, 6, hex('#f4f0e6'));
+    p.set(x, 41, hex('#f4f0e6'));
   }
   // six poches
-  for (const [x, y] of [[9, 9], [48, 8], [87, 9], [9, 55], [48, 56], [87, 55]] as const) {
-    p.ellipse(x, y, 5, 5, hex('#c9a04a'));
-    p.ellipse(x, y, 3.8, 3.8, hex('#08060a'));
+  for (const [x, y] of [[7, 9], [32, 8], [57, 9], [7, 39], [32, 40], [57, 39]] as const) {
+    p.ellipse(x, y, 3.5, 3.5, hex('#c9a04a'));
+    p.ellipse(x, y, 2.6, 2.6, hex('#08060a'));
   }
   // triangle de billes et la blanche
-  const colors = ['#f8d038', '#2a52c8', '#d8303a', '#7a2a90', '#e8681e', '#141418', '#1e7a3a', '#8a2030', '#f8d038', '#2a52c8'];
+  const colors = ['#f8d038', '#2a52c8', '#d8303a', '#7a2a90', '#e8681e', '#141418'];
   let k = 0;
-  for (let col = 0; col < 4; col++)
+  for (let col = 0; col < 3; col++)
     for (let i = 0; i <= col; i++) {
-      const x = 62 + col * 5;
-      const y = 32 - col * 2.8 + i * 5.6;
-      p.ellipse(x, y, 2.8, 2.8, hex(colors[k++ % colors.length]!));
-      p.set(x - 1, y - 1.4, hex('#ffffff'));
+      const x = 42 + col * 4;
+      const y = 24 - col * 2.2 + i * 4.4;
+      p.ellipse(x, y, 2.2, 2.2, hex(colors[k++]!));
+      p.set(x - 1, y - 1, hex('#ffffff'));
     }
-  p.ellipse(28, 32, 2.8, 2.8, hex('#fffdf4'));
+  p.ellipse(19, 24, 2.2, 2.2, hex('#fffdf4'));
   // queue posée en travers
-  p.line(14, 46, 52, 22, hex('#e8c880'));
-  p.line(14, 47, 52, 23, hex('#a8743a'));
-  p.line(51, 22, 54, 20, hex('#f4f0e6'));
-  p.line(14, 46, 22, 41, hex('#3a1a0c'));
-  p.line(14, 47, 22, 42, hex('#3a1a0c'));
+  p.line(10, 34, 34, 17, hex('#e8c880'));
+  p.line(10, 35, 34, 18, hex('#a8743a'));
+  p.line(33, 17, 35, 16, hex('#f4f0e6'));
+  p.line(10, 34, 15, 30, hex('#3a1a0c'));
+  p.line(10, 35, 15, 31, hex('#3a1a0c'));
   return p;
 }
 
 export function billiardH(): Pix {
-  const p = new Pix(96, 76);
+  const p = new Pix(64, 60);
   const leg = hex('#4a200c');
-  for (const x of [5, 82]) p.rect(x, 62, 9, 12, leg);
-  p.rect(2, 62, 92, 5, shade(hex('#7a3a1a'), -0.35));
+  for (const x of [4, 53]) p.rect(x, 44, 7, 12, leg);
+  p.rect(2, 44, 60, 4, shade(hex('#7a3a1a'), -0.35));
   p.blit(billiardTop(), 0, 0);
   p.outline(OUT);
-  under(p, 48, 72, 47, 4);
+  under(p, 32, 55, 31, 3);
   return p;
 }
 
 export function billiardV(): Pix {
-  const p = new Pix(64, 108);
+  const p = new Pix(48, 76);
   const leg = hex('#4a200c');
-  for (const x of [5, 50]) p.rect(x, 93, 9, 13, leg);
-  p.rect(2, 94, 60, 5, shade(hex('#7a3a1a'), -0.35));
+  for (const x of [6, 35]) p.rect(x, 60, 7, 13, leg);
+  p.rect(4, 61, 40, 4, shade(hex('#7a3a1a'), -0.35));
   p.blit(billiardTop().rotated90(), 0, 0);
   p.outline(OUT);
-  under(p, 32, 104, 31, 4);
+  under(p, 24, 72, 22, 3);
   return p;
 }
 

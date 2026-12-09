@@ -402,14 +402,14 @@ export class Session {
     return true;
   }
 
-  /** Objet sur cette petite case : d'abord les meubles, puis ce qui est suspendu, puis les tapis. */
+  /** Objet sur cette petite case : d'abord les meubles, puis les tapis. */
   equipmentAt(cx: number, cy: number): number | null {
     let best: number | null = null;
     let rank = 0;
     for (const e of this.state.equipment) {
       const def = this.content.equipment[e.defId];
       if (!def || !footprintCells(def, e.x, e.y, e.rot).some(([x, y]) => x === cx && y === cy)) continue;
-      const r = !def.couche ? 3 : def.couche === 'plafond' ? 2 : 1;
+      const r = def.couche ? 1 : 2;
       if (r > rank) {
         rank = r;
         best = e.uid;

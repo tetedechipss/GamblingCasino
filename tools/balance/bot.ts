@@ -349,7 +349,7 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
         continue;
       }
       const deco = Object.values(c.equipment)
-        // les tapis et les lustres ne remplissent rien
+        // les tapis ne remplissent rien
         .filter((def) => def.categorie === 'deco' && !def.couche && def.lieux.includes(s.venueId) && (def.aura?.patience ?? 0) >= 0)
         .sort((a, b) => priceOf(s, c, a.id) - priceOf(s, c, b.id));
       for (const def of deco) if (s.money >= priceOf(s, c, def.id) && tryBuy(def.id)) break;

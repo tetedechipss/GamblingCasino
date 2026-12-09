@@ -21,11 +21,8 @@ const STOOL_BASE = 11;
 /** Une personne assise est remontée d'autant pour avoir les cuisses sur le coussin du tabouret. */
 const SIT_RAISE = 3;
 const BASE = import.meta.env.BASE_URL;
-/** Hauteur à laquelle pendent les lustres au-dessus de leur place au sol (pixels). */
-const HANG = 30;
-/** Profondeurs : tapis juste au-dessus du sol ; lustres au-dessus de tout ce qui se tient debout. */
+/** Profondeur des tapis : juste au-dessus du sol. */
 const DEPTH_RUG = 0.4;
-const DEPTH_HANGING = 8000;
 const PLAYER_SPEED = 3.6; // cases par seconde
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 /** Cases visibles en hauteur si le lieu ne dit rien (venues.json → camera.casesVisibles ; plus petit = plus zoomé). */
@@ -110,9 +107,6 @@ interface EqView {
   mat: Phaser.GameObjects.Image | null;
   /** Image au sol sous l'objet (coin fumeur). */
   floor: Phaser.GameObjects.Image | null;
-  /** Halo de lumière et reflets d'un objet suspendu. */
-  halo: Phaser.GameObjects.Image | null;
-  sparks: Phaser.GameObjects.Arc[];
   sig: string;
 }
 
@@ -391,9 +385,6 @@ export class RoomScene extends Phaser.Scene {
     const top = this.oy + b.y * S;
     if (def.couche === 'sol') {
       img.setOrigin(0.5, 0.5).setPosition(left + (b.w * S) / 2, top + (b.h * S) / 2).setDepth(DEPTH_RUG);
-    } else if (def.couche === 'plafond') {
-      img.setAngle(0).setOrigin(0.5, 1).setPosition(left + (b.w * S) / 2, top + (b.h * S) / 2 - HANG);
-      img.setDepth(DEPTH_HANGING);
     } else if (def.imagesParRotation || def.animation) {
       img.setOrigin(0.5, 1).setPosition(left + (b.w * S) / 2, top + b.h * S + 4);
       img.setDepth(top + b.h * S);
@@ -489,8 +480,7 @@ export class RoomScene extends Phaser.Scene {
       if (b.mode === 'select') {
         // toucher un objet le prend tout de suite : on peut le faire glisser sans lâcher
         const [cx, cy] = this.toCell(p.worldX, p.worldY);
-        const hanging = this.hangingAt(p.worldX, p.worldY);
-        if (hanging !== null ? this.session.grabUid(hanging) : this.session.grab(cx, cy)) {
+        if (this.session.grab(cx, cy)) {
           dragGhost = true;
           const nb = this.session.build.get();
           if (nb.mode === 'place') grabbed = { x: nb.x, y: nb.y, cx, cy };
@@ -533,15 +523,6 @@ export class RoomScene extends Phaser.Scene {
       dragGhost = false;
       panning = false;
     });
-  }
-
-  /** Objet suspendu dont l'image (au-dessus de sa place au sol) est sous le doigt. */
-  private hangingAt(wx: number, wy: number): number | null {
-    for (const e of this.session.state.equipment) {
-      const v = this.eqs.get(e.uid);
-      if (this.session.content.equipment[e.defId]?.couche === 'plafond' && v?.sprite.getBounds().contains(wx, wy)) return e.uid;
-    }
-    return null;
   }
 
   // ---------- Boucle ----------
@@ -598,11 +579,6 @@ export class RoomScene extends Phaser.Scene {
           sprite: this.add.image(0, 0, '__DEFAULT'),
           pile: this.add.image(0, 0, 'pile_1').setVisible(false),
           floor: def.fond ? this.add.image(0, 0, `eq:${def.fond}`).setDepth(DEPTH_RUG + 0.05) : null,
-          halo:
-            def.couche === 'plafond'
-              ? this.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(0.75, 0.5).setAlpha(0.35).setDepth(DEPTH_RUG + 0.1)
-              : null,
-          sparks: [],
           full: this.makeText('PLEIN !', 10, '#ff5a5a').setOrigin(0.5, 1).setVisible(false),
           noDealer: this.makeText('Pas de croupier !', 11, '#ffb84a').setOrigin(0.5, 1).setVisible(false),
           broken: this.add.image(0, 0, 'panne').setOrigin(0.5, 1).setVisible(false).setDepth(9450),
@@ -622,7 +598,6 @@ export class RoomScene extends Phaser.Scene {
         const mx = this.ox + (body.x + body.w / 2) * S;
         const my = this.oy + (body.y + body.h / 2) * S;
         v.floor?.setPosition(mx, my).setAngle(e.rot * 90);
-        v.halo?.setPosition(mx, my);
         // un tabouret sous chaque place, au bord du meuble (chaises en plus comprises)
         const n = def.debout ? 0 : seats.length;
         while (v.stools.length < n) v.stools.push(this.add.image(0, 0, stool).setOrigin(0.5, 1));
@@ -648,15 +623,13 @@ export class RoomScene extends Phaser.Scene {
       }
       const moving = b.mode === 'place' && b.movingUid === e.uid;
       const selected = b.mode === 'select' && b.selectedUid === e.uid;
-      // en aménagement, les lustres deviennent transparents pour voir ce qu'il y a dessous
-      const a = moving ? 0.25 : def.couche === 'plafond' && b.mode !== 'off' ? 0.7 : 1;
+      const a = moving ? 0.25 : 1;
       v.sprite.setAlpha(a);
       v.floor?.setAlpha(a);
       if (def.animation) {
         const frames = def.animation.images;
         v.sprite.setTexture(`eq:${frames[Math.floor((this.time.now / 1000) * def.animation.parSeconde + e.uid) % frames.length]}`);
       }
-      if (def.couche === 'plafond') this.hangingFx(v, def, e);
       for (const st of v.stools) st.setAlpha(a);
       v.dealerStool?.setAlpha(a);
       const flash = this.flash.get(e.uid) ?? 0;
@@ -695,29 +668,11 @@ export class RoomScene extends Phaser.Scene {
         v.noDealer.destroy();
         v.broken.destroy();
         v.floor?.destroy();
-        v.halo?.destroy();
-        for (const p of v.sparks) p.destroy();
         v.mat?.destroy();
         v.dealerStool?.destroy();
         for (const st of v.stools) st.destroy();
         this.eqs.delete(uid);
       }
-  }
-
-  /** Une boule à facettes promène des reflets de couleur au sol ; un lustre scintille doucement. */
-  private hangingFx(v: EqView, def: EquipmentDef, e: PlacedEquipment): void {
-    const t = this.time.now / 1000;
-    v.halo?.setAlpha(0.3 + Math.sin(t * 2 + e.uid) * 0.06);
-    if (!def.aura?.patience) return;
-    const colors = [0xff5ad8, 0x5ae8ff, 0xffe066, 0x7aff8a, 0xff8a5a, 0xb07aff];
-    while (v.sparks.length < colors.length)
-      v.sparks.push(this.add.circle(0, 0, 2.5, colors[v.sparks.length]!, 0.65).setDepth(DEPTH_RUG + 0.2).setBlendMode(Phaser.BlendModes.ADD));
-    const { x, y } = v.halo!;
-    v.sparks.forEach((p, i) => {
-      const a = t * 0.9 + (i * Math.PI) / 3;
-      const r = 20 + (i % 3) * 11;
-      p.setPosition(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.55);
-    });
   }
 
   private updatePile(v: EqView, e: PlacedEquipment, def: EquipmentDef): void {
@@ -1552,12 +1507,6 @@ export class RoomScene extends Phaser.Scene {
     for (const e of s.state.equipment) {
       const def = s.content.equipment[e.defId];
       if (!def || (b.mode === 'place' && b.movingUid === e.uid)) continue;
-      if (def.couche === 'plafond' && !(b.mode === 'select' && b.selectedUid === e.uid)) {
-        // la place au sol d'un lustre, et le fil jusqu'à lui
-        const r = rectOf(def, e);
-        g.lineStyle(1, 0x8ad8ff, 0.5);
-        g.strokeRect(this.ox + r.x0 * S, this.oy + r.y0 * S, (r.x1 - r.x0 + 1) * S, (r.y1 - r.y0 + 1) * S);
-      }
       if (b.mode === 'select' && b.selectedUid === e.uid) {
         g.lineStyle(2, 0xffe066, 1);
         for (const { cell } of shapeCells(def, e.x, e.y, e.rot)) g.strokeRect(this.ox + cell[0] * S, this.oy + cell[1] * S, S, S);
@@ -1582,7 +1531,7 @@ export class RoomScene extends Phaser.Scene {
     }
     const color = b.check.ok ? 0x3ad870 : 0xff4a4a;
     for (const { cell, kind } of shapeCells(def, b.x, b.y, b.rot)) {
-      g.fillStyle(color, kind === 'T' ? 0.35 : 0.2);
+      g.fillStyle(color, kind === 'T' ? 0.35 : kind === 'A' ? 0.12 : 0.2);
       g.fillRect(this.ox + cell[0] * S, this.oy + cell[1] * S, S, S);
       if (kind === 'D') {
         g.lineStyle(2, color, 0.9);

@@ -258,35 +258,6 @@ export function peintureClasse(): Pix {
   return done(p, 16, 53, 12);
 }
 
-/** Lustre en cristal à bougies (suspendu). */
-export function lustre(): Pix {
-  const p = new Pix(48, 48);
-  const brass = hex('#c99a30');
-  p.rect(23, 0, 2, 14, brass);
-  for (let y = 2; y < 12; y += 4) p.rect(22, y, 4, 2, shade(brass, 0.3));
-  p.ellipse(24, 17, 4, 5, brass);
-  // bras et bougies
-  for (const [x, y] of [[6, 22], [14, 27], [34, 27], [42, 22]] as const) {
-    p.line(24, 20, x + (x < 24 ? 4 : -4), y + 6, brass);
-    p.line(x + (x < 24 ? 4 : -4), y + 6, x, y + 1, brass);
-    p.ellipse(x, y + 1, 3.5, 1.5, brass);
-    p.rect(x - 1, y - 6, 3, 7, hex('#f8f2e0'));
-    p.ellipse(x + 0.5, y - 8, 1.8, 2.8, hex('#ffc84a'));
-    p.set(x, y - 8, hex('#fff6c8'));
-  }
-  p.rect(23, 20, 2, 12, brass);
-  p.ellipse(24, 33, 6, 2.5, brass);
-  p.outline(OUT);
-  // pampilles de cristal
-  const crystal = hex('#cfeaff');
-  for (const [x, y, n] of [[6, 25, 5], [10, 28, 3], [14, 30, 6], [19, 35, 5], [24, 36, 9], [29, 35, 5], [34, 30, 6], [38, 28, 3], [42, 25, 5]] as const) {
-    p.rect(x, y, 1, n, crystal);
-    p.rect(x - 1, y + n, 3, 2, crystal);
-    p.set(x, y + n, hex('#ffffff'));
-  }
-  return p;
-}
-
 /** Le coin fumeur : cendrier sur pied, paravent et panneau. `w` × `h` en pixels (sol compris). */
 function smokingCorner(w: number, h: number): Pix {
   const p = new Pix(w, h + 8);
@@ -365,33 +336,5 @@ export function tapisBordeaux(): Pix {
     diamond(x, 32, 2, hex('#e8d8b0'));
   }
   for (const [x, y] of [[22, 18], [106, 18], [22, 46], [106, 46], [48, 18], [80, 18], [48, 46], [80, 46]] as const) diamond(x, y, 3, hex('#e0b448'));
-  return p;
-}
-
-/** Peau d'ours (96×64) : la tête à gauche, les quatre pattes écartées. */
-export function tapisOurs(): Pix {
-  const p = new Pix(96, 64);
-  const fur = hex('#8a5a30');
-  const dark = shade(fur, -0.3);
-  // pattes
-  for (const [x, y] of [[26, 9], [80, 9], [26, 55], [80, 55]] as const) {
-    p.ellipse(x, y, 10, 7, fur);
-    p.line(x, y, 52, 32, fur);
-    for (let k = -3; k <= 3; k++) p.line(x + k, y, 52 + k * 2, 32, fur);
-    for (const dx of [-5, 0, 5]) p.rect(x + dx - 1, y + (y < 32 ? -6 : 5), 2, 2, hex('#f4ecd8'));
-  }
-  p.ellipse(55, 32, 29, 19, fur);
-  p.ellipse(55, 32, 20, 12, shade(fur, 0.14));
-  p.ellipse(85, 32, 6, 4, fur); // petite queue
-  for (let x = 40; x < 76; x += 5) for (let y = 22; y < 44; y += 6) p.set(x + (y % 5), y, dark);
-  // tête avec oreilles, yeux et museau
-  p.ellipse(20, 22, 5, 5, dark);
-  p.ellipse(20, 42, 5, 5, dark);
-  p.ellipse(19, 32, 13, 12, fur);
-  p.ellipse(8, 32, 7, 6, hex('#c89a6a'));
-  p.ellipse(4, 32, 2.5, 3, NOIR);
-  p.rect(14, 27, 3, 3, NOIR);
-  p.rect(14, 35, 3, 3, NOIR);
-  p.outline(OUT);
   return p;
 }

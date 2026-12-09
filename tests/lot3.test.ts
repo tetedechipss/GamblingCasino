@@ -1,8 +1,8 @@
 // Retouches, lot 3 : les objets des lieux 3 à 5. Clients assis à toutes les tables et dans tous les sens, pauses
-// (tables et chaises, coin fumeur), tapis et lustres qui ne bloquent rien, et sauvegardes converties.
+// (tables et chaises, coin fumeur), tapis qui ne bloquent rien, et sauvegardes converties.
 import { describe, expect, it } from 'vitest';
 import { advance, buy, createGame, newEquipment, roomOf, seatSpot, spawnClient, startPause, STATE_VERSION, step, venueOf } from '../src/sim/game.ts';
-import { buildLayout, canPlace } from '../src/sim/grid.ts';
+import { buildLayout, canPlace, isWalkable } from '../src/sim/grid.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
 import type { Client, Content, GameState, PlacedEquipment, Rot, SimEvent } from '../src/sim/types.ts';
 import { vraiContenu as c } from './helpers.ts';
@@ -122,15 +122,15 @@ describe('pauses : tables et chaises, coin fumeur', () => {
     });
 });
 
-describe('tapis et lustres : on marche dessus, on pose des meubles dessous', () => {
+describe('tapis : on marche dessus, on pose des meubles dessus', () => {
   for (const lieu of LIEUX)
     for (const def of du(lieu).filter((d) => d.couche))
       it(`${lieu} : ${def.id}`, () => {
         const s = salle(lieu);
         const e = poser(s, def.id, 0);
-        // rien n'est bouché : on marche dessus ou dessous
+        // rien n'est bouché : on marche dessus
         expect(buildLayout(roomOf(s, c), c, s.equipment).blocked.every((v) => v === 0)).toBe(true);
-        // un meuble peut se poser au même endroit, et un lustre ou tapis sous ou sur un meuble
+        // un meuble peut se poser au même endroit, et un tapis sous un meuble
         const machine = du(lieu).find((d) => d.categorie === 'machine')!;
         expect(canPlace(c, roomOf(s, c), s.equipment, { defId: machine.id, x: e.x, y: e.y, rot: 0 }).ok).toBe(true);
         // pas deux fois la même couche au même endroit
@@ -141,12 +141,12 @@ describe('tapis et lustres : on marche dessus, on pose des meubles dessous', () 
       });
 
   it('le nombre est limité', () => {
-    const s = salle('petite-ville');
-    const max = c.equipment['boule-disco']!.max!;
+    const s = salle('las-vegas');
+    const max = c.equipment['tapis-rouge']!.max!;
     const room = () => roomOf(s, c);
     let achetees = 0;
-    for (let x = 0; x < 40 && achetees <= max; x += 2) {
-      const cand = { defId: 'boule-disco', x, y: 4, rot: 0 as const };
+    for (let k = 0; k < 400 && achetees <= max; k++) {
+      const cand = { defId: 'tapis-rouge', x: (k % 20) * 2, y: Math.floor(k / 20) * 2, rot: 0 as const };
       if (!canPlace(c, room(), s.equipment, cand).ok) continue;
       if (buy(s, c, cand).ok) achetees++;
       else break;
@@ -200,5 +200,41 @@ describe('sauvegardes d’avant le lot 3', () => {
     const r = charger(ancienne('petite-ville', [['blackjack', 0], ['craps', 100]]));
     advance(r.state, c, 120);
     expect(r.state.stats.totalEarned).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('zone de mariage et objets retirés', () => {
+  it('on marche dans l’allée, mais rien ne s’y pose', () => {
+    for (const rot of [0, 1, 2, 3] as const) {
+      const s = salle('las-vegas');
+      poser(s, 'zone-mariage', rot);
+      const l = buildLayout(roomOf(s, c), c, s.equipment);
+      const allee = [...l.allee.keys()].filter((i) => l.allee[i]);
+      expect(allee.length).toBe(16);
+      for (const i of allee) expect(isWalkable(l, i % l.w, Math.floor(i / l.w))).toBe(true);
+      const i = allee[0]!;
+      const tabouret = { defId: 'machine-sept', x: i % l.w, y: Math.floor(i / l.w), rot: 0 as const };
+      expect(canPlace(c, roomOf(s, c), s.equipment, tabouret).ok).toBe(false);
+    }
+  });
+
+  it('une partie en version 15 est remboursée en entier', () => {
+    const cas: [string, string[]][] = [
+      ['petite-ville', ['boule-disco']],
+      ['ville-mafieuse', ['lustre', 'tapis-ours']],
+      ['las-vegas', ['pole-dance', 'tapis-zebre', 'chapelle']],
+    ];
+    for (const [lieu, retires] of cas) {
+      const s = createGame(c, 7, lieu);
+      const garde = s.equipment.length;
+      s.money = 1000;
+      retires.forEach((defId, k) => s.equipment.push({ ...s.equipment[0]!, uid: 900 + k, defId, prixPaye: 500, pile: 0, level: 1 }));
+      const r = deserialize(serialize({ ...s, version: 15 }, 0), c);
+      if (!r.ok) throw new Error(r.error);
+      expect(r.state.version).toBe(STATE_VERSION);
+      expect(r.state.money).toBe(1000 + 500 * retires.length);
+      expect(r.state.equipment.length).toBe(garde);
+      expect(r.notice).toContain('remboursés');
+    }
   });
 });

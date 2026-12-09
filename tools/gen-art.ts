@@ -70,7 +70,6 @@ out(`${A}/tiles/lustre.png`, L.lustre);
 for (const v of [0, 1, 2]) out(`${A}/tiles/vegas_floor_${v}.png`, () => L.vegasFloor(v));
 out(`${A}/tiles/vegas_wall.png`, L.vegasWall);
 out(`${A}/tiles/disco.png`, L.disco);
-out(`${A}/equipment/chapelle_0.png`, L.chapelle);
 
 // Lieux 1 et 2 : décor de la cave, puis les objets propres à chaque lieu
 for (const v of [0, 1, 2, 3, 4]) out(`${A}/tiles/cave_floor_${v}.png`, () => C.caveFloor(v));
@@ -90,6 +89,8 @@ outSet('flipper', () => [C.pinballFront(), C.pinballSide(), C.pinballBack(), C.m
 outSet('vieille-tele', () => [C.oldTvFront(), C.oldTvSide(), C.oldTvBack(), C.mirror(C.oldTvSide())]);
 outSet('tele-moderne', () => [C.bigTvFront(), C.bigTvSide(), C.bigTvBack(), C.mirror(C.bigTvSide())]);
 out(`${A}/equipment/radio_0.png`, C.radio);
+for (const r of [0, 1, 2, 3]) out(`${A}/equipment/mariage_${r}.png`, () => L.mariage(r));
+out(`${A}/equipment/mariage_allee.png`, L.mariageAllee);
 out(`${A}/equipment/billard_0.png`, C.billiardH);
 out(`${A}/equipment/billard_1.png`, C.billiardV);
 out(`${A}/equipment/vieux-canape_0.png`, C.oldSofaFront);
@@ -103,7 +104,6 @@ out(`${A}/equipment/roulette-fetes.png`, () => T.roulette(T.FETES));
 out(`${A}/equipment/poker-fetes.png`, () => T.poker(T.FETES));
 outSet('machine-tombola', F.machineTombola);
 outSet('machine-terroir', F.machineTerroir);
-out(`${A}/equipment/boule-disco.png`, F.bouleDisco);
 out(`${A}/equipment/tables-chaises.png`, F.tableChaises);
 out(`${A}/equipment/pots-fleurs_0.png`, F.potsFleurs);
 out(`${A}/equipment/barbe-a-papa_0.png`, F.barbeAPapa);
@@ -119,12 +119,10 @@ outSet('machine-borsalino', M.machineBorsalino);
 outSet('machine-coffre', M.machineCoffre);
 outSet('machine-dolce', M.machineDolce);
 out(`${A}/equipment/peinture-classe_0.png`, M.peintureClasse);
-out(`${A}/equipment/lustre-suspendu.png`, M.lustre);
 out(`${A}/equipment/coin-fumeur-h.png`, M.coinFumeurH);
 out(`${A}/equipment/coin-fumeur-v.png`, M.coinFumeurV);
 out(`${A}/equipment/coin-fumeur-sol.png`, M.coinFumeurSol);
 out(`${A}/equipment/tapis-bordeaux.png`, M.tapisBordeaux);
-out(`${A}/equipment/tapis-ours.png`, M.tapisOurs);
 
 // Lieu 5 : le Mirage Doré
 out(`${A}/equipment/fauteuil-vegas.png`, T.fauteuilVegas);
@@ -139,11 +137,9 @@ outSet('machine-gratte-ciel', V.machineGratteCiel);
 outSet('machine-pharaon', V.machinePharaon);
 out(`${A}/equipment/statue_0.png`, V.statue);
 out(`${A}/equipment/bonsai_0.png`, V.bonsai);
-for (const f of [0, 1, 2, 3]) out(`${A}/equipment/danseuse_${f}.png`, () => V.danseuse(f));
 for (const f of [0, 1, 2, 3]) out(`${A}/equipment/fontaine-marbre_${f}.png`, () => V.fontaine(f));
 out(`${A}/equipment/tapis-rouge.png`, V.tapisRouge);
 out(`${A}/equipment/tapis-etoile.png`, V.tapisEtoile);
-out(`${A}/equipment/tapis-zebre.png`, V.tapisZebre);
 
 // Argent
 out(`${A}/fx/coin.png`, P.coin);

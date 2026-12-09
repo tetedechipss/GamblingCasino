@@ -290,3 +290,12 @@ Un commit par lieu. Chiffres de départ : l'équilibrage fin viendra au lot 7.
 - [x] Remplissage (`node tools/remplissage.ts`) : au mieux 65 à 71 % dans les lieux 3 à 5 : le seuil de 60 % reste atteignable.
 - [x] **Rythme** (joueur automatique, 8 parties) : les nouveaux objets rapportent plus, le voyage tombait de 8 h 32 à 6 h 29. Compensé comme au lot 2 : bail de la ville mafieuse 16 M → **45 M$**, de Las Vegas 140 M → **320 M$**, fin du voyage à **3 milliards** gagnés à Las Vegas (1,5 avant). Mesure après : salle des fêtes 108 min (120 avant), ville mafieuse 108 min (99), fin du voyage 8 h 57. Réglage fin au lot 7.
 - Les tests de mécanique utilisent maintenant des objets figés (`tests/objets-essai.json`) : changer le catalogue ne les casse plus.
+
+## Retours du créateur après le lot 3 (remplacent ce qui précède)
+
+- [x] **Rien au plafond** : lustre et boule disco retirés, ainsi que le code des objets suspendus. Les petites lampes dessinées sur le mur du fond (décor du lieu) restent.
+- [x] Retirés aussi : peau d'ours, tapis zèbre, barre de cabaret et sa danseuse.
+- [x] **Billard** plus petit (4 × 3 petites cases au lieu de 6 × 4).
+- [x] La chapelle est remplacée par la **zone de mariage** : pupitre, deux carrés de 4 chaises, allée au milieu où l'on marche (lettre `A` dans `forme`). La cérémonie elle-même reste au lot 5.
+- [x] Sauvegardes : version 16, les objets retirés (et la chapelle) sont remboursés en entier.
+- À revoir avant le lot 5 : RETOUCHES.md prévoit des danseuses de cabaret sur la scène, alors que le créateur juge une danseuse trop difficile à bien dessiner.

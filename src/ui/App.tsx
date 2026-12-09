@@ -291,7 +291,6 @@ function Shop({ session }: { session: Session }) {
                     {d.pause?.type === 'boire' && ' · des clients viennent s’y asseoir pour boire un verre'}
                     {d.pause?.type === 'fumer' && ' · certains clients viennent y fumer'}
                     {d.couche === 'sol' && ' · on marche dessus, et on peut poser des meubles dessus'}
-                    {d.couche === 'plafond' && ' · suspendu : ne prend pas de place'}
                     {d.lumiere ? ' · éclaire la salle' : ''}
                     {d.max ? ` · ${owned} / ${d.max} au plus` : owned > 0 && <> · possédé : {owned}</>}
                   </p>

@@ -216,9 +216,9 @@ export function prepareEquipment(d: EquipmentDef): EquipmentDef {
     throw new Error(`${where} : « forme » doit être une liste de lignes, par exemple ["TT", "PP"].`);
   const w = forme[0]!.length;
   if (forme.some((r) => r.length !== w)) throw new Error(`${where} : toutes les lignes de « forme » doivent avoir la même longueur.`);
-  const bad = forme.join('').replace(/[TDP.]/g, '');
+  const bad = forme.join('').replace(/[TDPA.]/g, '');
   const deco = d.categorie === 'deco';
-  if (bad) throw new Error(`${where} : lettre inconnue « ${bad[0]} » dans la forme (T = meuble, D = croupier, P = tabouret, . = libre).`);
+  if (bad) throw new Error(`${where} : lettre inconnue « ${bad[0]} » dans la forme (T = meuble, D = croupier, P = tabouret, A = allée de l\'objet, . = libre).`);
   if (!forme.join('').includes('T')) throw new Error(`${where} : la forme doit contenir au moins un T (le meuble).`);
   const hasD = forme.join('').includes('D');
   if (hasD !== !!d.croupier) throw new Error(`${where} : une table avec une case D doit avoir « croupier », et inversement.`);
