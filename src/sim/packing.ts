@@ -1,4 +1,4 @@
-import { buildLayout, canPlaceOn, footprintCells, rotatedSize, type Candidate, type Room } from './grid.ts';
+import { buildLayout, canPlaceOn, footprintCells, rotatedSize, rotationPermise, type Candidate, type Room } from './grid.ts';
 import type { Content, PlacedEquipment, Rot } from './types.ts';
 
 /**
@@ -27,7 +27,7 @@ export function packedPlacement(c: Content, room: Room, equipment: readonly Plac
   // toutes les places libres avec leur score, puis la vérification complète (chemins) dans l'ordre :
   // même résultat qu'en vérifiant chaque place, mais bien plus rapide dans les grandes salles
   const list: { cand: Candidate; score: number; order: number }[] = [];
-  for (const rot of [0, 1, 2, 3] as Rot[]) {
+  for (const rot of ([0, 1, 2, 3] as Rot[]).filter((r) => rotationPermise(def, r))) {
     const [w, h] = rotatedSize(def, rot);
     for (let y = 0; y <= l.h - h; y++)
       for (let x = 0; x <= l.w - w; x++) {

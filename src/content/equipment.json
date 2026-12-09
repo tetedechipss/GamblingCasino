@@ -918,6 +918,7 @@
     "mur": true,
     "qualite": 0.2,
     "attractivite": 0.05,
+    "sansDos": true,
     "scene": {"spectacles": ["apprenti-magicien"], "style": "estrade"}
   },
   {
@@ -937,6 +938,7 @@
     "mur": true,
     "qualite": 0.3,
     "attractivite": 0.08,
+    "sansDos": true,
     "scene": {"spectacles": ["chanteur", "magicien"], "style": "rideau"}
   },
   {
@@ -956,6 +958,7 @@
     "mur": true,
     "qualite": 0.5,
     "attractivite": 0.1,
+    "sansDos": true,
     "scene": {"spectacles": ["rockstar", "grand-magicien", "danseuses"], "style": "vegas"}
   },
   {
@@ -976,6 +979,8 @@
     "lumiere": 1,
     "aura": {"rayon": 3, "patience": 0.2},
     "fond": "mariage_allee.png",
+    "sansDos": true,
+    "vignette": "mariage_vignette.png",
     "imagesChaise": ["mariage_chaise_0.png", "mariage_chaise_1.png", "mariage_chaise_2.png", "mariage_chaise_3.png"],
     "max": 1,
     "mariage": true

@@ -205,7 +205,8 @@ describe('sauvegardes d’avant le lot 3', () => {
 
 describe('zone de mariage et objets retirés', () => {
   it('on marche dans l’allée, mais rien ne s’y pose', () => {
-    for (const rot of [0, 1, 2, 3] as const) {
+    // (jamais dos à la salle : pas de rotation 2)
+    for (const rot of [0, 1, 3] as const) {
       const s = salle('las-vegas');
       poser(s, 'zone-mariage', rot);
       const l = buildLayout(roomOf(s, c), c, s.equipment);

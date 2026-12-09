@@ -171,7 +171,7 @@ const BASE = import.meta.env.BASE_URL;
 
 /** Image de l'objet telle qu'elle apparaît dans la salle. */
 function EquipmentThumb({ def }: { def: EquipmentDef }) {
-  const file = def.animation?.images[0] ?? def.imagesParRotation?.[0] ?? def.image;
+  const file = def.vignette ?? def.animation?.images[0] ?? def.imagesParRotation?.[0] ?? def.image;
   return <div class="thumb">{file && <img src={`${BASE}assets/equipment/${file}`} alt="" draggable={false} />}</div>;
 }
 
@@ -808,7 +808,7 @@ function Illustration({ session, code, small = false }: { session: Session; code
   let perso = false;
   if (kind === 'jeu') {
     const d = c.equipment[id];
-    const f = d && (d.imagesParRotation?.[0] ?? d.image);
+    const f = d && (d.vignette ?? d.imagesParRotation?.[0] ?? d.image);
     if (f) src = `${BASE}assets/equipment/${f}`;
   } else if (kind === 'perso') {
     const d = c.staff[id];

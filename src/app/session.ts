@@ -1,6 +1,6 @@
 // La partie en cours : relie la simulation, la sauvegarde, l'affichage Phaser et les menus.
 import * as G from '../sim/game.ts';
-import { canPlace, cellAt, findPlacement, footprintCells, rotatedSize, type Candidate, type PlacementCheck } from '../sim/grid.ts';
+import { canPlace, cellAt, findPlacement, footprintCells, rotatedSize, rotationSuivante, type Candidate, type PlacementCheck } from '../sim/grid.ts';
 import { formatMoney } from '../sim/format.ts';
 import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
 import { chooseCard } from '../sim/cards.ts';
@@ -337,7 +337,7 @@ export class Session {
     if (b.mode !== 'place') return;
     const def = this.content.equipment[b.defId]!;
     const [w0, h0] = rotatedSize(def, b.rot);
-    const rot = ((b.rot + 1) % 4) as Rot;
+    const rot = rotationSuivante(def, b.rot);
     const [w1, h1] = rotatedSize(def, rot);
     // garde le même centre
     const x = Math.round(b.x + (w0 - w1) / 2);
@@ -438,7 +438,7 @@ export class Session {
     if (!e) return;
     const def = this.content.equipment[e.defId]!;
     const [w0, h0] = rotatedSize(def, e.rot);
-    const rot = ((e.rot + 1) % 4) as Rot;
+    const rot = rotationSuivante(def, e.rot);
     const [w1, h1] = rotatedSize(def, rot);
     const ev: SimEvent[] = [];
     // Essaie plusieurs ancrages autour du centre actuel.

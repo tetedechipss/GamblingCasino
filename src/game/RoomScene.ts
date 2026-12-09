@@ -151,6 +151,9 @@ export class RoomScene extends Phaser.Scene {
   private ghostBonus: { key: string; map: Map<number, LayoutBonus> } | null = null;
   private labelZoom = 0;
   private ghost!: Phaser.GameObjects.Image;
+  /** Aperçu de la zone de mariage : ses chaises et son allée. */
+  private ghostChaises: { chaises: Phaser.GameObjects.Image[] } = { chaises: [] };
+  private ghostSol: Phaser.GameObjects.Image | null = null;
   private player!: CharView;
   private decor: Phaser.GameObjects.GameObject[] = [];
   private glows: Phaser.GameObjects.Image[] = [];
@@ -832,15 +835,24 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** Zone de mariage : une chaise sur chacune de ses cases, le pied 4 px sous le milieu de la case. */
-  private placerChaises(v: EqView, def: EquipmentDef, e: PlacedEquipment): void {
+  private placerChaises(v: { chaises: Phaser.GameObjects.Image[] }, def: EquipmentDef, e: Pick<PlacedEquipment, 'defId' | 'x' | 'y' | 'rot'>, fantome = false): void {
     const img = def.imagesChaise?.[e.rot] ?? def.imagesChaise?.[0];
-    const cases = def.mariage && img && this.textures.exists(`eq:${img}`) ? placesMariage(this.session.content, e).chaises.map((q) => q.siege) : [];
+    const cases = def.mariage && img && this.textures.exists(`eq:${img}`) ? placesMariage(this.session.content, e as PlacedEquipment).chaises.map((q) => q.siege) : [];
     while (v.chaises.length < cases.length) v.chaises.push(this.add.image(0, 0, `eq:${img}`).setOrigin(0.5, 24 / 28));
     while (v.chaises.length > cases.length) v.chaises.pop()!.destroy();
     cases.forEach((q, i) => {
       const w = this.subToWorld([q[0] + 0.5, q[1] + 0.5]);
-      v.chaises[i]!.setTexture(`eq:${img}`).setPosition(Math.round(w.x), Math.round(w.y + CHAISE_PIED)).setDepth(w.y + CHAISE_PIED);
+      // aperçu de placement : par-dessus tout, comme l'image fantôme
+      const depth = fantome ? 9001 + (w.y + CHAISE_PIED) / 100000 : w.y + CHAISE_PIED;
+      v.chaises[i]!.setTexture(`eq:${img}`).setPosition(Math.round(w.x), Math.round(w.y + CHAISE_PIED)).setDepth(depth).setVisible(true);
     });
+  }
+
+  /** Aperçu de placement : cache aussi les chaises et l'allée de la zone de mariage. */
+  private cacherFantome(): void {
+    this.ghost.setVisible(false);
+    for (const ch of this.ghostChaises.chaises) ch.setVisible(false);
+    this.ghostSol?.setVisible(false);
   }
 
   /** Profondeur d'un invité sur sa chaise de mariage : derrière le dossier si la zone est vue de dos (rotation 0), sinon devant. */
@@ -1642,7 +1654,7 @@ export class RoomScene extends Phaser.Scene {
     const s = this.session;
     const b = s.build.get();
     if (b.mode === 'off') {
-      this.ghost.setVisible(false);
+      this.cacherFantome();
       for (const t of this.fxLabels.values()) t.setVisible(false);
       return;
     }
@@ -1674,7 +1686,7 @@ export class RoomScene extends Phaser.Scene {
     }
     this.drawEffectLabels(b);
     if (b.mode !== 'place') {
-      this.ghost.setVisible(false);
+      this.cacherFantome();
       return;
     }
     const def = s.content.equipment[b.defId];
@@ -1704,9 +1716,29 @@ export class RoomScene extends Phaser.Scene {
       g.strokeCircle(w.x, w.y, 4);
     }
     this.placeEquipmentSprite(this.ghost, def, b.x, b.y, b.rot);
-    this.ghost.setVisible(true).setDepth(9001).setAlpha(0.8);
+    this.ghost.setVisible(true).setDepth(9001.5).setAlpha(0.8);
     if (b.check.ok) this.ghost.clearTint();
     else this.ghost.setTint(0xff8080);
+    // zone de mariage : ses chaises et son allée apparaissent aussi dans l'aperçu
+    this.placerChaises(this.ghostChaises, def, { defId: b.defId, x: b.x, y: b.y, rot: b.rot }, true);
+    for (const ch of this.ghostChaises.chaises) {
+      ch.setAlpha(0.8);
+      if (b.check.ok) ch.clearTint();
+      else ch.setTint(0xff8080);
+    }
+    if (def.fond && this.textures.exists(`eq:${def.fond}`)) {
+      this.ghostSol ??= this.add.image(0, 0, `eq:${def.fond}`);
+      const body = bodyRect(def, b.x, b.y, b.rot);
+      this.ghostSol
+        .setTexture(`eq:${def.fond}`)
+        .setPosition(this.ox + (body.x + body.w / 2) * S, this.oy + (body.y + body.h / 2) * S)
+        .setAngle(b.rot * 90)
+        .setDepth(9000.5)
+        .setAlpha(0.8)
+        .setVisible(true);
+      if (b.check.ok) this.ghostSol.clearTint();
+      else this.ghostSol.setTint(0xff8080);
+    } else this.ghostSol?.setVisible(false);
   }
 
   /** Effets d'agencement au-dessus de chaque jeu ; en plaçant un objet, on voit ce qu'il changerait. */

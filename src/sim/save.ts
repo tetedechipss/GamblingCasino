@@ -2,7 +2,7 @@
 // Pur (pas de localStorage ici) : la couche app/ s'occupe du stockage.
 import { formatMoney } from './format.ts';
 import { center, createGame, doorCell, newEquipment, newMeta, STATE_VERSION } from './game.ts';
-import { buildLayout, canPlace, cellAt, entranceCell, findPlacement, footprintCells, isPatronFree, type Candidate, type Room } from './grid.ts';
+import { buildLayout, canPlace, cellAt, entranceCell, findPlacement, footprintCells, isPatronFree, rotatedSize, type Candidate, type Room } from './grid.ts';
 import type { Client, Content, GameState, PlacedEquipment } from './types.ts';
 
 export const SAVE_FORMAT = 1;
@@ -368,6 +368,37 @@ function versChaises(s: Raw, c: Content): Raw {
   };
 }
 
+/**
+ * Les scènes et la zone de mariage ne se tournent plus dos à la salle : celles posées ainsi sont retournées
+ * face à la salle (ou de côté), le plus près possible ; s'il n'y a de place nulle part, elles sont remboursées.
+ */
+function versSansDos(s: Raw, c: Content): Raw {
+  const venue = c.venues[String(s['venueId'])];
+  if (!venue || !Array.isArray(s['equipment'])) return s;
+  let equipment = s['equipment'] as PlacedEquipment[];
+  const zones = [...new Set([...venue.zones.filter((z) => z.prix === 0).map((z) => z.id), ...(Array.isArray(s['zones']) ? (s['zones'] as string[]) : [])])];
+  const room: Room = { venue, zones };
+  let rendu = 0;
+  for (const e of equipment.filter((q) => c.equipment[q.defId]?.sansDos && q.rot === 2)) {
+    const def = c.equipment[e.defId]!;
+    const autres = equipment.filter((q) => q !== e && c.equipment[q.defId]);
+    const [w, h] = rotatedSize(def, 2);
+    const place = findPlacement(c, room, autres, e.defId, [e.x + (w - 1) / 2, e.y + (h - 1) / 2], 0);
+    if (place) equipment = [...autres, { ...e, x: place.x, y: place.y, rot: place.rot }];
+    else {
+      rendu += remboursement(e, venue.id, c);
+      equipment = autres;
+    }
+  }
+  if (equipment === s['equipment']) return s;
+  return {
+    ...s,
+    equipment,
+    money: num(s['money'], 0) + rendu,
+    ...(rendu > 0 ? { _notice: `Une scène tournée dos à la salle n’avait plus la place d’être retournée : elle t’a été remboursée en entier (+${formatMoney(rendu)}).` } : {}),
+  };
+}
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -381,6 +412,7 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   17: versServeurs,
   18: versScenes,
   19: versChaises,
+  20: versSansDos,
 };
 
 export function serialize(s: GameState, now: number): string {

@@ -1,7 +1,7 @@
 // Retouches, lot 5 : scènes, spectacles et mariage.
 import { describe, expect, it } from 'vitest';
 import { advance, buy, createGame, layoutOf, move, movePlayer, mods, roomOf, sell, spawnClient, startZones, step, STATE_VERSION } from '../src/sim/game.ts';
-import { canPlace, cellCenter, footprintCells, reachableFrom, rotatedSize, SUB } from '../src/sim/grid.ts';
+import { canPlace, cellCenter, findPlacement, footprintCells, reachableFrom, rotatedSize, rotationSuivante, SUB } from '../src/sim/grid.ts';
 import { arriverDirectement } from '../src/sim/progression.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
 import { ARRIVEE_MAX, ARRIVEE_SPECTACLE, lancerMariage, lancerSpectacle, mariables, mariageBloque, placesMariage, placesPublic, prixSpectacle, rateCetteFois, sceneOf, spectacleBloque, spectaclesDispo, zoneMariageOf } from '../src/sim/scene.ts';
@@ -542,6 +542,38 @@ describe('le mariage (Las Vegas)', () => {
       expect(r2.state.money).toBeGreaterThan(t.money);
       expect(r2.notice).toMatch(/remboursée/);
     }
+  });
+
+  it('scènes et zone de mariage : de face ou de côté, jamais dos à la salle', () => {
+    for (const id of [...Object.values(SCENES), 'zone-mariage']) {
+      const def = c.equipment[id]!;
+      expect(def.sansDos).toBe(true);
+      expect(rotationSuivante(def, 1)).toBe(3);
+      expect(rotationSuivante(def, 3)).toBe(0);
+      const lieu = def.lieux[0]!;
+      const s = createGame(c, 1, lieu);
+      s.zones = c.venues[lieu]!.zones.map((z) => z.id);
+      // nulle part en rotation 2, alors que les autres sens trouvent de la place
+      const room = roomOf(s, c);
+      expect(findPlacement(c, room, s.equipment, id, [20, 10], 2)?.rot).not.toBe(2);
+      const p = packedPlacement(c, room, s.equipment, id)!;
+      expect(p.rot).not.toBe(2);
+      expect(canPlace(c, room, s.equipment, { ...p, rot: 2 }).reason ?? '').toMatch(/pas de dos|dépasse|équipement|mur|allée|public|accès|place/);
+      expect(canPlace(c, room, [], { defId: id, x: p.x, y: p.y, rot: 2 }).ok).toBe(false);
+    }
+    // une ancienne sauvegarde avec une scène dos à la salle : retournée (ou remboursée)
+    const s = vegasAvecMariage(19, 0);
+    const vieux = JSON.parse(serialize(s, 0));
+    vieux.state.version = 20;
+    const z = vieux.state.equipment.find((q: { defId: string }) => q.defId === 'zone-mariage');
+    z.rot = 2;
+    const r = deserialize(JSON.stringify(vieux), c);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const n = zoneMariageOf(r.state, c);
+    if (n) expect(n.rot).not.toBe(2);
+    else expect(r.state.money).toBeGreaterThan(s.money);
+    expect(r.state.equipment.some((q) => c.equipment[q.defId]?.sansDos && q.rot === 2)).toBe(false);
   });
 
   it('pendant un spectacle, pas de mariage (et inversement)', () => {

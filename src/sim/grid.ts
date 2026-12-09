@@ -352,6 +352,7 @@ export function canPlace(content: Content, room: Room, equipment: readonly Place
 export function canPlaceOn(base: Layout, content: Content, cand: Candidate): PlacementCheck {
   const def = content.equipment[cand.defId];
   if (!def) return { ok: false, reason: 'Équipement inconnu' };
+  if (!rotationPermise(def, cand.rot)) return { ok: false, reason: 'Tourne-le face à la salle ou sur le côté (pas de dos)' };
   const cells = footprintCells(def, cand.x, cand.y, cand.rot);
   for (const [x, y] of cells) if (!isOwned(base, x, y)) return { ok: false, reason: 'Ça dépasse de la salle' };
   // Tapis : ni meubles, ni allée, ni accès ne les gênent ; seuls deux tapis ne se superposent pas.
@@ -392,6 +393,19 @@ export function canPlaceOn(base: Layout, content: Content, cand: Candidate): Pla
 }
 
 /** Cherche un emplacement valide, le plus proche possible de la petite case visée. */
+/** Cette orientation est-elle permise ? Les scènes et la zone de mariage ne se tournent jamais dos à la salle. */
+export function rotationPermise(def: EquipmentDef, rot: Rot): boolean {
+  return !(def.sansDos && rot === 2);
+}
+
+/** Orientation suivante (un quart de tour), en sautant celles qui ne sont pas permises. */
+export function rotationSuivante(def: EquipmentDef, rot: Rot): Rot {
+  let r = rot;
+  do r = ((r + 1) % 4) as Rot;
+  while (!rotationPermise(def, r) && r !== rot);
+  return r;
+}
+
 export function findPlacement(
   content: Content,
   room: Room,
@@ -409,7 +423,7 @@ export function findPlacement(
   const H = v.hauteur * SUB;
   const owned = ownedMask(room);
   const options: { c: Candidate; d: number }[] = [];
-  const rots: Rot[] = onlyPreferredRot ? [preferRot] : [preferRot, ...([0, 1, 2, 3] as Rot[]).filter((r) => r !== preferRot)];
+  const rots: Rot[] = (onlyPreferredRot ? [preferRot] : [preferRot, ...([0, 1, 2, 3] as Rot[]).filter((r) => r !== preferRot)]).filter((r) => rotationPermise(def, r));
   for (const rot of rots) {
     const [w, h] = rotatedSize(def, rot);
     for (let y = 0; y <= H - h; y++)

@@ -270,6 +270,20 @@ export function mariage(rot: number): Pix {
   return p;
 }
 
+/** Vignette de la boutique : l'autel seul (le pupitre et son livre), agrandi deux fois pour bien le voir. */
+export function mariageVignette(): Pix {
+  const p = new Pix(26, 30);
+  pupitre(p, 13, 28, 0);
+  p.outline(OUT);
+  const g = new Pix(p.w * 2, p.h * 2);
+  for (let y = 0; y < p.h; y++)
+    for (let x = 0; x < p.w; x++) {
+      const c = p.get(x, y);
+      if (c[3]) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) g.set(x * 2 + dx, y * 2 + dy, c);
+    }
+  return g;
+}
+
 /** Une chaise seule (rot : sens de la zone). Le pied est en (9, 24) : le jeu le pose 4 px sous le milieu de sa case. */
 export function chaiseSeule(rot: number): Pix {
   const p = new Pix(18, 28);

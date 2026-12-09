@@ -82,6 +82,10 @@ export interface EquipmentDef {
   mur?: boolean;
   /** Image posée au sol sous l'objet (le coin fumeur et son tapis), tournée avec lui. */
   fond?: string;
+  /** Jamais tourné dos à la salle (rotation 2) : de face ou de côté seulement (scènes, zone de mariage), pour bien voir. */
+  sansDos?: boolean;
+  /** Petite image pour la boutique, à la place de l'image posée dans la salle. */
+  vignette?: string;
   /** Zone de mariage : image d'une chaise, une par rotation (le jeu en pose une sur chaque chaise de la forme). */
   imagesChaise?: string[];
   /** Images qui défilent (danseuse, fontaine), à la place de l'image fixe. */
