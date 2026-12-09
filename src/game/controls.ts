@@ -95,7 +95,7 @@ export class Controls {
 
     zone.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' || id !== null) return;
-      if (this.session.build.get().mode !== 'off') return;
+      if (this.session.build.get().mode !== 'off' || this.session.ecran.get() !== 'jeu') return;
       if (e.clientX > window.innerWidth * 0.5) return;
       id = e.pointerId;
       ox = e.clientX;

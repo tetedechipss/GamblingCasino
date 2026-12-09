@@ -13,11 +13,32 @@ import { CarteVisuelle, TraitTile, trierCartes } from './Carte.tsx';
 import { FinScreen } from './Fin.tsx';
 import { DemandeCard, ScenePanel, StatusColumn } from './Lieux.tsx';
 import { Tutoriel } from './Tutoriel.tsx';
+import { Accueil } from './Accueil.tsx';
+import { Arrivee } from './Arrivee.tsx';
+import { Cinematique } from './Cinematique.tsx';
 
 export function App({ session }: { session: Session }) {
   useStore(session.version);
   const panel = useStore(session.panel);
   const build = useStore(session.build);
+  const ecran = useStore(session.ecran);
+  // page d'accueil et cinématiques : le jeu est caché derrière
+  if (ecran === 'accueil')
+    return (
+      <>
+        <Accueil session={session} />
+        {panel === 'options' && <Options session={session} />}
+        <Toasts session={session} />
+        <TourneTonTelephone />
+      </>
+    );
+  if (ecran === 'cine')
+    return (
+      <>
+        <Cinematique session={session} />
+        <TourneTonTelephone />
+      </>
+    );
   return (
     <>
       <Hud session={session} />
@@ -40,12 +61,19 @@ export function App({ session }: { session: Session }) {
       <FinScreen session={session} />
       <Toasts session={session} />
       <Tutoriel session={session} />
-      <div class="rotate-hint">
-        <div class="rotate-phone">📱</div>
-        <p>Tourne ton téléphone</p>
-        <small>Le casino se gère à l'horizontale.</small>
-      </div>
+      <Arrivee session={session} />
+      <TourneTonTelephone />
     </>
+  );
+}
+
+function TourneTonTelephone() {
+  return (
+    <div class="rotate-hint">
+      <div class="rotate-phone">📱</div>
+      <p>Tourne ton téléphone</p>
+      <small>Le casino se gère à l'horizontale.</small>
+    </div>
   );
 }
 
@@ -1169,17 +1197,21 @@ function Options({ session }: { session: Session }) {
       />
       <h3>Recommencer</h3>
       {!confirmReset ? (
-        <button onClick={() => setConfirmReset(true)}>Nouvelle partie…</button>
+        <>
+          <button onClick={() => setConfirmReset(true)}>Nouvelle partie…</button>
+          <p class="hint small">Ta partie actuelle est gardée en copie sur cet appareil.</p>
+        </>
       ) : (
         <div class="row">
           <button
             class="danger"
             onClick={() => {
-              session.resetGame();
               session.panel.set('none');
+              session.nouvellePartieHistoire();
             }}
+            data-testid="options-nouvelle-oui"
           >
-            Oui, tout effacer
+            Oui, recommencer
           </button>
           <button onClick={() => setConfirmReset(false)}>Non</button>
         </div>

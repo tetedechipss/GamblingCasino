@@ -543,6 +543,7 @@ export class RoomScene extends Phaser.Scene {
     /** Toucher simple hors aménagement : une scène (ou la zone de mariage) ouvre son menu. */
     let tap: { x: number; y: number } | null = null;
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+      if (this.session.ecran.get() !== 'jeu') return;
       const b = this.session.build.get();
       if (b.mode === 'off') {
         tap = { x: p.x, y: p.y };
@@ -570,6 +571,7 @@ export class RoomScene extends Phaser.Scene {
       }
     });
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
+      if (this.session.ecran.get() !== 'jeu') return;
       if (!start || !p.isDown) return;
       if (dragGhost) {
         const [cx, cy] = this.toCell(p.worldX, p.worldY);
@@ -585,6 +587,7 @@ export class RoomScene extends Phaser.Scene {
       last = { x: p.x, y: p.y };
     });
     this.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer) => {
+      if (this.session.ecran.get() !== 'jeu') return;
       const s = this.session;
       const b = s.build.get();
       if (b.mode === 'off') {
@@ -620,6 +623,10 @@ export class RoomScene extends Phaser.Scene {
   update(_time: number, deltaMs: number): void {
     const dt = deltaMs / 1000;
     const s = this.session;
+    // page d'accueil ou cinématique : la salle est cachée et gelée (la cinématique a sa propre scène)
+    const jeu = s.ecran.get() === 'jeu';
+    this.cameras.main.setVisible(jeu);
+    if (!jeu) return;
     // nouveau lieu : le zoom dépend de la taille de sa salle de départ
     if (this.cameraVenue !== s.state.venueId) this.layoutCamera();
     if (this.decorSig !== this.roomSig()) this.buildRoom();

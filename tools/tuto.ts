@@ -50,7 +50,7 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
   // nouvelle partie (préparée depuis l'atelier : la page du jeu réenregistrerait sa partie en partant)
   await page.goto(URL + 'atelier');
   await page.evaluate(() => localStorage.clear());
-  await page.goto(URL);
+  await page.goto(URL + '?accueil=non');
   await page.waitForSelector('[data-testid=money]', { timeout: 30000 });
 
   /** Étape montrée par le Parrain (« fini » quand le tutoriel est terminé). */

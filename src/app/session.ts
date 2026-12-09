@@ -8,6 +8,7 @@ import { buyNode, demenager, moveStatus, nextVenue, traitOffer } from '../sim/pr
 import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
 import { answerDemande } from '../sim/mecaniques.ts';
 import { lancerMariage, lancerSpectacle } from '../sim/scene.ts';
+import { declencherIntro, marquerVuesJusqua, terminerArrivee as terminerArriveeSim, terminerCine } from '../sim/histoire.ts';
 import { passerTutoriel, startTutorial, tutoGeste, tutoSignal } from '../sim/tutoriel.ts';
 import type { Content, GameState, Rot, SimEvent, SuiteTuto } from '../sim/types.ts';
 import { Store } from './store.ts';
@@ -55,6 +56,12 @@ export interface Toast {
 /** Fenêtre au milieu de l'écran : « Tu peux déménager ! » ou « Veuillez ouvrir votre paquet ». */
 export type Popup = 'demenager' | 'paquet' | null;
 
+/** Ce qui occupe l'écran : le jeu, la page d'accueil, ou une cinématique (le jeu est alors gelé : le temps ne passe pas). */
+export type Ecran = 'jeu' | 'accueil' | 'cine';
+
+/** Combien d'anciennes parties (copies avant « Nouvelle partie ») on garde sur l'appareil. */
+const COPIES_GARDEES = 3;
+
 export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'demenager' | 'options' | 'scene' | 'test';
 
 export class Session {
@@ -73,6 +80,16 @@ export class Session {
   readonly popup = new Store<Popup>(null);
   /** Écran de fin du voyage (Las Vegas) ouvert. */
   readonly fin = new Store(false);
+  /** Ce qui est à l'écran : le jeu, la page d'accueil, ou une cinématique. */
+  readonly ecran = new Store<Ecran>('jeu');
+  /** La cinématique à l'écran (quand ecran = « cine ») ; `rejeu` : jouée depuis le menu de test, la partie n'en garde rien. */
+  cineEnCours: { id: string; rejeu: boolean } | null = null;
+  /** La cinématique est en pause (« Passer ? » demandé). */
+  readonly cinePause = new Store(false);
+  /** Demande de passer la cinématique (confirmée) : le moteur fait un fondu au noir puis la termine. */
+  readonly cinePasser = new Store(0);
+  /** Une vraie partie sauvegardée existe (bouton « Continuer » de l'accueil). */
+  aSauvegarde = false;
   /** Fenêtre « Nouvelle partie » : l'ancienne partie venait d'avant les grandes retouches (gardée en copie). */
   readonly redemarrage = new Store(false);
   /** Fenêtre « Du nouveau ! » après la conversion d'une sauvegarde (null = fermée). */
@@ -146,6 +163,8 @@ export class Session {
 
   /** Avance le temps réel écoulé (secondes). Renvoie la fraction de pas restante pour lisser l'affichage. */
   tick(realDt: number): { alpha: number; stepped: boolean } {
+    // accueil et cinématiques : le jeu est gelé, le temps ne passe pas
+    if (this.ecran.get() !== 'jeu') return { alpha: 0, stepped: false };
     this.acc += Math.min(realDt, 0.25) * this.speed;
     let stepped = false;
     let n = 0;
@@ -229,7 +248,8 @@ export class Session {
     if (paquets < this.paquetsVus) this.paquetsVus = paquets;
     if (this.popup.get() || this.panel.get() !== 'none' || this.build.get().mode !== 'off' || this.absence.get() || this.redemarrage.get() || this.nouveautes.get()) return;
     const s = this.state;
-    // pendant le tutoriel, c'est le Parrain qui annonce le paquet
+    // pendant le tutoriel (ou le message d'arrivée du Parrain), c'est lui qui parle : pas de fenêtre en plus
+    if (s.meta.histoire.arrivee) return;
     if (s.tuto) {
       this.paquetsVus = paquets;
       return;
@@ -563,9 +583,15 @@ export class Session {
     this.panel.set('none');
     this.saveNow();
     this.emit([{ type: 'layout' }]);
-    this.toast(`Adieu ${from} ! Bienvenue : ${G.venueOf(this.state, this.content).nom}.`, 'succes');
+    const annonces = [`Adieu ${from} ! Bienvenue : ${G.venueOf(this.state, this.content).nom}.`];
     const tenue = G.tenueOf(this.state, this.content);
-    if (tenue && tenue.id !== tenueAvant) this.toast(`Nouvelle tenue pour le patron : ${tenue.nom} !`, 'succes');
+    if (tenue && tenue.id !== tenueAvant) annonces.push(`Nouvelle tenue pour le patron : ${tenue.nom} !`);
+    const cine = this.state.meta.histoire.cine;
+    if (cine && this.content.histoire?.cines[cine]) {
+      // le Parrain emmène le joueur dans son nouveau lieu : les messages viennent après la cinématique
+      this.annoncesApresCine = annonces;
+      this.lancerCine(cine);
+    } else for (const a of annonces) this.toast(a, 'succes');
     this.notify();
     return true;
   }
@@ -690,6 +716,119 @@ export class Session {
     this.notify();
   }
 
+  // ---------- Accueil, cinématiques et arrivées du Parrain ----------
+
+  /** Messages du déménagement, montrés quand la cinématique est finie. */
+  private annoncesApresCine: string[] = [];
+  /** Essais automatiques (?accueil=non en développement) : aucune cinématique ni message d'arrivée ne vient interrompre le jeu. */
+  private histoireCoupee = false;
+
+  /** La page d'accueil s'affiche (au lancement) : le jeu est gelé derrière. */
+  ouvrirAccueil(): void {
+    this.panel.set('none');
+    this.ecran.set('accueil');
+  }
+
+  /** « Continuer » : on reprend la partie là où elle en était. */
+  continuer(): void {
+    this.ecran.set('jeu');
+    this.notify();
+  }
+
+  /** Il y a de quoi garder en copie : une partie vraiment jouée (pas une cave neuve). */
+  private partieAGarder(): boolean {
+    return this.state.time > 20 || this.state.meta.demenagements > 0;
+  }
+
+  /** Copie l'ancienne partie avant d'en commencer une autre (on garde les 3 dernières copies). */
+  private garderCopie(): void {
+    if (!this.partieAGarder()) return;
+    const text = this.safeGet(this.saveKey);
+    if (!text) return;
+    const prefixe = `${this.saveKey}-avant-nouvelle-partie-`;
+    this.safeSet(`${prefixe}${Date.now()}`, text);
+    try {
+      const cles: string[] = [];
+      for (let i = 0; i < (this.storage?.length ?? 0); i++) {
+        const k = this.storage?.key(i);
+        if (k?.startsWith(prefixe)) cles.push(k);
+      }
+      cles.sort();
+      while (cles.length > COPIES_GARDEES) this.storage?.removeItem(cles.shift()!);
+    } catch {
+      // stockage interdit : tant pis pour le ménage
+    }
+  }
+
+  /** « Nouvelle partie » : l'ancienne partie est copiée, puis la cave vide, la cinématique d'introduction et le tutoriel. */
+  nouvellePartieHistoire(): void {
+    if (this.ecran.get() === 'jeu' && this.partieAGarder()) this.saveNow();
+    this.garderCopie();
+    this.panel.set('none');
+    this.state = this.nouvellePartie();
+    declencherIntro(this.state, this.content);
+    this.appliquerHistoireCoupee();
+    this.build.set({ mode: 'off' });
+    this.popup.set(null);
+    this.paquetsVus = 0;
+    this.aSauvegarde = true;
+    this.saveNow();
+    this.emit([{ type: 'layout' }]);
+    const intro = this.state.meta.histoire.cine;
+    if (intro && this.content.histoire?.cines[intro]) this.lancerCine(intro);
+    else this.ecran.set('jeu');
+    this.notify();
+  }
+
+  /** Joue une cinématique (le jeu est gelé pendant ce temps). `rejeu` : depuis le menu de test, la partie n'en garde rien. */
+  lancerCine(id: string, rejeu = false): void {
+    if (!this.content.histoire?.cines[id]) return;
+    this.cineEnCours = { id, rejeu };
+    this.panel.set('none');
+    this.build.set({ mode: 'off' });
+    this.popup.set(null);
+    this.cinePause.set(false);
+    this.ecran.set('cine');
+    this.notify();
+  }
+
+  /** La cinématique est finie (jusqu'au bout ou passée) : elle compte comme vue, le message d'arrivée du Parrain commence. */
+  finCine(): void {
+    const q = this.cineEnCours;
+    this.cineEnCours = null;
+    this.cinePause.set(false);
+    if (q && !q.rejeu) {
+      terminerCine(this.state, this.content, q.id);
+      this.saveNow();
+    }
+    this.ecran.set('jeu');
+    for (const a of this.annoncesApresCine) this.toast(a, 'succes');
+    this.annoncesApresCine = [];
+    this.notify();
+  }
+
+  /** Le message d'arrivée du Parrain est fini (lu, ou le joueur a fait ce qu'il montrait). */
+  finArrivee(): void {
+    if (!this.state.meta.histoire.arrivee) return;
+    terminerArriveeSim(this.state);
+    this.saveNow();
+    this.notify();
+  }
+
+  /** Développement seulement : plus de cinématique ni de message d'arrivée (essais automatiques dans le navigateur). */
+  couperHistoire(): void {
+    this.histoireCoupee = true;
+    this.appliquerHistoireCoupee();
+  }
+
+  private appliquerHistoireCoupee(): void {
+    if (!this.histoireCoupee) return;
+    const h = this.state.meta.histoire;
+    marquerVuesJusqua(h, this.content, 99);
+    h.cine = null;
+    h.arrivee = null;
+  }
+
   /** Nouvelle partie : la cave vide, et le tutoriel du Parrain. */
   private nouvellePartie(): GameState {
     const s = G.createGame(this.content, (Date.now() ^ (Math.random() * 1e9)) | 0);
@@ -704,6 +843,7 @@ export class Session {
     if (text) {
       const r = deserialize(text, this.content);
       if (r.ok) {
+        this.aSauvegarde = true;
         // conversion d'une ancienne version : la partie d'avant est gardée de côté (une seule fois)
         const copie = `${this.saveKey}-v${r.ancienneVersion}`;
         if (r.ancienneVersion && this.safeGet(copie) === null) this.safeSet(copie, text);
@@ -732,11 +872,12 @@ export class Session {
   }
 
   startAutosave(): void {
-    setInterval(() => this.saveNow(), 10_000);
+    // sur la page d'accueil, la partie n'a pas bougé : on ne la ré-enregistre pas (le temps d'absence resterait compté)
+    setInterval(() => this.ecran.get() !== 'accueil' && this.saveNow(), 10_000);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         this.hiddenAt = { real: Date.now(), sim: this.state.time };
-        this.saveNow();
+        if (this.ecran.get() !== 'accueil') this.saveNow();
       } else if (this.hiddenAt) {
         // si la simulation a tourné pendant ce temps, on ne compte pas ce temps-là deux fois
         const ran = (this.state.time - this.hiddenAt.sim) / Math.max(1, this.speed);
@@ -745,7 +886,7 @@ export class Session {
         if (away > 2) this.welcomeBack(away, true);
       }
     });
-    window.addEventListener('pagehide', () => this.saveNow());
+    window.addEventListener('pagehide', () => this.ecran.get() !== 'accueil' && this.saveNow());
   }
 
   exportCode(): string {
@@ -759,6 +900,7 @@ export class Session {
       return false;
     }
     this.state = r.state;
+    this.appliquerHistoireCoupee();
     this.build.set({ mode: 'off' });
     this.popup.set(null);
     this.paquetsVus = this.paquets();
@@ -790,6 +932,7 @@ export class Session {
   /** Nouvelle partie (Options, menu de test) : la cave vide, avec le tutoriel du Parrain. */
   resetGame(): void {
     this.state = this.nouvellePartie();
+    this.appliquerHistoireCoupee();
     this.build.set({ mode: 'off' });
     this.popup.set(null);
     this.paquetsVus = 0;

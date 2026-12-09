@@ -2342,3 +2342,168 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
     opacity: 0.35;
   }
 }
+
+/* ---------- Page d'accueil et cinématiques ---------- */
+
+.accueil {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(18px + var(--safe-t)) calc(16px + var(--safe-r)) calc(18px + var(--safe-b)) calc(16px + var(--safe-l));
+  pointer-events: none;
+  text-align: center;
+}
+
+.accueil-titre h1 {
+  margin: 0;
+  font-size: clamp(30px, 8vw, 64px);
+  line-height: 1.05;
+  letter-spacing: 1px;
+  color: var(--gold);
+  text-shadow: 0 3px 0 #7a2d34, 0 0 18px rgba(255, 80, 160, 0.8), 0 0 36px rgba(255, 215, 94, 0.5);
+  animation: accueil-neon 3.2s ease-in-out infinite;
+}
+
+.accueil-sous {
+  margin: 8px 0 0;
+  font-size: clamp(13px, 2.4vw, 18px);
+  color: #f4d8ee;
+  text-shadow: 0 2px 0 #120c14, 0 0 10px #120c14;
+}
+
+@keyframes accueil-neon {
+  0%, 100% { opacity: 1; }
+  46% { opacity: 1; }
+  48% { opacity: 0.78; }
+  50% { opacity: 1; }
+  52% { opacity: 0.86; }
+}
+
+.accueil-boutons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(300px, 100%);
+}
+
+.accueil-boutons.rang {
+  flex-direction: row;
+  width: auto;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+#ui .accueil-boutons button,
+#ui .accueil-confirme button {
+  pointer-events: auto;
+  min-height: 48px;
+  font-size: 17px;
+  font-weight: bold;
+  background-color: rgba(30, 14, 28, 0.9);
+}
+
+#ui .accueil-boutons button.primary {
+  background-color: #2d7a4a;
+}
+
+.accueil-gros {
+  font-size: 20px;
+}
+
+.accueil-confirme {
+  pointer-events: auto;
+  max-width: min(460px, 100%);
+  padding: 12px 16px;
+  background: rgba(30, 14, 18, 0.95);
+  border: 3px solid var(--gold);
+  border-radius: 14px;
+  font-size: 15px;
+}
+
+.accueil-confirme p {
+  margin: 0 0 10px;
+}
+
+/* téléphone horizontal : le titre à gauche, les boutons à droite, tout reste visible sans défiler */
+@media (max-height: 520px) {
+  .accueil {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    padding-top: calc(10px + var(--safe-t));
+    padding-bottom: calc(10px + var(--safe-b));
+  }
+  .accueil-titre {
+    flex: 1;
+    max-width: 55%;
+  }
+  .accueil-titre h1 {
+    font-size: clamp(26px, 6.4vw, 44px);
+  }
+  .accueil-boutons {
+    width: 230px;
+    gap: 8px;
+  }
+  .accueil-confirme {
+    max-width: 330px;
+  }
+  .accueil-boutons.rang {
+    flex-direction: column;
+    width: 100%;
+  }
+}
+
+.cine-couche {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+
+#ui .cine-passer {
+  position: absolute;
+  top: calc(8px + var(--safe-t));
+  right: calc(10px + var(--safe-r));
+  pointer-events: auto;
+  font-size: 14px;
+  background: rgba(20, 12, 24, 0.8);
+  color: #e8dcf0;
+}
+
+.cine-confirme {
+  width: min(340px, 92vw);
+  height: auto;
+  padding: 14px 18px;
+  text-align: center;
+  border: 3px solid var(--gold);
+  border-radius: 12px;
+  pointer-events: auto;
+}
+
+.cine-confirme p {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.cine-confirme .row {
+  justify-content: center;
+}
+
+/* grand écran : les boutons en rangée, sur la route, pour ne pas cacher les personnages du décor */
+@media (min-width: 700px) and (min-height: 521px) {
+  .accueil-boutons:not(.rang) {
+    flex-direction: row;
+    width: auto;
+    justify-content: center;
+    gap: 12px;
+  }
+  #ui .accueil-boutons:not(.rang) button {
+    min-width: 200px;
+  }
+}

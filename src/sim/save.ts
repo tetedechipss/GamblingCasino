@@ -3,8 +3,9 @@
 import { drawCards, choiceCount } from './cards.ts';
 import { formatMoney } from './format.ts';
 import { center, createGame, doorCell, newEquipment, newMeta, STATE_VERSION } from './game.ts';
+import { histoireVide, marquerVuesJusqua, reprendreHistoire } from './histoire.ts';
 import { buildLayout, canPlace, cellAt, entranceCell, findPlacement, footprintCells, isPatronFree, rotatedSize, type Candidate, type Room } from './grid.ts';
-import { ETAPES_TUTO, type Client, type Content, type GameState, type PlacedEquipment, type StaffMember } from './types.ts';
+import { ETAPES_TUTO, type Client, type Content, type GameState, type Histoire, type PlacedEquipment, type StaffMember } from './types.ts';
 
 export const SAVE_FORMAT = 1;
 const CODE_PREFIX = 'CAVE1:';
@@ -491,6 +492,8 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
     if (t && typeof t === 'object' && typeof t.etape === 'number' && t.etape >= 7) return { ...s, tuto: { ...t, etape: t.etape + 1 } };
     return s;
   },
+  // v26 : l'histoire (cinématiques vues) ; une ancienne partie n'en rejoue aucune (voir sanitizeHistoire)
+  25: (s) => s,
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -571,7 +574,9 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.offreCartes = offre.length ? offre : null;
   out.cartesEnAttente = Math.max(0, Math.floor(num(s.cartesEnAttente, 0)));
   out.paliersAtteints = Math.max(0, Math.floor(num(s.paliersAtteints, 0)));
-  out.meta = sanitizeMeta(s.meta, c);
+  out.meta = sanitizeMeta(s.meta, c, venue.numero);
+  // fermé pendant une cinématique : elle compte comme vue, on reprend juste après
+  reprendreHistoire(out, c);
   // un paquet dont toutes les cartes ont disparu ne se perd pas : on en tire d'autres
   if (!out.offreCartes && Array.isArray(s.offreCartes) && s.offreCartes.length) {
     const nouvelles = drawCards(out, c, choiceCount(out, c));
@@ -707,9 +712,12 @@ function sanitizeTuto(t: GameState['tuto'], numeroLieu: number): GameState['tuto
   };
 }
 
-function sanitizeMeta(m: GameState['meta'] | undefined, c: Content): GameState['meta'] {
+function sanitizeMeta(m: GameState['meta'] | undefined, c: Content, numeroLieu: number): GameState['meta'] {
   const base = newMeta();
-  if (typeof m !== 'object' || m === null) return base;
+  if (typeof m !== 'object' || m === null) {
+    marquerVuesJusqua(base.histoire, c, numeroLieu);
+    return base;
+  }
   const arbre: Record<string, number> = {};
   for (const [id, n] of Object.entries(m.arbre ?? {})) {
     const def = c.arbre[id];
@@ -730,10 +738,29 @@ function sanitizeMeta(m: GameState['meta'] | undefined, c: Content): GameState['
     offreTraits: offre.length ? offre : null,
     demenagements: Math.max(0, Math.floor(num(m.demenagements, 0))),
     arriveeLieu: num(m.arriveeLieu, 0),
+    histoire: sanitizeHistoire(m.histoire, c, numeroLieu),
     historique: (Array.isArray(m.historique) ? m.historique : [])
       .filter((h) => h && typeof h.lieu === 'string')
       .map((h) => ({ lieu: h.lieu, duree: Math.max(0, num(h.duree, 0)), gagne: Math.max(0, num(h.gagne, 0)) })),
   };
+}
+
+/**
+ * Histoire sauvegardée. Une partie d'avant les cinématiques n'en rejoue aucune : celles des lieux déjà atteints sont vues.
+ * Une cinématique ou un message d'arrivée inconnus (contenu retiré) sont oubliés.
+ */
+function sanitizeHistoire(h: unknown, c: Content, numeroLieu: number): Histoire {
+  const out = histoireVide();
+  if (typeof h !== 'object' || h === null) {
+    marquerVuesJusqua(out, c, numeroLieu);
+    return out;
+  }
+  const raw = h as Partial<Histoire>;
+  const connue = (id: unknown): id is string => typeof id === 'string' && !!c.histoire?.cines[id];
+  out.vues = [...new Set((Array.isArray(raw.vues) ? raw.vues : []).filter(connue))];
+  out.cine = connue(raw.cine) ? raw.cine : null;
+  out.arrivee = connue(raw.arrivee) && !!c.histoire?.cines[raw.arrivee]?.arrivee ? raw.arrivee : null;
+  return out;
 }
 
 // ---------- Code texte d'export / import ----------

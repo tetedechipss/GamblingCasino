@@ -17,6 +17,7 @@ import * as V from './art/vegas.ts';
 import * as B from './art/boissons.ts';
 import * as SC from './art/scenes.ts';
 import * as SP from './art/spectacles.ts';
+import * as CI from './art/cine.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const force = process.argv.includes('--force');
@@ -152,6 +153,15 @@ out(`${A}/equipment/bonsai_0.png`, V.bonsai);
 for (const f of [0, 1, 2, 3]) out(`${A}/equipment/fontaine-marbre_${f}.png`, () => V.fontaine(f));
 out(`${A}/equipment/tapis-rouge.png`, V.tapisRouge);
 out(`${A}/equipment/tapis-etoile.png`, V.tapisEtoile);
+
+// Décors des cinématiques (lot Histoire, partie C) : la rue, le bar, le village, la ville, Las Vegas, la limousine, l'accueil
+out(`${A}/cine/rue.png`, CI.rue);
+out(`${A}/cine/bar-facade.png`, CI.barFacade);
+out(`${A}/cine/village.png`, CI.village);
+out(`${A}/cine/ville.png`, CI.ville);
+out(`${A}/cine/vegas.png`, CI.vegas);
+out(`${A}/cine/limousine.png`, CI.limousine);
+out(`${A}/cine/accueil.png`, () => CI.accueil().image);
 
 // Argent
 out(`${A}/fx/coin.png`, P.coin);

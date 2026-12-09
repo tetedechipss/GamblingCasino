@@ -771,10 +771,90 @@ export interface TutorielDef {
   etapes: Record<EtapeTuto, EtapeTutoDef>;
 }
 
+// ---------- Histoire : page d'accueil, cinématiques, messages d'arrivée (cinematiques.json) ----------
+
+/** Un décor de cinématique : une image de fond (cases de 32 px) ou une vraie salle d'un lieu, avec ses objets et ses lueurs. */
+export interface DecorCineDef {
+  /** Image de fond (public/assets/cine/…). */
+  image?: string;
+  /** Ou la salle d'un lieu (sol, murs, lampes du lieu), vide : numéro du lieu. */
+  salle?: number;
+  /** Taille en cases du décor (32 px). */
+  colonnes: number;
+  lignes: number;
+  /** Cases visibles en hauteur (le zoom reste entier). */
+  vue?: number;
+  /** Couleur autour du décor. */
+  fond: string;
+  /** Porte de la salle (case), si le décor est une salle. */
+  porte?: number;
+  /** Objets posés (images de public/assets/) : x, y = le milieu du bas de l'objet, en cases. */
+  objets?: { image: string; x: number; y: number; echelle?: number; miroir?: boolean }[];
+  /**
+   * Halos de couleur (x, y en cases) : « clignote » = part du temps où la lumière vacille (0 à 1) ; « id » + « allume: false » :
+   * éteinte au début, allumée plus tard par l'étape « lueur ».
+   */
+  lueurs?: { id?: string; x: number; y: number; couleur: string; rayon: number; clignote?: number; allume?: boolean }[];
+  /** Petits points qui montent ou tombent : étoiles, pluie, fumée, confettis (réglage libre). */
+  etoiles?: number;
+}
+
+/** Un acteur au début d'une cinématique. */
+export interface ActeurCineDef {
+  /** « parrain », « patron » (sa tenue du moment), « npc:<id> » (un client), « image:<fichier> » (la limousine…). */
+  qui: string;
+  x: number;
+  y: number;
+  /** 1 = regarde à droite, -1 = à gauche. */
+  face?: 1 | -1;
+  /** Caché au début (la limousine pas encore arrivée…). */
+  cache?: boolean;
+  /** Pour « image: » : taille en cases (largeur) ; pour un personnage : échelle. */
+  echelle?: number;
+}
+
+/** Une étape de cinématique : un seul verbe par étape (voir cinematiques.json → _aide). */
+export type CineEtape = Record<string, unknown>;
+
+/** Message du Parrain à l'arrivée dans un lieu (mêmes boîte et flèches que le tutoriel). */
+export interface ArriveeDef {
+  repliques: string[];
+  /** Ce que la flèche montre dans la boutique : l'onglet (table, machine, deco, zones) et l'objet (id d'equipment.json). */
+  montre?: { onglet: 'table' | 'machine' | 'deco' | 'zones'; objet?: string };
+}
+
+export interface CineDef {
+  id: string;
+  nom: string;
+  /** Numéro du lieu où elle se joue (1 = nouvelle partie, 2 à 5 = après le déménagement vers ce lieu). */
+  lieu: number;
+  decor: string;
+  acteurs: Record<string, ActeurCineDef>;
+  etapes: CineEtape[];
+  arrivee?: ArriveeDef;
+}
+
+export interface HistoireDef {
+  accueil: {
+    titre: string;
+    sousTitre: string;
+    /** Décor de l'accueil (un panorama), avec ses personnages et leur boucle (mêmes étapes qu'une cinématique, rejouées sans fin). */
+    decor: string;
+    acteurs: Record<string, ActeurCineDef>;
+    etapes: CineEtape[];
+    /** Musique discrète de l'accueil (même format que celle des lieux). */
+    musique?: MusiqueDef;
+  };
+  decors: Record<string, DecorCineDef>;
+  cines: Record<string, CineDef>;
+}
+
 export interface Content {
   statistiques: Record<StatId, { emoji: string; nom: string }>;
   /** Tutoriel de la cave (null : pas de tutoriel). */
   tutoriel: TutorielDef | null;
+  /** Page d'accueil et cinématiques (cinematiques.json ; null : aucune). */
+  histoire: HistoireDef | null;
   equipment: Record<string, EquipmentDef>;
   venues: Record<string, VenueDef>;
   staff: Record<string, StaffDef>;
@@ -1013,6 +1093,21 @@ export interface Meta {
   totaux: Record<string, number>;
   /** Fin du voyage atteinte (moment s.time), et écran de fin déjà montré. */
   fin: { temps: number; vue: boolean } | null;
+  /** L'histoire du Parrain : cinématiques vues, message d'arrivée en cours (gardé d'un lieu à l'autre). */
+  histoire: Histoire;
+}
+
+/** Ce que le joueur a vu de l'histoire (cinematiques.json). */
+export interface Histoire {
+  /** Cinématiques déjà jouées (ou passées). */
+  vues: string[];
+  /**
+   * Cinématique à jouer maintenant. Fermer le jeu pendant qu'elle passe la fait compter comme vue :
+   * au retour, on reprend juste après (message d'arrivée du Parrain).
+   */
+  cine: string | null;
+  /** Message d'arrivée du Parrain en cours (juste après une cinématique), ou null. */
+  arrivee: string | null;
 }
 
 /** Tutoriel en cours (sauvegardé : en rouvrant le jeu, on reprend à la même étape). */

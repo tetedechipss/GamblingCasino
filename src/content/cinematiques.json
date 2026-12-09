@@ -1,0 +1,429 @@
+{
+  "_aide": "Page d'accueil et cinématiques du Parrain (Don Pépino). « decors » : les décors (une image de public/assets/cine/, ou la vraie salle d'un lieu ; tailles en cases de 32 px ; « lueurs » = halos de lumière, « clignote » = part du temps où elles vacillent). « cinematiques » : une par arrivée dans un lieu (« lieu » 1 = nouvelle partie), avec ses « acteurs » (parrain, patron = le joueur, ou « npc:<id d'un client> », ou « image:<fichier> ») et ses « etapes », jouées l'une après l'autre. Une étape = un seul verbe : « attend » (secondes) ; « dit » (acteur) + « texte » (80 lettres au plus) ; « marche » (acteur) + « vers » [x, y] (+ « vitesse ») ; « ensemble » (liste d'étapes en même temps) ; « camera » (un acteur, une liste d'acteurs, ou [x, y]) ; « fondu » noir ou clair ; « decor » (id) + « acteurs » {nom: [x, y, sens]} ; « pose » (acteur) + « vers » ; « saute », « montre », « cache », « tourne » (+ « face » 1 ou -1) ; « lueur » (id) + « allume » ; « effet » « feux » + « vers » ; « son ». « arrivee » : ce que dit le Parrain après la cinématique (2 lignes au plus par réplique sur téléphone) et ce que la flèche montre dans la boutique. « accueil » : titre, décor et boucle de la page d'accueil.",
+  "accueil": {
+    "titre": "De la cave à Vegas",
+    "sousTitre": "Gère ton casino, du sous-sol jusqu’au Strip",
+    "decor": "accueil",
+    "musique": {
+      "tempo": 72,
+      "tonique": 55,
+      "gamme": [0,3,5,7,10],
+      "accords": [0,3,4,0],
+      "basse": "triangle",
+      "melodie": "sine",
+      "densite": 0.34,
+      "swing": 0.22,
+      "batterie": "balais",
+      "volume": 0.8
+    },
+    "acteurs": {"parrain":{"qui":"parrain","x":5,"y":6.7,"face":1},"patron":{"qui":"patron","x":3.4,"y":6.75,"face":1}},
+    "etapes": [
+      {"fondu":"clair","duree":1.6},
+      {"camera":["parrain","patron"]},
+      {
+        "ensemble": [{"marche":"parrain","vers":[74,6.7],"vitesse":1.45},{"marche":"patron","vers":[72.4,6.75],"vitesse":1.45}]
+      },
+      {"fondu":"noir","duree":1.6},
+      {"decor":"accueil","acteurs":{"parrain":[5,6.7,1],"patron":[3.4,6.75,1]}}
+    ]
+  },
+  "decors": {
+    "rue": {
+      "image": "cine/rue.png",
+      "colonnes": 40,
+      "lignes": 8,
+      "fond": "#07061a",
+      "lueurs": [
+        {"x":18,"y":3.94,"couleur":"#ff4a9a","rayon":3.4,"clignote":0.6},
+        {"x":7.63,"y":3.13,"couleur":"#f6e08a","rayon":3.2,"clignote":0.15},
+        {"x":20.25,"y":3.13,"couleur":"#f6e08a","rayon":3.2},
+        {"x":33.38,"y":3.13,"couleur":"#f6e08a","rayon":3.2,"clignote":0.3},
+        {"x":36.25,"y":3.88,"couleur":"#ffe9a0","rayon":1.8,"clignote":0.25}
+      ]
+    },
+    "cave": {"salle":1,"colonnes":12,"lignes":9,"porte":5,"fond":"#120c14"},
+    "bar-facade": {
+      "image": "cine/bar-facade.png",
+      "colonnes": 30,
+      "lignes": 8,
+      "fond": "#08061c",
+      "lueurs": [
+        {"x":15,"y":1.63,"couleur":"#4ae86a","rayon":4.5,"clignote":0.2},
+        {"x":13.75,"y":4.5,"couleur":"#ffd070","rayon":3.4},
+        {"x":10.31,"y":4.5,"couleur":"#ffb050","rayon":3},
+        {"x":18.75,"y":4.5,"couleur":"#ffb050","rayon":3},
+        {"x":0.88,"y":3.13,"couleur":"#ffd88a","rayon":3.2},
+        {"x":22.94,"y":3.13,"couleur":"#ffd88a","rayon":3.2}
+      ]
+    },
+    "bar-resto": {
+      "salle": 2,
+      "colonnes": 30,
+      "lignes": 8,
+      "fond": "#120c14",
+      "objets": [
+        {"image":"equipment/bar-trefle_0.png","x":5,"y":3.35},
+        {"image":"equipment/peinture-classe_0.png","x":11,"y":2.2},
+        {"image":"equipment/peinture-classe_0.png","x":17.5,"y":2.2},
+        {"image":"equipment/peinture-classe_0.png","x":23.5,"y":2.2},
+        {"image":"equipment/pots-fleurs_0.png","x":1.4,"y":3.1},
+        {"image":"equipment/tables-chaises.png","x":10,"y":4.7},
+        {"image":"equipment/tables-chaises.png","x":16.5,"y":4.2},
+        {"image":"equipment/tables-chaises.png","x":23,"y":4.7},
+        {"image":"tiles/doorway.png","x":28.5,"y":2}
+      ],
+      "lueurs": [
+        {"x":10,"y":3.4,"couleur":"#ffb050","rayon":2.6},
+        {"x":16.5,"y":2.9,"couleur":"#ffb050","rayon":2.6},
+        {"x":23,"y":3.4,"couleur":"#ffb050","rayon":2.6}
+      ]
+    },
+    "arriere-salle": {
+      "salle": 2,
+      "colonnes": 14,
+      "lignes": 8,
+      "fond": "#120c14",
+      "objets": [
+        {"image":"equipment/table-bouteilles_0.png","x":10.5,"y":3.2},
+        {"image":"equipment/pots-fleurs_0.png","x":1.5,"y":3.1}
+      ]
+    },
+    "village": {
+      "image": "cine/village.png",
+      "colonnes": 34,
+      "lignes": 8,
+      "fond": "#1a1440",
+      "lueurs": [
+        {"x":26.56,"y":4.88,"couleur":"#ffd070","rayon":3.4},
+        {"x":21.88,"y":4.06,"couleur":"#ffd070","rayon":2.4},
+        {"x":29.69,"y":4.06,"couleur":"#ffd070","rayon":2.4},
+        {"x":26.56,"y":2.44,"couleur":"#ffd75e","rayon":3,"clignote":0.12}
+      ]
+    },
+    "salle-fetes": {
+      "salle": 3,
+      "colonnes": 16,
+      "lignes": 8,
+      "fond": "#120c14",
+      "objets": [
+        {"image":"equipment/barbe-a-papa_0.png","x":10.8,"y":3.2},
+        {"image":"equipment/chaise-fetes.png","x":3,"y":3},
+        {"image":"equipment/chaise-fetes.png","x":4,"y":3},
+        {"image":"equipment/chaise-fetes.png","x":5,"y":3}
+      ]
+    },
+    "ville": {
+      "image": "cine/ville.png",
+      "colonnes": 36,
+      "lignes": 8,
+      "fond": "#060a1c",
+      "lueurs": [
+        {"x":28.44,"y":1.63,"couleur":"#34f07a","rayon":5,"clignote":0.15},
+        {"x":28.44,"y":4.5,"couleur":"#ffd070","rayon":4.2},
+        {"x":23.56,"y":3.56,"couleur":"#ffc060","rayon":2.4},
+        {"x":25.44,"y":3.56,"couleur":"#ffc060","rayon":2.4},
+        {"x":31.38,"y":3.56,"couleur":"#ffc060","rayon":2.4},
+        {"x":33.25,"y":3.56,"couleur":"#ffc060","rayon":2.4},
+        {"x":9.63,"y":3.13,"couleur":"#9ad0ff","rayon":3},
+        {"x":21.5,"y":3.13,"couleur":"#ffd88a","rayon":3}
+      ]
+    },
+    "vegas": {
+      "image": "cine/vegas.png",
+      "colonnes": 40,
+      "lignes": 8,
+      "fond": "#0a0620",
+      "lueurs": [
+        {"x":33.75,"y":2.06,"couleur":"#ffd75e","rayon":6,"clignote":0.1},
+        {"x":33.59,"y":4.63,"couleur":"#ffd070","rayon":5.2},
+        {"x":4.06,"y":2.06,"couleur":"#ff4a9a","rayon":4,"clignote":0.35},
+        {"x":10.31,"y":2.81,"couleur":"#4ac8ff","rayon":3.6,"clignote":0.25},
+        {"x":16.25,"y":1.84,"couleur":"#ffd75e","rayon":4,"clignote":0.4},
+        {"x":24.38,"y":2.56,"couleur":"#a84aff","rayon":3.6,"clignote":0.3},
+        {"x":28.13,"y":3.38,"couleur":"#ffd070","rayon":2.6},
+        {"x":39.06,"y":3.38,"couleur":"#ffd070","rayon":2.6},
+        {"id":"mirage","x":33.6,"y":3,"couleur":"#ffd75e","rayon":9,"allume":false},
+        {"id":"mirage","x":30.2,"y":5.2,"couleur":"#ff9ad0","rayon":5,"allume":false},
+        {"id":"mirage","x":37.5,"y":5.2,"couleur":"#9ad0ff","rayon":5,"allume":false}
+      ]
+    },
+    "accueil": {
+      "image": "cine/accueil.png",
+      "colonnes": 80,
+      "lignes": 8,
+      "fond": "#07061a",
+      "lueurs": [
+        {"x":18,"y":3.94,"couleur":"#ff4a9a","rayon":3.4,"clignote":0.6},
+        {"x":7.63,"y":3.13,"couleur":"#f6e08a","rayon":3.2,"clignote":0.15},
+        {"x":20.25,"y":3.13,"couleur":"#f6e08a","rayon":3.2},
+        {"x":46.56,"y":1.63,"couleur":"#34f07a","rayon":5,"clignote":0.15},
+        {"x":46.56,"y":4.5,"couleur":"#ffd070","rayon":4.2},
+        {"x":41.69,"y":3.56,"couleur":"#ffc060","rayon":2.4},
+        {"x":43.56,"y":3.56,"couleur":"#ffc060","rayon":2.4},
+        {"x":49.5,"y":3.56,"couleur":"#ffc060","rayon":2.4},
+        {"x":51.38,"y":3.56,"couleur":"#ffc060","rayon":2.4},
+        {"x":27.75,"y":3.13,"couleur":"#9ad0ff","rayon":3},
+        {"x":39.63,"y":3.13,"couleur":"#ffd88a","rayon":3},
+        {"x":73.75,"y":2.06,"couleur":"#ffd75e","rayon":6,"clignote":0.1},
+        {"x":73.59,"y":4.63,"couleur":"#ffd070","rayon":5.2},
+        {"x":56.25,"y":1.84,"couleur":"#ffd75e","rayon":4,"clignote":0.4},
+        {"x":64.38,"y":2.56,"couleur":"#a84aff","rayon":3.6,"clignote":0.3},
+        {"x":68.13,"y":3.38,"couleur":"#ffd070","rayon":2.6},
+        {"x":79.06,"y":3.38,"couleur":"#ffd070","rayon":2.6}
+      ]
+    }
+  },
+  "cinematiques": {
+    "intro": {
+      "nom": "Introduction",
+      "lieu": 1,
+      "decor": "rue",
+      "acteurs": {"parrain":{"qui":"parrain","x":6.5,"y":6.55,"face":-1},"patron":{"qui":"patron","x":2.2,"y":6.6,"face":1}},
+      "etapes": [
+        {"fondu":"clair","duree":1.2},
+        {"camera":["parrain","patron"]},
+        {"dit":"parrain","texte":"Psst ! Petit ! Oui, toi, avec la tête de futur patron."},
+        {"marche":"patron","vers":[4.7,6.6]},
+        {"dit":"patron","texte":"…moi ?","duree":1.2},
+        {"dit":"parrain","texte":"Don Pépino, pour les amis. Les autres m’appellent « Monsieur »."},
+        {"dit":"parrain","texte":"Je bâtis un empire de casinos. Il me faut quelqu’un pour le gérer."},
+        {"saute":"patron"},
+        {"dit":"patron","texte":"!","duree":1.2},
+        {"tourne":"parrain","face":1},
+        {"dit":"parrain","texte":"Ça commence ici, dans une ville où même les pigeons ont déménagé."},
+        {"dit":"parrain","texte":"Et ça finit à Las Vegas, dans mon tout nouveau casino !"},
+        {"ensemble":[{"marche":"parrain","vers":[12.4,6.55]},{"marche":"patron","vers":[10.6,6.6]}]},
+        {
+          "ensemble": [
+            {"marche":"parrain","vers":[19.6,6.55]},
+            {"marche":"patron","vers":[17.8,6.6]},
+            {"dit":"parrain","texte":"Ce bar est fermé. Un jour, tu en auras un avec des machines à sous."}
+          ]
+        },
+        {"ensemble":[{"marche":"parrain","vers":[26.4,6.55]},{"marche":"patron","vers":[24.6,6.6]}]},
+        {
+          "ensemble": [
+            {"marche":"parrain","vers":[34.6,6.55]},
+            {"marche":"patron","vers":[32.8,6.6]},
+            {"dit":"parrain","texte":"On y est presque. Un local à ton image : discret."}
+          ]
+        },
+        {"dit":"parrain","texte":"Voilà ! Cave à louer, tout confort. Presque."},
+        {"dit":"patron","texte":"…c’est ça ?","duree":1.8},
+        {"dit":"parrain","texte":"C’est ça. Tout empire commence par une cave humide."},
+        {
+          "ensemble": [{"marche":"parrain","vers":[36.2,6.45],"vitesse":2},{"marche":"patron","vers":[35.2,6.5],"vitesse":2}]
+        },
+        {"fondu":"noir","duree":0.8},
+        {"decor":"cave","acteurs":{"parrain":[7,6.4,-1],"patron":[5.4,7,1]}},
+        {"camera":["parrain","patron"]},
+        {"fondu":"clair","duree":0.8},
+        {"marche":"patron","vers":[4.6,5.6]},
+        {"dit":"parrain","texte":"Voilà ! Humide, vide, et pleine d’avenir."},
+        {"dit":"parrain","texte":"Je t’apprends les ficelles. Toi, tu gères : tu ne paries jamais."},
+        {"saute":"parrain"},
+        {"dit":"parrain","texte":"Allez, au travail, patron !"}
+      ]
+    },
+    "cave-bar": {
+      "nom": "De la cave à l’arrière-salle",
+      "lieu": 2,
+      "decor": "bar-facade",
+      "acteurs": {
+        "parrain": {"qui":"parrain","x":3.5,"y":6.6,"face":1},
+        "patron": {"qui":"patron","x":1.5,"y":6.65,"face":1},
+        "bruno": {"qui":"npc:bruno-la-muraille","x":12.4,"y":6.3,"face":-1},
+        "mamma": {"qui":"npc:mamma-lasagna","x":3.4,"y":3.95,"face":1,"cache":true},
+        "alibi": {"qui":"npc:maitre-alibi","x":6.6,"y":3.9,"face":1,"cache":true},
+        "cannelloni": {"qui":"npc:don-cannelloni","x":17.8,"y":4.55,"face":-1,"cache":true}
+      },
+      "etapes": [
+        {"fondu":"clair","duree":1.2},
+        {"camera":["parrain","patron"]},
+        {"dit":"parrain","texte":"Eh bien, petit ! Ta cave tourne bien. Don Pépino est content."},
+        {"dit":"parrain","texte":"Mais un vrai patron ne dort pas dans une cave. Suis-moi."},
+        {
+          "ensemble": [
+            {"marche":"parrain","vers":[10.8,6.6]},
+            {"marche":"patron","vers":[9,6.65]},
+            {"dit":"parrain","texte":"Tu sens ? La sauce tomate. Et un peu la peur."}
+          ]
+        },
+        {"dit":"bruno","texte":"Bonsoir, Don Pépino."},
+        {"dit":"parrain","texte":"Bonsoir, Bruno. Il est avec moi. Il ne mord pas."},
+        {
+          "ensemble": [{"marche":"parrain","vers":[13.8,6.4],"vitesse":2},{"marche":"patron","vers":[12.6,6.45],"vitesse":2}]
+        },
+        {"fondu":"noir","duree":0.7},
+        {
+          "decor": "bar-resto",
+          "acteurs": {
+            "parrain": [2.6,6.2,1],
+            "patron": [1.2,6.3,1],
+            "mamma": [3.4,3.95,1],
+            "alibi": [6.6,3.9,1],
+            "cannelloni": [17.8,4.55,-1]
+          }
+        },
+        {"camera":["parrain","patron"]},
+        {"fondu":"clair","duree":0.7},
+        {"dit":"parrain","texte":"Le bar-restaurant de mon cousin Gaetano. Le meilleur du quartier."},
+        {
+          "ensemble": [
+            {"marche":"parrain","vers":[9.4,6.2]},
+            {"marche":"patron","vers":[7.8,6.3]},
+            {"dit":"parrain","texte":"Ici, tout le monde est cousin. Même ceux qu’on ne connaît pas."}
+          ]
+        },
+        {"dit":"mamma","texte":"Mange, tu es tout maigre !"},
+        {"dit":"patron","texte":"…","duree":1.3},
+        {"dit":"alibi","texte":"Pépino ! Une grappa ? Je n’ai rien vu, rien entendu.","duree":2.4},
+        {"ensemble":[{"marche":"parrain","vers":[17.2,6.2]},{"marche":"patron","vers":[15.4,6.3]}]},
+        {"dit":"cannelloni","texte":"Pépino ! Tu amènes du sang neuf ?"},
+        {
+          "ensemble": [
+            {"marche":"parrain","vers":[27.4,6.2]},
+            {"marche":"patron","vers":[25.6,6.3]},
+            {"dit":"parrain","texte":"Cette porte-là, c’est l’arrière-salle. Officiellement, elle n’existe pas."}
+          ]
+        },
+        {"fondu":"noir","duree":0.7},
+        {"decor":"arriere-salle","acteurs":{"parrain":[4.6,5.2,1],"patron":[3,5.4,1]}},
+        {"camera":["parrain","patron"]},
+        {"fondu":"clair","duree":0.7},
+        {"dit":"parrain","texte":"Voilà ton nouvel espace de travail. Plus grand, plus mystérieux."},
+        {"saute":"parrain"},
+        {"dit":"parrain","texte":"Installe-toi, patron. Je te dis un mot juste après."}
+      ],
+      "arrivee": {
+        "repliques": ["Voilà ! Tu peux maintenant agrandir ta salle, depuis la boutique.","Ouvre-la, onglet Emplacements : plus de place, plus de clients !"],
+        "montre": {"onglet":"zones"}
+      }
+    },
+    "bar-fetes": {
+      "nom": "De l’arrière-salle à la salle des fêtes",
+      "lieu": 3,
+      "decor": "village",
+      "acteurs": {
+        "parrain": {"qui":"parrain","x":3.2,"y":6.9,"face":1},
+        "patron": {"qui":"patron","x":1.2,"y":6.95,"face":1},
+        "maire": {"qui":"npc:monsieur-le-maire","x":25.6,"y":6.4,"face":-1}
+      },
+      "etapes": [
+        {"fondu":"clair","duree":1.2},
+        {"camera":["parrain","patron"]},
+        {"dit":"parrain","texte":"Respire, petit ! L’air de la campagne. Ça sent la vache."},
+        {"dit":"parrain","texte":"Saint-Glinglin : cent douze habitants. Cent treize avec toi."},
+        {
+          "ensemble": [
+            {"marche":"parrain","vers":[12,6.9]},
+            {"marche":"patron","vers":[10.2,6.95]},
+            {"dit":"parrain","texte":"Ici, personne ne te cherchera. Les vaches ne posent pas de questions."}
+          ]
+        },
+        {"dit":"parrain","texte":"Un clocher, un boulanger, un maire. Une vraie capitale."},
+        {
+          "ensemble": [
+            {"marche":"parrain","vers":[23.4,6.9]},
+            {"marche":"patron","vers":[21.6,6.95]},
+            {"dit":"parrain","texte":"Et voilà la salle des fêtes : loto le samedi, tricot le mardi."}
+          ]
+        },
+        {"dit":"maire","texte":"Bienvenue ! Vous ne direz pas au curé que c’est un casino ?"},
+        {"dit":"parrain","texte":"Monsieur le Maire, jamais. Je suis très discret."},
+        {
+          "ensemble": [{"marche":"parrain","vers":[26.4,6.5],"vitesse":2},{"marche":"patron","vers":[25.2,6.55],"vitesse":2}]
+        },
+        {"fondu":"noir","duree":0.7},
+        {"decor":"salle-fetes","acteurs":{"parrain":[7,5.4,-1],"patron":[5.4,5.9,1]}},
+        {"camera":["parrain","patron"]},
+        {"fondu":"clair","duree":0.7},
+        {"dit":"parrain","texte":"Un vrai plancher, de vrais néons, et de la place !"},
+        {"saute":"parrain"},
+        {"dit":"parrain","texte":"Que la fête commence, patron !"}
+      ],
+      "arrivee": {
+        "repliques": ["Une scène ! Elle t’attend dans la boutique, onglet Décoration.","Un spectacle attire beaucoup de monde, et de meilleurs clients, tant qu’il dure."],
+        "montre": {"onglet":"deco","objet":"scene-estrade"}
+      }
+    },
+    "fetes-ville": {
+      "nom": "Porto Bastone",
+      "lieu": 4,
+      "decor": "ville",
+      "acteurs": {
+        "parrain": {"qui":"parrain","x":3,"y":6.8,"face":1},
+        "patron": {"qui":"patron","x":1.2,"y":6.85,"face":1},
+        "cannelloni": {"qui":"npc:don-cannelloni","x":26.4,"y":6.4,"face":-1}
+      },
+      "etapes": [
+        {"fondu":"clair","duree":1.2},
+        {"camera":["parrain","patron"]},
+        {"dit":"parrain","texte":"Porto Bastone, ma ville ! Le port, les cousins, l’air salé…"},
+        {
+          "ensemble": [
+            {"marche":"parrain","vers":[13,6.8]},
+            {"marche":"patron","vers":[11.2,6.85]},
+            {"dit":"parrain","texte":"Ici, on ne dit pas « bonjour ». On dit « tu me dois un service »."}
+          ]
+        },
+        {"dit":"parrain","texte":"Et là-bas, le Trèfle Noir : mon casino. Désormais, le tien."},
+        {"dit":"patron","texte":"Le tien… le mien ?","duree":1.8},
+        {"dit":"parrain","texte":"Le tien. Mais je garde les clés de la cave à vins."},
+        {"ensemble":[{"marche":"parrain","vers":[24.8,6.8]},{"marche":"patron","vers":[23,6.85]}]},
+        {"dit":"cannelloni","texte":"Pépino ! La moquette est arrivée. Rouge, comme prévu."},
+        {"dit":"parrain","texte":"Ne marche pas dessus avec tes chaussures de cave, petit."},
+        {
+          "ensemble": [{"marche":"parrain","vers":[28.4,6.1],"vitesse":2},{"marche":"patron","vers":[27.2,6.15],"vitesse":2}]
+        }
+      ]
+    },
+    "ville-vegas": {
+      "nom": "Las Vegas",
+      "lieu": 5,
+      "decor": "vegas",
+      "acteurs": {
+        "limo": {"qui":"image:cine/limousine.png","x":-6,"y":7.55,"echelle":6},
+        "parrain": {"qui":"parrain","x":30.6,"y":7.2,"face":1,"cache":true},
+        "patron": {"qui":"patron","x":31.8,"y":7.2,"face":1,"cache":true}
+      },
+      "etapes": [
+        {"fondu":"clair","duree":1.2},
+        {"camera":["limo"]},
+        {"attend":1},
+        {
+          "ensemble": [
+            {"marche":"limo","vers":[27.5,7.55],"vitesse":5},
+            {"dit":"limo","texte":"Las Vegas, petit ! Respire cet air… conditionné.","duree":2.6}
+          ]
+        },
+        {"attend":0.8},
+        {"dit":"limo","texte":"Ne bouge pas. Je descends en premier.","duree":2.2},
+        {"montre":"parrain"},
+        {"montre":"patron"},
+        {"camera":["parrain","patron"]},
+        {
+          "ensemble": [{"marche":"parrain","vers":[33.2,6.3],"vitesse":2.2},{"marche":"patron","vers":[31.8,6.4],"vitesse":2.2}]
+        },
+        {"dit":"parrain","texte":"Le Mirage Doré ! Mon casino. Bientôt le tien, patron."},
+        {"dit":"patron","texte":"!","duree":1.3},
+        {"saute":"patron"},
+        {"lueur":"mirage","allume":true},
+        {"effet":"feux","vers":[33.6,1.6]},
+        {"dit":"parrain","texte":"Allumez tout ! Chaque ampoule est à moi. Les grillées aussi."},
+        {"attend":2.2},
+        {"dit":"parrain","texte":"Là-haut, ton nom sur l’enseigne. Enfin, bientôt. Le peintre est en retard."},
+        {"dit":"patron","texte":"…","duree":1.4},
+        {"dit":"parrain","texte":"Ne fais pas cette tête. Chaque casino a eu sa cave, petit."},
+        {"attend":1.2},
+        {
+          "ensemble": [{"marche":"parrain","vers":[33.9,5.9],"vitesse":2},{"marche":"patron","vers":[32.6,6],"vitesse":2}]
+        }
+      ],
+      "arrivee": {
+        "repliques": ["Et la pièce maîtresse : la salle de mariage ! Boutique, onglet Décoration.","C’est l’objet le plus cher de tous. Elle permet de marier tes clients, et ça rapporte !"],
+        "montre": {"onglet":"deco","objet":"zone-mariage"}
+      }
+    }
+  }
+}

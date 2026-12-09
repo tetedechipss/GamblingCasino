@@ -5,6 +5,7 @@ import { givePack } from '../sim/cards.ts';
 import { formatMoney } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
 import { revenuRef, triggerMecanique } from '../sim/mecaniques.ts';
+import { cinesOrdonnees } from '../sim/histoire.ts';
 import { packedPlacement } from '../sim/packing.ts';
 import { arriverDirectement, nextVenue } from '../sim/progression.ts';
 import { arreterScene, lieuAScene, mariables, prixSpectacle, sceneOf, spectaclesDispo, zoneMariageOf } from '../sim/scene.ts';
@@ -120,6 +121,17 @@ export default function TestMenu({ session }: { session: Session }) {
                   </div>
                 </>
               )}
+              <h3>Cinématiques (rejouées sans rien changer à la partie)</h3>
+              <div class="row wrap">
+                {cinesOrdonnees(c).map((q) => (
+                  <button key={q.id} onClick={() => (close(), session.lancerCine(q.id, true))} data-testid={`test-cine-${q.id}`}>
+                    🎬 {q.lieu}. {q.nom}
+                  </button>
+                ))}
+                <button onClick={() => (close(), session.ouvrirAccueil())} data-testid="test-accueil">
+                  🏠 Page d'accueil
+                </button>
+              </div>
               <h3>Divers</h3>
               <div class="row wrap">
                 <button

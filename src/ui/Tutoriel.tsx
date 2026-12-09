@@ -1,7 +1,7 @@
 // Tutoriel de la cave : la boîte de dialogue de Don Pépino (en bas de l'écran, avec son portrait), les flèches animées
 // qui montrent quoi toucher ou où aller, et l'ombre légère sur le reste de l'écran quand une action précise est attendue.
 // Toute la logique (étapes, conditions, événements forcés) est dans src/sim/tutoriel.ts.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import type { Session } from '../app/session.ts';
 import { vueTuto } from '../sim/tutoriel.ts';
@@ -86,8 +86,15 @@ function sensPour(r: Rect, vw: number, rond: boolean): Sens {
   return r.y < 110 ? 'haut' : 'bas';
 }
 
+/** Ce que les flèches montrent à un moment : une clé (change à chaque étape), des éléments des menus, des points de la salle. */
+export interface CiblesFleches {
+  cle: string;
+  menus: string[];
+  monde: { x: number; y: number; r: number }[];
+}
+
 /** Flèches et ombre : positions recalculées à chaque image (la caméra suit le patron, les menus défilent). */
-function Fleches({ session, sombre, boite }: { session: Session; sombre: boolean; boite: HTMLElement | null }) {
+export function Fleches({ session, sombre, boite, lire }: { session: Session; sombre: boolean; boite: HTMLElement | null; lire: () => CiblesFleches | null }) {
   const [rects, setRects] = useState<Rect[]>([]);
   const [trous, setTrous] = useState<Rect[]>([]);
   const vus = useRef(new Set<string>());
@@ -100,13 +107,13 @@ function Fleches({ session, sombre, boite }: { session: Session; sombre: boolean
       const panel = session.panel.get();
       const build = session.build.get();
       // relu à chaque image : les personnages visés bougent
-      const v = vueTuto(session.state, session.content, tactile());
+      const v = lire();
       if (!v) return;
-      for (const q of ciblesMenus(session, v.id)) {
+      for (const q of v.menus) {
         const el = [...document.querySelectorAll<HTMLElement>(q)].find((e) => e.getClientRects().length);
         if (!el) continue;
         // une fois par étape : on fait défiler le menu jusqu'à l'élément montré
-        const cle = `${v.numero}|${q}`;
+        const cle = `${v.cle}|${q}`;
         if (!vus.current.has(cle)) {
           vus.current.add(cle);
           if (panel !== 'none') el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -141,7 +148,7 @@ function Fleches({ session, sombre, boite }: { session: Session; sombre: boolean
     };
     loop();
     return () => cancelAnimationFrame(raf);
-  }, [session, boite]);
+  }, [session, boite, lire]);
 
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -205,6 +212,7 @@ export function Tutoriel({ session }: { session: Session }) {
   const absence = useStore(session.absence);
   const nouveautes = useStore(session.nouveautes);
   const redemarrage = useStore(session.redemarrage);
+  const ecran = useStore(session.ecran);
   const vue = vueTuto(session.state, session.content, tactile());
   const [ligne, setLigne] = useState(0);
   const [lettres, setLettres] = useState(0);
@@ -278,7 +286,11 @@ export function Tutoriel({ session }: { session: Session }) {
       session.tutoGeste(menu);
     }
   }, [menu, panel, session]);
-  if (!vue) return null;
+  const lireTuto = useCallback((): CiblesFleches | null => {
+    const v = vueTuto(session.state, session.content, tactile());
+    return v ? { cle: String(v.numero), menus: ciblesMenus(session, v.id), monde: v.monde } : null;
+  }, [session]);
+  if (!vue || ecran !== 'jeu') return null;
   // ombre : quand l'action est expliquée (dernière réplique écrite), ou quand on est dans un menu (la boîte est cachée)
   const sombre = vue.action && ((derniereLigne && fini) || !visible);
   const notes = [vue.aparte].filter((n): n is string => !!n);
@@ -342,7 +354,7 @@ export function Tutoriel({ session }: { session: Session }) {
           )}
         </section>
       )}
-      {createPortal(<Fleches session={session} sombre={sombre} boite={visible ? boite : null} />, document.body)}
+      {createPortal(<Fleches session={session} sombre={sombre} boite={visible ? boite : null} lire={lireTuto} />, document.body)}
     </>
   );
 }

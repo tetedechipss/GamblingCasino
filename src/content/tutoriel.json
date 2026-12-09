@@ -36,13 +36,13 @@
   "etapes": {
     "marcher": {
       "repliques": [
-        "Bienvenue dans ta cave, petit ! Moi, c'est Don Pépino. Ton parrain… d'affaires.",
-        "Ça sent le moisi ? C'est l'odeur du succès. Enfin, bientôt.",
+        "Voilà ta cave, patron. On l'a visitée : maintenant, on la fait tourner.",
+        "Je te montre tout, étape par étape. Ça sent le moisi ? L'odeur du succès, bientôt.",
         "Pour marcher : les flèches ou ZQSD. Va sur le rond doré, là."
       ],
       "repliquesTactile": [
-        "Bienvenue dans ta cave, petit ! Moi, c'est Don Pépino. Ton parrain… d'affaires.",
-        "Ça sent le moisi ? C'est l'odeur du succès. Enfin, bientôt.",
+        "Voilà ta cave, patron. On l'a visitée : maintenant, on la fait tourner.",
+        "Je te montre tout, étape par étape. Ça sent le moisi ? L'odeur du succès, bientôt.",
         "Pour marcher, pose le pouce à gauche de l'écran et glisse. Va sur le rond doré."
       ]
     },

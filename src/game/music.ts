@@ -115,6 +115,11 @@ function playStep(ctx: AudioContext, m: MusiqueDef, k: number, t: number, eighth
 
 function wanted(): { venueId: string; def: MusiqueDef } | null {
   if (!session?.settings.get().musique) return null;
+  // page d'accueil : sa propre petite mélodie (cinematiques.json → accueil.musique)
+  if (session.ecran.get() === 'accueil') {
+    const m = session.content.histoire?.accueil.musique;
+    return m ? { venueId: 'accueil', def: m } : null;
+  }
   const v = session.content.venues[session.state.venueId];
   return v?.musique ? { venueId: v.id, def: v.musique } : null;
 }

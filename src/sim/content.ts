@@ -2,7 +2,7 @@
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
 import { CODES_EFFETS } from './mods.ts';
 import { ETAPES_TUTO, SUITES_TUTO } from './types.ts';
-import type { CarteDef, EtapeTutoDef, SuiteTuto, TutorielDef, ComportementDef, SerieCarteDef, RareteCarte, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
+import type { ActeurCineDef, ArriveeDef, CineDef, CineEtape, DecorCineDef, HistoireDef, MusiqueDef, CarteDef, EtapeTutoDef, SuiteTuto, TutorielDef, ComportementDef, SerieCarteDef, RareteCarte, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -29,6 +29,8 @@ export interface RawContent {
   spectacles?: unknown;
   /** Tutoriel de la cave (tutoriel.json). Absent : pas de tutoriel. */
   tutoriel?: unknown;
+  /** Page d'accueil et cinématiques (cinematiques.json). Absent : ni accueil ni cinématique. */
+  histoire?: unknown;
   npcs: RawNpc[];
 }
 
@@ -365,9 +367,11 @@ export function buildContent(raw: RawContent): Content {
     fin: { ...FIN_PAR_DEFAUT, ...(isObj(raw.fin) ? (raw.fin as Partial<FinDef>) : {}) },
     scene: spectaclesOf(raw.spectacles),
     tutoriel: null,
+    histoire: null,
     warnings,
   };
   content.tutoriel = tutorielOf(raw.tutoriel, content, warnings);
+  content.histoire = histoireOf(raw.histoire, content, warnings);
   const checkEffets = (what: string, effets: Effet[] | undefined) => {
     for (const e of effets ?? [])
       if (!(CODES_EFFETS as readonly string[]).includes(e.code)) warnings.push(`${what} : effet « ${e.code} » inconnu (voir src/sim/mods.ts).`);
@@ -415,6 +419,11 @@ export function buildContent(raw: RawContent): Content {
         warnings.push(`Client « ${npc.id} » : le jeu préféré « ${jeu} » n'existe pas (équipements : ${Object.keys(content.equipment).join(', ')}).`);
   return content;
 }
+
+/** Verbes d'une étape de cinématique (voir cinematiques.json → _aide). Le moteur est dans src/game/cinematique.ts. */
+export const VERBES_CINE = ['attend', 'dit', 'marche', 'ensemble', 'camera', 'fondu', 'decor', 'pose', 'saute', 'montre', 'cache', 'lueur', 'tourne', 'effet', 'son'] as const;
+/** Une bulle de cinématique tient en 3 lignes sur un petit téléphone horizontal. */
+export const BULLE_MAX = 80;
 
 /** Une réplique tient en 2 lignes sur un petit téléphone horizontal (au-delà, un message prévient le créateur). */
 export const REPLIQUE_MAX = 90;
@@ -468,5 +477,92 @@ function tutorielOf(raw: unknown, c: Content, warnings: string[]): TutorielDef |
     maxClients: typeof t.maxClients === 'number' && t.maxClients >= 1 ? Math.floor(t.maxClients) : 3,
     passer: { table: point(passer['table'], [6, 1]), boissons: point(passer['boissons'], [10, 10]) },
     etapes,
+  };
+}
+
+/**
+ * Accueil et cinématiques (cinematiques.json) : vérifie que les décors, acteurs et lieux cités existent.
+ * Un oubli donne un message clair, jamais un plantage (l'étape fautive est simplement ignorée par le moteur).
+ */
+function histoireOf(raw: unknown, c: Content, warnings: string[]): HistoireDef | null {
+  if (!isObj(raw)) return null;
+  const where = 'cinematiques.json';
+  const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  const point = (v: unknown): v is [number, number] => Array.isArray(v) && v.length >= 2 && v.slice(0, 2).every((n) => typeof n === 'number' && Number.isFinite(n));
+  const decors: Record<string, DecorCineDef> = {};
+  for (const [id, d] of Object.entries(isObj(raw['decors']) ? raw['decors'] : {})) {
+    if (!isObj(d)) continue;
+    if (typeof d['image'] !== 'string' && typeof d['salle'] !== 'number') warnings.push(`${where}, décor « ${id} » : il faut une « image » ou une « salle ».`);
+    if (typeof d['salle'] === 'number' && !Object.values(c.venues).some((v) => v.numero === d['salle'])) warnings.push(`${where}, décor « ${id} » : le lieu numéro ${String(d['salle'])} n'existe pas.`);
+    decors[id] = {
+      ...(d as unknown as DecorCineDef),
+      colonnes: Math.max(4, num(d['colonnes'], 20)),
+      lignes: Math.max(4, num(d['lignes'], 8)),
+      fond: typeof d['fond'] === 'string' ? d['fond'] : '#120c14',
+    };
+  }
+  /** Acteurs et étapes d'une cinématique (ou de la boucle de l'accueil), avec leurs vérifications. */
+  const lireScript = (q: Record<string, unknown>, what: string): { acteurs: Record<string, ActeurCineDef>; etapes: CineEtape[] } => {
+    const acteurs: Record<string, ActeurCineDef> = {};
+    for (const [nom, a] of Object.entries(isObj(q['acteurs']) ? q['acteurs'] : {})) {
+      if (!isObj(a) || typeof a['qui'] !== 'string') {
+        warnings.push(`${what} : l'acteur « ${nom} » n'a pas de « qui ».`);
+        continue;
+      }
+      const qui = a['qui'];
+      if (qui.startsWith('npc:') && !c.npcs[qui.slice(4)]) warnings.push(`${what} : le client « ${qui.slice(4)} » n'existe pas.`);
+      acteurs[nom] = { ...(a as unknown as ActeurCineDef), x: num(a['x'], 0), y: num(a['y'], 0) };
+    }
+    const etapes = (Array.isArray(q['etapes']) ? q['etapes'] : []).filter(isObj) as CineEtape[];
+    const verifier = (e: CineEtape, ou: string): void => {
+      const verbes = VERBES_CINE.filter((v) => e[v] !== undefined);
+      if (verbes.length !== 1) {
+        warnings.push(`${what}, ${ou} : il faut un seul verbe parmi ${VERBES_CINE.join(', ')} (trouvé : ${verbes.join(', ') || 'aucun'}).`);
+        return;
+      }
+      const v = verbes[0]!;
+      // les verbes qui désignent un acteur (les autres parlent d'autre chose : durée, décor, lumière…)
+      const parleDActeur = v === 'dit' || v === 'marche' || v === 'pose' || v === 'saute' || v === 'montre' || v === 'cache' || v === 'tourne' || (v === 'camera' && typeof e['camera'] === 'string');
+      if (parleDActeur && !acteurs[String(e[v])]) warnings.push(`${what}, ${ou} : l'acteur « ${String(e[v])} » n'existe pas.`);
+      if (v === 'camera' && Array.isArray(e['camera']) && e['camera'].some((n) => typeof n === 'string' && !acteurs[n])) warnings.push(`${what}, ${ou} : la caméra suit un acteur qui n'existe pas.`);
+      if (v === 'dit' && String(e['texte'] ?? '').length > BULLE_MAX) warnings.push(`${what}, ${ou} : bulle trop longue (${String(e['texte']).length} > ${BULLE_MAX}) : « ${String(e['texte'])} »`);
+      if (v === 'decor' && !decors[String(e['decor'])]) warnings.push(`${what}, ${ou} : le décor « ${String(e['decor'])} » n'existe pas.`);
+      if ((v === 'marche' || v === 'pose') && !point(e['vers'])) warnings.push(`${what}, ${ou} : « vers » doit être [x, y].`);
+      if (v === 'ensemble') (Array.isArray(e['ensemble']) ? e['ensemble'] : []).filter(isObj).forEach((x, i) => verifier(x as CineEtape, `${ou} (en même temps n°${i + 1})`));
+    };
+    etapes.forEach((e, i) => verifier(e, `étape ${i + 1}`));
+    return { acteurs, etapes };
+  };
+  const cines: Record<string, CineDef> = {};
+  for (const [id, q] of Object.entries(isObj(raw['cinematiques']) ? raw['cinematiques'] : {})) {
+    if (!isObj(q)) continue;
+    const what = `${where}, cinématique « ${id} »`;
+    if (!decors[String(q['decor'])]) warnings.push(`${what} : le décor « ${String(q['decor'])} » n'existe pas.`);
+    const { acteurs, etapes } = lireScript(q, what);
+    let arrivee: ArriveeDef | undefined;
+    if (isObj(q['arrivee'])) {
+      const r = (Array.isArray(q['arrivee']['repliques']) ? q['arrivee']['repliques'] : []).filter((x): x is string => typeof x === 'string');
+      if (!r.length) warnings.push(`${what} : le message d'arrivée n'a pas de répliques.`);
+      for (const x of r) if (x.length > REPLIQUE_MAX) warnings.push(`${what}, arrivée : réplique trop longue pour un téléphone (${x.length} > ${REPLIQUE_MAX}) : « ${x} »`);
+      const m = q['arrivee']['montre'];
+      arrivee = { repliques: r, ...(isObj(m) ? { montre: m as unknown as NonNullable<ArriveeDef['montre']> } : {}) };
+      if (arrivee.montre?.objet && !c.equipment[arrivee.montre.objet]) warnings.push(`${what}, arrivée : l'objet « ${arrivee.montre.objet} » n'existe pas dans equipment.json.`);
+    }
+    cines[id] = { id, nom: String(q['nom'] ?? id), lieu: Math.floor(num(q['lieu'], 1)), decor: String(q['decor']), acteurs, etapes, ...(arrivee ? { arrivee } : {}) };
+  }
+  const a = isObj(raw['accueil']) ? raw['accueil'] : {};
+  if (!decors[String(a['decor'])]) warnings.push(`${where}, accueil : le décor « ${String(a['decor'])} » n'existe pas.`);
+  const { acteurs, etapes } = lireScript(a, `${where}, accueil`);
+  return {
+    accueil: {
+      titre: typeof a['titre'] === 'string' ? a['titre'] : 'De la cave à Vegas',
+      sousTitre: typeof a['sousTitre'] === 'string' ? a['sousTitre'] : '',
+      decor: String(a['decor']),
+      acteurs,
+      etapes,
+      ...(isObj(a['musique']) ? { musique: a['musique'] as unknown as MusiqueDef } : {}),
+    },
+    decors,
+    cines,
   };
 }

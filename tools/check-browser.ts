@@ -43,7 +43,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
     localStorage.clear();
     localStorage.setItem('cave-a-vegas/sauvegarde', JSON.stringify({ format: 1, savedAt: Date.now(), state: { version: 9, venueId: 'grande-ville', money: 123456 } }));
   });
-  await page.goto(URL + '?vitesse=8');
+  await page.goto(URL + '?accueil=non&vitesse=8');
   await page.waitForSelector('[data-testid=money]');
   if (!(await page.waitForSelector('[data-testid=redemarrage]', { timeout: 3000 }).catch(() => null))) errors.push('[test] pas de message de redémarrage pour une ancienne partie');
   await page.screenshot({ path: `${OUT}/${name}-0-redemarrage.png` });
@@ -405,7 +405,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
     const state = { version: 10, venueId: 'cave', money: 100, nextUid: 10, equipment: [eq(1, 'blackjack', 6, 0), eq(2, 'roulette', 0, 400)] };
     localStorage.setItem('cave-a-vegas/sauvegarde', JSON.stringify({ format: 1, savedAt: Date.now(), state }));
   });
-  await page.goto(URL);
+  await page.goto(URL + '?accueil=non');
   if (!(await page.waitForSelector('[data-testid=nouveautes]', { timeout: 5000 }).catch(() => null))) errors.push('[test] pas d’annonce après conversion de la sauvegarde');
   await page.screenshot({ path: `${OUT}/${name}-23-sauvegarde-convertie.png` });
   await tap('[data-testid=nouveautes-ok]');
@@ -833,7 +833,7 @@ if (process.env.SEUL === 'scenes') {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(`[exception] ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && errors.push(`[error] ${m.text()}`));
-    await page.goto(URL + '?test=1');
+    await page.goto(URL + '?test=1&accueil=non');
     await page.waitForSelector('[data-testid=money]');
     errors.push(...(await spectacles(page, name)));
     console.log(errors.length ? `${name} :\n  ${errors.join('\n  ')}` : `${name} : aucune erreur.`);

@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { Controls } from './controls.ts';
 import { RoomScene } from './RoomScene.ts';
+import { CineScene, type CineInit } from './cinematique.ts';
 import { initMusic } from './music.ts';
 import { initSfx } from './sfx.ts';
 
@@ -34,6 +35,22 @@ export function startGame(parent: HTMLElement, session: Session): Phaser.Game {
   });
   game.registry.set('dpr', ratio);
   game.scene.add('room', new RoomScene(session, controls), true);
+  game.scene.add('cine', new CineScene(session), false);
+
+  // la page d'accueil et les cinématiques ont leur propre scène, par-dessus la salle (gelée et cachée pendant ce temps)
+  let courant = '';
+  const suivreEcran = () => {
+    const ecran = session.ecran.get();
+    const id = session.cineEnCours?.id ?? '';
+    const cle = ecran === 'cine' ? `cine:${id}` : ecran;
+    if (cle === courant) return;
+    courant = cle;
+    if (game.scene.isActive('cine') || game.scene.isPaused('cine')) game.scene.stop('cine');
+    if (ecran === 'accueil') game.scene.start('cine', { mode: 'accueil' } satisfies CineInit);
+    else if (ecran === 'cine' && id) game.scene.start('cine', { mode: 'cine', id } satisfies CineInit);
+  };
+  session.ecran.subscribe(suivreEcran);
+  suivreEcran();
 
   const resize = () => {
     const r = dpr();

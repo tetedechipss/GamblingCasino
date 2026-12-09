@@ -24,6 +24,11 @@ if (testMode) {
 const testSave = import.meta.env.DEV && new URLSearchParams(location.search).has('test');
 const session = new Session(content, testMode ? null : (globalThis.localStorage ?? null), testSave ? TEST_SAVE_KEY : undefined);
 session.startAutosave();
+// Page d'accueil au lancement. En développement : ?accueil=non (essais automatiques) saute l'accueil et coupe les cinématiques ;
+// ?client=<id> aussi ; ?test garde les cinématiques (le menu de test les rejoue) mais saute l'accueil.
+const accueilNon = import.meta.env.DEV && new URLSearchParams(location.search).get('accueil') === 'non';
+if (accueilNon || testMode) session.couperHistoire();
+else if (!testSave) session.ouvrirAccueil();
 if (testMode) {
   // essai d'un client : pas de tutoriel
   session.state.tuto = null;

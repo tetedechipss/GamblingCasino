@@ -286,6 +286,13 @@ const ferme = (page: Page) =>
     s.popup.set(null);
     s.panel.set('none');
     s.closeBuild?.();
+    // page d'accueil, cinématique ou message d'arrivée restés ouverts : retour au jeu
+    if (s.ecran.get() !== 'jeu') {
+      s.cineEnCours = null;
+      s.cinePause.set(false);
+      s.ecran.set('jeu');
+    }
+    s.finArrivee?.();
   });
 
 interface Ecran {
@@ -409,6 +416,58 @@ const ECRANS: Ecran[] = [
       await page.waitForTimeout(500);
       await page.click('[data-testid=tuto-passer]', { force: true });
       await page.waitForTimeout(300);
+    },
+  },
+  {
+    id: 'page-accueil',
+    vertical: 'jamais',
+    go: async (page) => {
+      await page.evaluate(() => session().ouvrirAccueil());
+      await page.waitForTimeout(1800);
+    },
+  },
+  {
+    id: 'page-accueil-confirmation',
+    vertical: 'jamais',
+    go: async (page) => {
+      await page.evaluate(() => {
+        session().aSauvegarde = true;
+        session().ouvrirAccueil();
+      });
+      await page.waitForTimeout(800);
+      await page.click('[data-testid=accueil-nouvelle]', { force: true });
+    },
+  },
+  {
+    id: 'cinematique',
+    vertical: 'jamais',
+    go: async (page) => {
+      await page.evaluate(() => session().lancerCine('bar-fetes', true));
+      await page.waitForTimeout(9000);
+    },
+  },
+  {
+    id: 'cinematique-passer',
+    vertical: 'jamais',
+    go: async (page) => {
+      await page.evaluate(() => session().lancerCine('cave-bar', true));
+      await page.waitForTimeout(2500);
+      await page.click('[data-testid=cine-passer]', { force: true });
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    id: 'arrivee-parrain',
+    jeu: true,
+    vertical: 'jamais',
+    go: async (page) => {
+      await page.evaluate(() => {
+        const s = session();
+        s.state.tuto = null;
+        s.state.meta.histoire.arrivee = 'bar-fetes';
+        s.notify();
+      });
+      await page.waitForTimeout(7000);
     },
   },
   ...[1, 2, 3, 4, 5].map(
@@ -674,7 +733,7 @@ async function main(): Promise<void> {
 
     await page.goto(url);
     await page.evaluate(() => localStorage.clear());
-    await page.goto(url);
+    await page.goto(`${url}?accueil=non`);
     await page.waitForSelector('[data-testid=money]', { timeout: 30000 });
     await page.evaluate(() => (session().speed = 0));
 

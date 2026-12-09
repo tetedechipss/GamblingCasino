@@ -33,7 +33,7 @@ import { updateScene } from './scene.ts';
 import { tutoBloqueExpulsion, tutoBloqueRamassage, tutoBouge, tutoMaxClients, tutoRevendu, tableOfferte, updateTuto } from './tutoriel.ts';
 import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, ServiceDef, TenueDef, VenueDef, ZoneDef, Verre } from './types.ts';
 
-export const STATE_VERSION = 25;
+export const STATE_VERSION = 26;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -593,6 +593,7 @@ export function newMeta(): Meta {
     historique: [],
     totaux: {},
     fin: null,
+    histoire: { vues: [], cine: null, arrivee: null },
   };
 }
 

@@ -1,6 +1,7 @@
 // Progression d'un lieu à l'autre : déménagement, Réputation et son arbre, traits de patron.
 // Tout ce qui survit au déménagement est dans `s.meta` (et la collection `s.seen`).
 import { createGame, fill, hireFree, venueOf } from './game.ts';
+import { copieHistoire, declencherCine } from './histoire.ts';
 import { modsOf } from './mods.ts';
 import { drawWeighted } from './cards.ts';
 import type { Content, GameState, NoeudDef, VenueDef } from './types.ts';
@@ -80,7 +81,10 @@ export function demenager(s: GameState, c: Content, traitId: string | null): { o
     arriveeLieu: s.time,
     historique: [...s.meta.historique, { lieu: s.venueId, duree: s.time - s.meta.arriveeLieu, gagne: s.stats.totalEarned }],
     totaux: addTotaux(s.meta.totaux, s.stats),
+    histoire: copieHistoire(s.meta.histoire),
   };
+  // la cinématique de ce lieu (si on ne l'a pas déjà vue) est à jouer
+  declencherCine(n, c);
   const m = modsOf(n, c);
   n.money = st.next.argentDepart + Math.round(m.argentDepart * st.next.multiplicateur);
   for (const id of m.employesOfferts) hireFree(n, c, id);
@@ -106,6 +110,7 @@ export function arriverDirectement(s: GameState, c: Content, venueId: string): G
     offreTraits: null,
     arriveeLieu: s.time,
     totaux: addTotaux(s.meta.totaux, s.stats),
+    histoire: copieHistoire(s.meta.histoire),
   };
   const m = modsOf(n, c);
   n.money = v.argentDepart + Math.round(m.argentDepart * v.multiplicateur);
