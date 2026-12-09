@@ -1,10 +1,12 @@
 {
   "_aide": "Réglages des règles du jeu. Les durées sont en secondes. Modifier ici, puis lancer npm run balance pour vérifier le rythme.",
-  "soif": {
-    "premiere": 30,
-    "ensuite": 45,
-    "vidage": 2,
-    "bonusPatience": 15
+  "boisson": {
+    "_aide": "Lieux 1 à 3, les clients se servent eux-mêmes : part de ceux qui se servent en arrivant (arrivee), secondes de jeu à la table avant d'aller chercher un verre (apres, puis encore), secondes pour se servir, et secondes pendant lesquelles le verre reste dans la main. Les serveurs (lieux 4 et 5) se règlent dans staff.json.",
+    "arrivee": 0.5,
+    "apres": [25, 60],
+    "encore": [50, 120],
+    "servir": 1,
+    "verre": 40
   },
   "panne": {
     "dureeReparation": 3

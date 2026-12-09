@@ -290,6 +290,8 @@ function Shop({ session }: { session: Session }) {
                     {decoReach(d) || 'Agit sur toute la salle.'}
                     {d.pause?.type === 'boire' && ' · des clients viennent s’y asseoir pour boire un verre'}
                     {d.pause?.type === 'fumer' && ' · certains clients viennent y fumer'}
+                    {d.boisson && (d.boisson.serveurs ? ' · permet d’embaucher des serveurs' : ' · les clients viennent s’y servir un verre')}
+                    {d.mur && ' · à poser dos au mur'}
                     {d.couche === 'sol' && ' · on marche dessus, et on peut poser des meubles dessus'}
                     {d.lumiere ? ' · éclaire la salle' : ''}
                     {d.max ? ` · ${owned} / ${d.max} au plus` : owned > 0 && <> · possédé : {owned}</>}
@@ -435,7 +437,7 @@ function Staff({ session }: { session: Session }) {
         const lvl = G.staffLevel(s, d.id);
         const up = G.staffUpgradePrice(s, c, d.id);
         const lvlMax = !Number.isFinite(up);
-        const dispo = G.staffAvailable(s, c, d);
+        const blocked = G.staffBlocked(s, c, d);
         return (
           <article class="card card-staff" key={d.id}>
             <CharThumb src={`${BASE}assets/characters/${d.image}`} />
@@ -444,6 +446,15 @@ function Staff({ session }: { session: Session }) {
                 {d.nom} {count > 0 && <span class="lvl">niv. {lvl}</span>}
               </h3>
               <p class="desc">{d.description}</p>
+              {d.service && (
+                <p class="stats gain" data-testid="bonus-serveur">
+                  Client servi : {c.statistiques.patience.emoji} +{Math.round(d.service.patience * 100)} %, gros gains +{Math.round(d.service.grosGains * 100)} %
+                  <br />
+                  <span class="dim">
+                    (il reste plus longtemps ; s’il fait parfois des gros gains, ses chances montent de {Math.round(d.service.grosGains * 100)} points)
+                  </span>
+                </p>
+              )}
               <p class="stats">
                 {d.tache === 'distribuer'
                   ? `${count} / ${max} (un par table)`
@@ -463,8 +474,8 @@ function Staff({ session }: { session: Session }) {
               <p class="stats dim">Embauché une fois pour toutes, sans salaire.</p>
             </div>
             <div class="buttons">
-              {!dispo && <span class="owned-tag small">Arrive plus tard dans le voyage</span>}
-              {dispo && !full && (
+              {blocked && <span class="owned-tag small">{blocked}</span>}
+              {!blocked && !full && (
                 <button class={`buy ${s.money >= price ? '' : 'disabled'}`} onClick={() => session.hire(d.id)} data-testid={`hire-${d.id}`}>
                   Embaucher
                   <br />
@@ -483,7 +494,7 @@ function Staff({ session }: { session: Session }) {
       })}
       <p class="hint">
         Sans employés, c'est toi qui fais tout : va sur le tapis vert derrière une table pour distribuer, reste à côté d'une machine en panne pour la
-        réparer, passe près d'un client assoiffé pour le servir, ou reste un instant à côté d'un tricheur pour le mettre dehors.
+        réparer, ou reste un instant à côté d'un tricheur pour le mettre dehors.
       </p>
     </Panel>
   );
@@ -1103,7 +1114,8 @@ function BuildBar({ session }: { session: Session }) {
 /** Revendre l'objet qu'on est en train de déplacer. */
 function MovingSell({ session, uid }: { session: Session; uid: number }) {
   const e = session.state.equipment.find((q) => q.uid === uid);
-  return e ? <SellButton session={session} uid={uid} value={G.resaleValue(e)} /> : null;
+  // les tables à boissons offertes restent dans la salle
+  return e && !session.content.equipment[e.defId]?.deBase ? <SellButton session={session} uid={uid} value={G.resaleValue(e)} /> : null;
 }
 
 function SellButton({ session, uid, value }: { session: Session; uid: number; value: number }) {

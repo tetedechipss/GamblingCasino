@@ -73,7 +73,7 @@ export type CellKind = 'T' | 'D' | 'P' | 'A';
 /** Forme et places d'un objet posé en (0, 0), calculées une fois par objet et par rotation (tout se décale ensuite). */
 interface RelShape {
   cells: { cell: Cell; kind: CellKind }[];
-  needs: { kind: 'place' | 'croupier'; cells: Cell[] }[];
+  needs: { kind: Need['kind']; cells: Cell[] }[];
 }
 const relShapes = new WeakMap<EquipmentDef, RelShape[]>();
 
@@ -94,6 +94,7 @@ function relShape(def: EquipmentDef, rot: Rot): RelShape {
   r.needs = seatPoints(def, 0, 0, rot).map((p) => ({ kind: 'place' as const, cells: approachCells(def, 0, 0, rot, p) }));
   const d = dealerPoint(def, 0, 0, rot);
   if (d) r.needs.push({ kind: 'croupier', cells: approachCells(def, 0, 0, rot, d) });
+  if (def.boisson) r.needs.push({ kind: 'boisson', cells: drinkCells(def, 0, 0, rot) });
   return r;
 }
 
@@ -150,12 +151,44 @@ export function approachCells(def: EquipmentDef, x: number, y: number, rot: Rot,
   return out.sort((u, v) => u.d - v.d).map((o) => o.c);
 }
 
+/**
+ * Petites cases d'où l'on se sert à un coin boisson : les cases « A » de sa forme (devant le comptoir),
+ * sinon celles qui touchent le meuble.
+ */
+export function drinkCells(def: EquipmentDef, x: number, y: number, rot: Rot): Cell[] {
+  const shape = shapeCells(def, x, y, rot);
+  const front = shape.filter((q) => q.kind === 'A').map((q) => q.cell);
+  if (front.length) return front;
+  const mine = new Set(shape.map((q) => `${q.cell[0]},${q.cell[1]}`));
+  const out = new Map<string, Cell>();
+  for (const { cell } of shape)
+    for (const [dx, dy] of DIR4) {
+      const n: Cell = [cell[0] + dx, cell[1] + dy];
+      const key = `${n[0]},${n[1]}`;
+      if (!mine.has(key)) out.set(key, n);
+    }
+  return [...out.values()];
+}
+
+/** Le dos du meuble (le côté opposé à celui des clients) touche-t-il partout un mur ? */
+export function againstWall(l: Layout, def: EquipmentDef, x: number, y: number, rot: Rot): boolean {
+  // rot 0 : le dos est en haut ; puis à droite, en bas, à gauche
+  const [dx, dy] = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[rot];
+  const body = bodyRect(def, x, y, rot);
+  for (let j = 0; j < body.h; j++)
+    for (let i = 0; i < body.w; i++) {
+      const edge = dx ? i === (dx > 0 ? body.w - 1 : 0) : j === (dy > 0 ? body.h - 1 : 0);
+      if (edge && isOwned(l, body.x + i + dx, body.y + j + dy)) return false;
+    }
+  return true;
+}
+
 // ---------- Plan de la salle ----------
 
 /** Une place (client ou croupier) qui doit rester accessible. */
 export interface Need {
   uid: number;
-  kind: 'place' | 'croupier';
+  kind: 'place' | 'croupier' | 'boisson';
   cells: Cell[];
 }
 
@@ -323,16 +356,20 @@ export function canPlaceOn(base: Layout, content: Content, cand: Candidate): Pla
     if (base.aisle[i]) return { ok: false, reason: "Ça tomberait dans l'allée de l'entrée" };
     if (base.blocked[i] || base.allee[i]) return { ok: false, reason: 'Ça serait sur un autre équipement' };
   }
+  if (def.mur && !againstWall(base, def, cand.x, cand.y, cand.rot)) return { ok: false, reason: 'Mets-le dos à un mur (essaie de le pivoter)' };
   // On pose l'objet (sur une copie), puis on vérifie que chaque place reste atteignable depuis l'entrée.
   const l: Layout = { ...base, blocked: base.blocked.slice(), allee: base.allee.slice(), dealer: base.dealer.slice(), needs: base.needs.slice() };
   const before = l.needs.length;
   stamp(l, def, -1, cand.x, cand.y, cand.rot);
   const reach = reachableFrom(l, l.entrance);
   const ok = (n: Need) => n.cells.some(([x, y]) => inBounds(l, x, y) && reach[y * l.w + x] === 1);
-  for (const n of l.needs.slice(before))
-    if (!ok(n)) return { ok: false, reason: n.kind === 'croupier' ? 'Le croupier ne pourrait pas atteindre sa place' : 'Les clients ne pourraient pas atteindre une place' };
-  for (const n of l.needs.slice(0, before))
-    if (!ok(n)) return { ok: false, reason: n.kind === 'croupier' ? "Ça couperait l'accès à la place d'un croupier" : "Ça couperait l'accès aux places d'un autre jeu" };
+  const NEUF = { place: 'Les clients ne pourraient pas atteindre une place', croupier: 'Le croupier ne pourrait pas atteindre sa place', boisson: 'Personne ne pourrait venir s’y servir' };
+  const ANCIEN = { place: "Ça couperait l'accès aux places d'un autre jeu", croupier: "Ça couperait l'accès à la place d'un croupier", boisson: "Ça couperait l'accès aux boissons" };
+  for (const n of l.needs.slice(before)) if (!ok(n)) return { ok: false, reason: NEUF[n.kind] };
+  // un accès déjà bouché avant (ancienne sauvegarde) n'empêche pas de poser autre chose
+  let avant: Uint8Array | null = null;
+  const bouche = (n: Need) => !n.cells.some(([x, y]) => inBounds(l, x, y) && (avant ??= reachableFrom(base, base.entrance))[y * l.w + x] === 1);
+  for (const n of l.needs.slice(0, before)) if (!ok(n) && !bouche(n)) return { ok: false, reason: ANCIEN[n.kind] };
   return { ok: true };
 }
 

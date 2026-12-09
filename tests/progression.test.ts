@@ -68,7 +68,7 @@ describe('déménagement', () => {
     const n = r.state;
     expect(n.venueId).toBe('arriere-salle');
     expect(n.money).toBe(c.venues['arriere-salle']!.argentDepart);
-    expect(n.equipment.map((e) => e.defId)).toEqual(['blackjack-salon']);
+    expect(n.equipment.map((e) => e.defId)).toEqual(['blackjack-salon', 'table-bouteilles']);
     expect(n.staff).toEqual([]);
     expect(n.cartes).toEqual(['tracts']);
     // le patron change de tenue avec la salle

@@ -43,7 +43,7 @@ export const STATISTIQUES_PAR_DEFAUT: Content['statistiques'] = {
 };
 
 export const REGLES_PAR_DEFAUT: Regles = {
-  soif: { premiere: 30, ensuite: 45, vidage: 2, bonusPatience: 15 },
+  boisson: { arrivee: 0.5, apres: [25, 60], encore: [50, 120], servir: 1, verre: 40 },
   panne: { dureeReparation: 3 },
   qualite: { richesseParEtoile: 0.2 },
   cartes: { poids: { commun: 60, rare: 22, epique: 7, legendaire: 0.6 }, bonusParSalle: { rare: 2, epique: 2, legendaire: 1.2 }, choix: 3 },
@@ -262,7 +262,7 @@ export function buildContent(raw: RawContent): Content {
     npcs,
     texts: {
       panne: [],
-      soif: [],
+      vaBoire: [],
       merciBoisson: [],
       expulse: [],
       jackpotVoisin: [],

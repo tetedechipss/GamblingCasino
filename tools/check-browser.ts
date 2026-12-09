@@ -374,6 +374,9 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/${name}-22-vegas-agrandi-en-haut.png` });
 
+  // Les coins boisson de chaque lieu (lot 4) : bar posé si besoin, des clients, et une capture rapprochée
+  errors.push(...(await coinsBoisson(page, name)));
+
   // Une partie d'avant le lot 2 (version 10) : objets remplacés ou remboursés, annonce et copie de côté
   await page.goto(URL + 'atelier');
   await page.evaluate(() => {
@@ -390,7 +393,7 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
     const s = (window as unknown as Win).__session;
     return { eq: s.state.equipment.map((e) => e.defId).join(','), money: s.state.money, copie: localStorage.getItem('cave-a-vegas/sauvegarde-v10') !== null };
   });
-  if (conv.eq !== 'poker-cave' || conv.money < 500 || !conv.copie) errors.push(`[test] conversion de la sauvegarde : ${JSON.stringify(conv)}`);
+  if (conv.eq !== 'poker-cave,table-whisky' || conv.money < 500 || !conv.copie) errors.push(`[test] conversion de la sauvegarde : ${JSON.stringify(conv)}`);
 
   // Fluidité (images par seconde)
   const fps = await page.evaluate(async () => {
@@ -407,6 +410,81 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
     return (frames * 1000) / (performance.now() - t0);
   });
   console.log(`${name} : ${fps.toFixed(0)} images/s`);
+  return errors;
+}
+
+/** Pour chaque lieu : on installe le coin boisson, on fait tourner la salle, et on vérifie qu'on y boit. */
+async function coinsBoisson(page: Page, name: string): Promise<string[]> {
+  const errors: string[] = [];
+  for (const n of [1, 2, 3]) {
+    const r = await page.evaluate(async (num) => {
+      const P = await import('/src/sim/progression.ts' as string);
+      const G = await import('/src/sim/game.ts' as string);
+      const Grid = await import('/src/sim/grid.ts' as string);
+      const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const c = s.content;
+      const v = Object.values(c.venues as Record<string, any>).find((q) => q.numero === num)!; // eslint-disable-line @typescript-eslint/no-explicit-any
+      s.speed = 0;
+      s.replaceState(P.arriverDirectement(s.state, c, v.id));
+      const st = s.state;
+      st.money = 1e13;
+      const z = v.zones.find((q: { prix: number }) => q.prix === 0);
+      const haut = [(z.x + z.largeur / 2) * 2, z.y * 2] as const;
+      const place = (id: string, near: readonly [number, number]) => {
+        const spot = Grid.findPlacement(c, G.roomOf(st, c), st.equipment, id, near, 0);
+        if (spot) G.buy(st, c, spot);
+      };
+      const ici = Object.values(c.equipment as Record<string, any>).filter((d) => d.lieux.includes(v.id)); // eslint-disable-line @typescript-eslint/no-explicit-any
+      const bar = ici.find((d) => d.boisson && !d.deBase);
+      if (bar) place(bar.id, haut);
+      const machine = ici.find((d) => d.categorie === 'machine');
+      for (let i = 0; i < 6; i++) place(machine.id, [z.x * 2, (z.y + 1) * 2]);
+      G.hire(st, c, 'croupier');
+      G.hire(st, c, 'caissier');
+      const coin = st.equipment.find((e: { defId: string }) => c.equipment[e.defId].boisson);
+      if (!coin) return { erreur: 'pas de coin boisson' };
+      const d = c.equipment[coin.defId];
+      const [w, h] = Grid.rotatedSize(d, coin.rot);
+      const verres = () => st.clients.filter((q: { verre?: unknown }) => q.verre).length;
+      const auBar = () => st.clients.filter((q: { boit?: { etape: string } }) => q.boit?.etape === 'sert').length;
+      for (let i = 0; i < 600; i++) G.advance(st, c, 0.5);
+      // on s'arrête à un moment où quelqu'un est en train de se servir
+      for (let i = 0; i < 1200 && !(auBar() && verres() >= 2); i++) G.advance(st, c, 0.1);
+      // le patron à côté du coin boisson (la caméra le suit), sans sortir de la salle ni courir après un gros gain
+      delete st.patronCourse;
+      delete st.patronJackpot;
+      st.patronKO = false;
+      st.player = Grid.cellCenter(Grid.nearestWalkable(G.layoutOf(st, c), coin.x / 2 - 1, Math.min((coin.y + h) / 2 + 0.5, v.hauteur - 0.6)));
+      s.emit([{ type: 'layout' }]);
+      return { uid: coin.uid as number, w, h, verres: verres(), servis: st.stats.boissons as number };
+    }, n);
+    if ('erreur' in r) {
+      errors.push(`[test] lieu ${n} : ${r.erreur}`);
+      continue;
+    }
+    if (!r.verres || !r.servis) errors.push(`[test] lieu ${n} : personne ne boit (${JSON.stringify(r)})`);
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => ((window as unknown as { __session: any }).__session.popup.set(null))); // eslint-disable-line @typescript-eslint/no-explicit-any
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${OUT}/${name}-30-boissons-${n}.png` });
+    // gros plan sur le coin boisson (position à l'écran lue dans la scène)
+    const clip = await page.evaluate((uid) => {
+      const scene = (window as unknown as { __game: any }).__game.scene.getScenes(true)[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const b = scene.eqs.get(uid)?.sprite.getBounds();
+      if (!b) return null;
+      const view = scene.cameras.main.worldView;
+      const rect = document.querySelector('canvas')!.getBoundingClientRect();
+      const k = rect.width / view.width;
+      const x0 = rect.left + (b.x - 56 - view.x) * k;
+      const y0 = rect.top + (b.y - 40 - view.y) * k;
+      const x = Math.max(0, x0);
+      const y = Math.max(0, y0);
+      return { x, y, width: Math.min(window.innerWidth - x, (b.width + 112) * k), height: Math.min(window.innerHeight - y, (b.height + 100) * k) };
+    }, r.uid);
+    if (clip && clip.width > 40 && clip.height > 40) await page.screenshot({ path: `${OUT}/${name}-31-coin-${n}.png`, clip });
+    else errors.push(`[test] lieu ${n} : coin boisson hors de l’écran`);
+    await page.evaluate(() => ((window as unknown as { __session: any }).__session.speed = 1)); // eslint-disable-line @typescript-eslint/no-explicit-any
+  }
   return errors;
 }
 

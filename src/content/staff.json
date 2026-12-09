@@ -52,8 +52,11 @@
   {
     "id": "serveur",
     "nom": "Serveur",
-    "description": "Apporte à boire aux clients assoiffés, qui restent alors plus longtemps. Ne renverse presque rien.",
+    "description": "Prend les verres au bar et les apporte aux joueurs à leur place. Ne renverse presque rien.",
     "tache": "servir",
+    "lieuMin": 4,
+    "exigeBar": true,
+    "service": {"patience": 0.3, "grosGains": 0.02, "plateau": 3},
     "prix": 500,
     "plusieurs": true,
     "max": 3,

@@ -71,6 +71,15 @@ export interface EquipmentDef {
    * chance : probabilité qu'un client en ait envie ; duree : secondes, entre les deux valeurs.
    */
   pause?: { type: 'boire' | 'fumer'; chance: number; duree: [number, number] };
+  /**
+   * Coin boisson : sans « serveurs », les clients viennent s'y servir ; avec, on peut embaucher des serveurs.
+   * Les clients et les serveurs se placent sur les cases « A » de la forme (sinon tout autour).
+   */
+  boisson?: { verres: Verre[]; serveurs?: boolean };
+  /** Déjà là en arrivant dans le lieu : ni en boutique, ni à vendre (on peut le déplacer). */
+  deBase?: boolean;
+  /** Le dos du meuble doit être contre un mur de la salle. */
+  mur?: boolean;
   /** Image posée au sol sous l'objet (le coin fumeur et son tapis), tournée avec lui. */
   fond?: string;
   /** Images qui défilent (danseuse, fontaine), à la place de l'image fixe. */
@@ -257,12 +266,28 @@ export type MecaniqueDef =
       spectacles: SpectacleDef[];
     };
 
+/** Types de verres (images public/assets/fx/verre_<type>.png). */
+export type Verre = 'whisky' | 'biere' | 'vin' | 'cocktail' | 'champagne' | 'bubble';
+
+export interface ServiceDef {
+  /** Patience en plus (0,3 = le client servi reste 30 % plus longtemps). */
+  patience: number;
+  /** Chances en plus de gros gain (0,02 = 2 % de plus), pour les clients qui en font parfois. */
+  grosGains: number;
+  /** Verres emportés à chaque passage au bar. */
+  plateau: number;
+}
+
 export interface StaffDef {
   id: string;
   nom: string;
   description: string;
   tache: 'ramasser' | 'distribuer' | 'reparer' | 'servir' | 'expulser';
   prix: number;
+  /** Il faut d'abord avoir posé un bar à serveurs (« boisson.serveurs » dans equipment.json). */
+  exigeBar?: boolean;
+  /** Serveurs : ce que gagne un client servi (affiché sur la fiche d'embauche), et verres par plateau. */
+  service?: ServiceDef;
   /** Embauchable seulement à partir de cette salle (numéro de salles.json). */
   lieuMin?: number;
   /** Peut-on en embaucher plusieurs ? (le prix est alors multiplié à chaque embauche) */
@@ -439,7 +464,7 @@ export interface Texts {
   pilePleine: string[];
   pasDeCroupier: string[];
   panne: string[];
-  soif: string[];
+  vaBoire: string[];
   merciBoisson: string[];
   expulse: string[];
   /** Ce que disent les autres clients quand quelqu'un gagne le jackpot (s'ils n'ont pas leurs propres phrases). */
@@ -455,14 +480,15 @@ export interface Texts {
 
 /** Réglages des règles du jeu (regles.json), pour équilibrer sans toucher au code. */
 export interface Regles {
-  soif: {
-    /** Secondes de jeu avant la première soif, puis entre deux soifs. */
-    premiere: number;
-    ensuite: number;
-    /** Un client assoiffé perd sa patience autant de fois plus vite. */
-    vidage: number;
-    /** Patience rendue par une boisson (secondes). */
-    bonusPatience: number;
+  boisson: {
+    /** Part des clients qui passent se servir en arrivant (0 à 1). */
+    arrivee: number;
+    /** Clients qui se servent eux-mêmes : secondes de jeu avant d'aller chercher un verre, la première fois puis ensuite. */
+    apres: [number, number];
+    encore: [number, number];
+    /** Secondes passées à se servir, puis secondes pendant lesquelles le verre reste dans la main. */
+    servir: number;
+    verre: number;
   };
   panne: {
     /** Temps de réparation par le patron (secondes). */
@@ -625,7 +651,7 @@ export interface PlacedEquipment {
 /** « traine » : tricheur expulsé, traîné jusqu'à la porte par le videur ou le patron. */
 /** flane : entré alors que tout est pris, il se balade près des jeux en attendant une place. */
 /** court : il a gagné le jackpot et court partout. curieux : il va voir le jackpot de près. ko : évanoui par terre (grosse mise perdue). */
-export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale' | 'traine' | 'flane' | 'court' | 'curieux' | 'ko' | 'vers-pause' | 'pause';
+export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale' | 'traine' | 'flane' | 'court' | 'curieux' | 'ko' | 'vers-pause' | 'pause' | 'boit';
 
 export interface Client {
   id: number;
@@ -643,9 +669,18 @@ export interface Client {
   earning: boolean;
   /** 0 = debout, 1 = assis, entre les deux = en train de s'asseoir ou de se lever. */
   sit: number;
-  /** Secondes de jeu avant d'avoir soif. */
-  soif: number;
-  assoiffe: boolean;
+  /** Verre à la main (reste : secondes avant qu'il soit vide ; un client servi le garde). */
+  verre?: { type: Verre; reste: number };
+  /** Secondes de jeu avant d'aller se chercher un verre. */
+  envieBoire?: number;
+  /** Parti se servir (phase « boit ») : le coin boisson, la case visée, où il en est. Sa place de jeu reste la sienne. */
+  boit?: { uid: number; etape: 'sort' | 'va' | 'sert'; x: number; y: number; reste: number; vers: Cell };
+  /** Retourne à sa place avec son verre (la table reste « complète »). */
+  revient?: boolean;
+  /** Un serveur lui a apporté un verre (bonus donné une seule fois). */
+  servi?: boolean;
+  /** A reçu un verre offert par le livreur. */
+  offert?: boolean;
   /** Tricheur : occupe sa place sans payer. */
   triche: boolean;
   /** Avancement de l'expulsion par le patron (0 à 1). */
@@ -687,6 +722,8 @@ export interface StaffMember {
   facing: 1 | -1;
   /** 0 = debout, 1 = assis (croupier à sa table). */
   sit: number;
+  /** Serveur : verres qui restent sur son plateau. */
+  plateau?: number;
   /** Videur : client qu'il traîne dehors. */
   escorte?: number | null;
 }
@@ -849,7 +886,7 @@ export type SimEvent =
   | { type: 'panne'; uid: number }
   /** by : 'patron', l'uid de l'employé, ou 'client' (un client bricoleur). */
   | { type: 'repare'; uid: number; by: 'patron' | 'client' | number }
-  | { type: 'servi'; clientId: number; by: 'patron' | number }
+  | { type: 'servi'; clientId: number; by: 'client' | number }
   | { type: 'expulse'; clientId: number; by: 'patron' | number }
   /** Un tricheur a volé cette somme (affichage). */
   | { type: 'vol'; clientId: number; amount: number }

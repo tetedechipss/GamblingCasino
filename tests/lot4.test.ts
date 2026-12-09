@@ -1,0 +1,249 @@
+// Retouches, lot 4 : les boissons, les bars et les serveurs.
+import { describe, expect, it } from 'vitest';
+import { advance, attractivite, buy, createGame, hire, layoutOf, move, newEquipment, quality, roomOf, sell, spawnClient, STANDING, step } from '../src/sim/game.ts';
+import { canPlace, drinkCells, reachableFrom, SUB } from '../src/sim/grid.ts';
+import { deserialize, serialize } from '../src/sim/save.ts';
+import type { Content, GameState, PlacedEquipment, SimEvent } from '../src/sim/types.ts';
+import { vraiContenu as c } from './helpers.ts';
+
+/** Partie dans un lieu, avec de quoi acheter. */
+function salle(lieu: string, seed = 5): GameState {
+  const s = createGame(c, seed, lieu);
+  s.money = 1e12;
+  return s;
+}
+
+/** Chaque place de jeu, de croupier et chaque coin boisson reste accessible depuis la porte. */
+function toutAccessible(s: GameState, contenu: Content = c): boolean {
+  const l = layoutOf(s, contenu);
+  const reach = reachableFrom(l, l.entrance);
+  return l.needs.every((n) => n.cells.some(([x, y]) => x >= 0 && y >= 0 && x < l.w && y < l.h && reach[y * l.w + x] === 1));
+}
+
+const TABLES = { cave: 'table-whisky', 'arriere-salle': 'table-bouteilles' } as const;
+
+describe('les tables à boissons des lieux 1 et 2', () => {
+  for (const [lieu, id] of Object.entries(TABLES)) {
+    it(`${lieu} : déjà là, à côté de l’entrée, sans la bloquer`, () => {
+      const s = salle(lieu);
+      const t = s.equipment.find((e) => e.defId === id)!;
+      expect(t).toBeDefined();
+      const v = c.venues[lieu]!;
+      // à moins de deux cases de la porte
+      expect(Math.hypot(t.x / SUB - v.entree, t.y / SUB - (v.hauteur - 1))).toBeLessThanOrEqual(2);
+      // la salle de départ reste valide, allée de l'entrée comprise
+      for (const e of s.equipment) expect(canPlace(c, roomOf(s, c), s.equipment, e, e.uid), e.defId).toEqual({ ok: true });
+      expect(toutAccessible(s)).toBe(true);
+    });
+    it(`${lieu} : on peut la déplacer, mais ni la vendre ni en acheter une autre`, () => {
+      const s = salle(lieu);
+      const t = s.equipment.find((e) => e.defId === id)!;
+      expect(sell(s, c, t.uid).ok).toBe(false);
+      expect(buy(s, c, { defId: id, x: 0, y: 0, rot: 0 }).ok).toBe(false);
+      expect(move(s, c, t.uid, 0, 0, 0).ok).toBe(true);
+    });
+  }
+});
+
+describe('les clients se servent eux-mêmes (lieux 1 à 3)', () => {
+  /** La cave avec plusieurs machines, et seulement des clients patients. */
+  function cavePleine(seed = 8): GameState {
+    const s = salle('cave', seed);
+    for (const [x, y] of [[0, 0], [2, 0], [4, 0], [0, 6], [2, 6]] as const) expect(buy(s, c, { defId: 'machine-pourrie', x, y, rot: 0 }).ok).toBe(true);
+    hire(s, c, 'croupier');
+    hire(s, c, 'caissier');
+    return s;
+  }
+
+  it('plusieurs vont boire en même temps, gardent leur place, reviennent avec un verre', () => {
+    const s = cavePleine();
+    let aPlusieurs = false;
+    let revenus = 0;
+    const partis = new Map<number, { uid: number; index: number; depuis: number }>();
+    for (let i = 0; i < 20 * 600; i++) {
+      step(s, c);
+      const boivent = s.clients.filter((q) => q.phase === 'boit');
+      if (boivent.length >= 2) aPlusieurs = true;
+      // jamais deux clients sur la même place (ceux qui boivent gardent la leur)
+      const places = s.clients.filter((q) => q.seat && q.seat.index < STANDING).map((q) => `${q.seat!.uid}:${q.seat!.index}`);
+      expect(new Set(places).size).toBe(places.length);
+      for (const q of boivent) {
+        expect(q.seat).not.toBeNull();
+        if (!partis.has(q.id)) partis.set(q.id, { ...q.seat!, depuis: s.time });
+        // personne ne reste coincé
+        expect(s.time - partis.get(q.id)!.depuis).toBeLessThan(30);
+      }
+      for (const [id, avant] of partis) {
+        const q = s.clients.find((o) => o.id === id);
+        if (q?.phase === 'joue') {
+          expect(q.seat).toEqual({ uid: avant.uid, index: avant.index });
+          if (q.verre) revenus++;
+          partis.delete(id);
+        } else if (!q) partis.delete(id);
+      }
+    }
+    expect(aPlusieurs).toBe(true);
+    expect(revenus).toBeGreaterThan(10);
+    expect(s.stats.boissons).toBeGreaterThan(10);
+  });
+
+  it('aucun bonus de patience, et la patience ne s’use pas pendant le trajet', () => {
+    const s = cavePleine();
+    for (let i = 0; i < 20 * 300; i++) {
+      const avant = new Map(s.clients.map((q) => [q.id, { patience: q.patience, phase: q.phase }]));
+      step(s, c);
+      for (const q of s.clients) {
+        const a = avant.get(q.id);
+        if (!a) continue;
+        expect(q.patience).toBeLessThanOrEqual(a.patience + 1e-9);
+        if (q.phase === 'boit' && a.phase === 'boit') expect(q.patience).toBe(a.patience);
+      }
+    }
+  });
+
+  it('si la table est déplacée pendant qu’il boit, il retourne à sa place', () => {
+    const s = cavePleine();
+    for (let i = 0; i < 20 * 300 && !s.clients.some((q) => q.phase === 'boit' && q.boit!.etape === 'va'); i++) step(s, c);
+    const q = s.clients.find((o) => o.phase === 'boit')!;
+    const place = { ...q.seat! };
+    const t = s.equipment.find((e) => e.defId === 'table-whisky')!;
+    expect(move(s, c, t.uid, 0, 10, 0).ok).toBe(true);
+    expect(q.phase).toBe('vers-place');
+    expect(q.seat).toEqual(place);
+  });
+});
+
+describe('pas de serveur dans les lieux 1 à 3', () => {
+  for (const lieu of ['cave', 'arriere-salle', 'petite-ville'])
+    it(lieu, () => {
+      const s = salle(lieu);
+      const r = hire(s, c, 'serveur');
+      expect(r.ok).toBe(false);
+      expect(r.reason).toContain(Object.values(c.venues).find((v) => v.numero === 4)!.nom);
+      expect(s.staff).toEqual([]);
+    });
+});
+
+describe('le vieux comptoir de la salle des fêtes', () => {
+  const pose = { defId: 'vieux-bar', x: 24, y: 0, rot: 0 } as const;
+
+  it('s’achète contre un mur seulement, un seul exemplaire', () => {
+    const s = salle('petite-ville');
+    expect(canPlace(c, roomOf(s, c), s.equipment, { ...pose, y: 4 }).reason).toContain('mur');
+    expect(buy(s, c, pose).ok).toBe(true);
+    expect(buy(s, c, { ...pose, x: 30 }).reason).toContain('Pas plus de 1');
+  });
+
+  it('donne un léger plus (clients et étoiles), pas de patience, et les clients s’y servent', () => {
+    const s = salle('petite-ville');
+    const avant = { attrait: attractivite(s, c), etoiles: quality(s, c).raw };
+    expect(buy(s, c, pose).ok).toBe(true);
+    expect(attractivite(s, c)).toBeGreaterThan(avant.attrait);
+    expect(quality(s, c).raw).toBeGreaterThan(avant.etoiles);
+    expect(c.equipment['vieux-bar']!.aura).toBeUndefined();
+    hire(s, c, 'croupier');
+    advance(s, c, 400);
+    expect(s.stats.boissons).toBeGreaterThan(0);
+  });
+
+  it('on ne peut pas boucher le devant du comptoir', () => {
+    const s = salle('petite-ville');
+    expect(buy(s, c, pose).ok).toBe(true);
+    const bar = s.equipment.at(-1)!;
+    const devant = drinkCells(c.equipment['vieux-bar']!, bar.x, bar.y, bar.rot);
+    expect(devant).toHaveLength(6);
+    for (const [x, y] of devant) expect(canPlace(c, roomOf(s, c), s.equipment, { defId: 'pots-fleurs', x, y, rot: 0 }).ok).toBe(false);
+  });
+});
+
+describe('les verres', () => {
+  it('chaque lieu a ses verres, et le verre finit par se vider', () => {
+    const s = salle('cave');
+    const ev: SimEvent[] = [];
+    const q = spawnClient(s, c, ev, 'mamie-jackpot')!;
+    delete q.boit;
+    q.phase = 'flane';
+    q.verre = { type: 'whisky', reste: 1 };
+    advance(s, c, 1.1);
+    expect(q.verre).toBeUndefined();
+    expect(c.equipment['table-whisky']!.boisson!.verres).toEqual(['whisky']);
+    expect(c.equipment['table-bouteilles']!.boisson!.verres.length).toBeGreaterThan(1);
+  });
+});
+
+describe('lot 4 : une partie en cours est convertie sans rien perdre', () => {
+  /** Sauvegarde d'avant le lot 4 (version 16) : sans table à boissons. */
+  function avant(lieu: string, objets: [string, number, number, number][], staff: string[] = [], niveau = 1) {
+    const s = createGame(c, 7, lieu);
+    s.money = 1000;
+    s.equipment = objets.map(([id, x, y, prix], i): PlacedEquipment => newEquipment(i + 1, id, x, y, 0, prix));
+    s.nextUid = 100;
+    s.staff = staff.map((id, i) => ({ uid: 200 + i, id, x: 3, y: 3, path: [], targetUid: null, timer: 0, facing: 1 as const, sit: 0 }));
+    if (niveau > 1) s.staffLevels['serveur'] = niveau;
+    const r = deserialize(serialize({ ...s, version: 16 } as GameState, 0), c);
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  }
+
+  it('la table apparaît près de l’entrée sans toucher aux meubles qui ne gênent pas', () => {
+    const r = avant('cave', [['poker-cave', 6, 1, 0], ['machine-pourrie', 0, 0, 25]]);
+    expect(r.state.equipment.map((e) => [e.defId, e.x, e.y])).toEqual([
+      ['poker-cave', 6, 1],
+      ['machine-pourrie', 0, 0],
+      ['table-whisky', 10, 10],
+    ]);
+    expect(r.state.money).toBe(1000);
+    expect(r.notice).toContain('bouteilles');
+    expect(toutAccessible(r.state)).toBe(true);
+  });
+
+  it('un meuble à la place de la table : tout reste dans la salle, rien n’est bloqué', () => {
+    const r = avant('cave', [['poker-cave', 6, 1, 0], ['radio', 10, 10, 90]]);
+    expect(r.state.equipment.map((e) => e.defId).sort()).toEqual(['poker-cave', 'radio', 'table-whisky']);
+    expect(r.state.money).toBe(1000);
+    expect(toutAccessible(r.state)).toBe(true);
+  });
+
+  it('salle pleine à craquer : le meuble qui gêne est déplacé ou remboursé', () => {
+    // la cave couverte de télés : plus un coin de libre près de la porte
+    const s = createGame(c, 7, 'cave');
+    s.equipment = [];
+    s.money = 1e9;
+    for (let y = 0; y < 12; y += 2) for (let x = 0; x < 18; x += 2) buy(s, c, { defId: 'radio', x, y, rot: 0 });
+    const radios = s.equipment.length;
+    const paye = s.equipment.reduce((a, e) => a + e.prixPaye, 0);
+    const r = deserialize(serialize({ ...s, money: 0, version: 16 } as GameState, 0), c);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.equipment.some((e) => e.defId === 'table-whisky')).toBe(true);
+    const restent = r.state.equipment.filter((e) => e.defId === 'radio');
+    const rendu = paye - restent.reduce((a, e) => a + e.prixPaye, 0);
+    expect(restent.length).toBeGreaterThanOrEqual(radios - 4);
+    expect(r.state.money).toBe(rendu);
+    expect(toutAccessible(r.state)).toBe(true);
+  });
+
+  it('les serveurs des lieux 1 à 3 sont remboursés : embauches et niveaux', () => {
+    const r = avant('arriere-salle', [['blackjack-salon', 7, 2, 0]], ['serveur', 'serveur', 'caissier'], 3);
+    const d = c.staff['serveur']!;
+    const m = c.venues['arriere-salle']!.multPrix!;
+    const rendu = Math.round(d.prix * m) + Math.round(d.prix * m * d.multPrixEmbauche) + Math.round(d.prixAmelioration * m) + Math.round(d.prixAmelioration * m * d.multPrixAmelioration);
+    expect(r.state.staff.map((q) => q.id)).toEqual(['caissier']);
+    expect(r.state.staffLevels['serveur']).toBeUndefined();
+    expect(r.state.money).toBe(1000 + rendu);
+  });
+
+  it('l’ancien comptoir de la salle des fêtes est remboursé en entier', () => {
+    const r = avant('petite-ville', [['blackjack', 16, 1, 0], ['bar', 20, 8, 63000]]);
+    expect(r.state.equipment.map((e) => e.defId)).toEqual(['blackjack']);
+    expect(r.state.money).toBe(64000);
+    expect(r.notice).toContain('comptoir');
+  });
+
+  it('une partie déjà convertie ne bouge plus', () => {
+    const r = avant('cave', [['poker-cave', 6, 1, 0]]);
+    const encore = deserialize(serialize(r.state, 0), c);
+    if (!encore.ok) throw new Error(encore.error);
+    expect(encore.notice).toBeUndefined();
+    expect(encore.state.equipment).toEqual(r.state.equipment);
+  });
+});

@@ -92,10 +92,11 @@
   {
     "id": "livreur",
     "nom": "Livreur",
-    "description": "Sert à boire aux clients assoiffés à moins de « rayon » cases de lui, comme un serveur (gratuitement).",
-    "joueur": "Sert à boire aux clients assoiffés autour de lui.",
+    "description": "Offre un verre aux joueurs à moins de « rayon » cases de lui : ils restent « patience » plus longtemps (une fois chacun).",
+    "joueur": "Offre un bubble tea aux joueurs autour de lui, qui restent un peu plus longtemps (⏳ +15 %).",
     "actif": true,
     "rayon": 2.5,
+    "patience": 0.15,
     "textes": [
       "Livraison ! Signez ici. Non, là.",
       "Un bubble tea, perles en plus !",

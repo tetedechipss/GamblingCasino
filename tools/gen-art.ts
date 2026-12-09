@@ -14,6 +14,7 @@ import * as T from './art/tables.ts';
 import * as F from './art/fetes.ts';
 import * as M from './art/mafia.ts';
 import * as V from './art/vegas.ts';
+import * as B from './art/boissons.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const force = process.argv.includes('--force');
@@ -146,7 +147,12 @@ out(`${A}/fx/coin.png`, P.coin);
 out(`${A}/fx/pile_1.png`, () => P.pile(1));
 out(`${A}/fx/pile_2.png`, () => P.pile(2));
 out(`${A}/fx/pile_3.png`, () => P.pile(3));
-out(`${A}/fx/soif.png`, P.drinkIcon);
+for (const v of ['whisky', 'biere', 'vin', 'cocktail', 'champagne', 'bubble'] as const) out(`${A}/fx/verre_${v}.png`, () => B.verre(v));
+out(`${A}/equipment/table-whisky_0.png`, B.tableWhisky);
+out(`${A}/equipment/table-bouteilles_0.png`, B.tableBouteillesFace);
+out(`${A}/equipment/table-bouteilles_1.png`, B.tableBouteillesCote);
+for (const [id, k] of [['vieux-bar', 'vieux'], ['bar-trefle', 'trefle'], ['bar-vegas', 'vegas']] as const)
+  B.bar(k).forEach((image, i) => out(`${A}/equipment/${id}_${i}.png`, () => image));
 out(`${A}/fx/panne.png`, P.brokenIcon);
 
 // Personnages fixes

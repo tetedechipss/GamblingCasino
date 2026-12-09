@@ -6,6 +6,7 @@ import {
   cellAt,
   cellCenter,
   dealerPoint,
+  drinkCells,
   entranceCell,
   fillRatio,
   footprintCells,
@@ -30,7 +31,7 @@ import { pick, pickWeighted, random, randRange } from './rng.ts';
 import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
 import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, TenueDef, VenueDef, ZoneDef } from './types.ts';
 
-export const STATE_VERSION = 16;
+export const STATE_VERSION = 17;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -313,6 +314,21 @@ export function staffAvailable(s: GameState, c: Content, def: StaffDef): boolean
   return venueOf(s, c).numero >= (def.lieuMin ?? 1);
 }
 
+/** Pourquoi on ne peut pas embaucher cet employé pour l'instant (lieu trop petit, pas de bar), ou null. */
+export function staffBlocked(s: GameState, c: Content, def: StaffDef): string | null {
+  if (!staffAvailable(s, c, def)) {
+    const v = Object.values(c.venues).find((q) => q.numero === def.lieuMin);
+    return `Disponible à partir de « ${v?.nom ?? 'plus tard'} »`;
+  }
+  if (def.exigeBar && !barAServeurs(s, c)) return 'Achète d’abord le bar (Boutique, Décoration)';
+  return null;
+}
+
+/** Le bar posé qui permet d'avoir des serveurs (lieux 4 et 5). */
+export function barAServeurs(s: GameState, c: Content): PlacedEquipment | undefined {
+  return s.equipment.find((e) => c.equipment[e.defId]?.boisson?.serveurs);
+}
+
 /** Nombre maximum d'employés de ce type (un croupier par table). */
 export function staffMax(s: GameState, c: Content, def: StaffDef): number {
   if (!def.plusieurs) return 1;
@@ -561,6 +577,7 @@ export function newEquipment(uid: number, defId: string, x: number, y: number, r
 export function buy(s: GameState, c: Content, cand: Candidate, ev: SimEvent[] = []): Result {
   const def = c.equipment[cand.defId];
   if (def && !def.lieux.includes(s.venueId)) return { ok: false, reason: 'Pas disponible dans ce lieu' };
+  if (def?.deBase) return { ok: false, reason: 'Elle est déjà là' };
   if (def?.max && countOwned(s, def.id) >= def.max) return { ok: false, reason: `Pas plus de ${def.max} dans la salle` };
   const price = priceOf(s, c, cand.defId);
   if (s.money < price) return { ok: false, reason: 'Pas assez d’argent' };
@@ -594,6 +611,7 @@ export function sell(s: GameState, c: Content, uid: number, ev: SimEvent[] = [])
   const i = s.equipment.findIndex((q) => q.uid === uid);
   if (i < 0) return { ok: false, reason: 'Introuvable' };
   const e = s.equipment[i]!;
+  if (c.equipment[e.defId]?.deBase) return { ok: false, reason: 'Ça reste dans la salle : tu peux seulement la déplacer' };
   if (e.pile > 0) collect(s, c, uid, 'patron', ev);
   s.money += resaleValue(e);
   s.equipment.splice(i, 1);
@@ -632,7 +650,8 @@ export function distanceTo(c: Content, e: PlacedEquipment, x: number, y: number)
 export function hire(s: GameState, c: Content, staffId: string): Result {
   const def = c.staff[staffId];
   if (!def) return { ok: false, reason: 'Employé inconnu' };
-  if (!staffAvailable(s, c, def)) return { ok: false, reason: `Disponible à partir de « ${c.venues[Object.keys(c.venues).find((k) => c.venues[k]!.numero === def.lieuMin) ?? '']?.nom ?? 'plus tard'} »` };
+  const blocked = staffBlocked(s, c, def);
+  if (blocked) return { ok: false, reason: blocked };
   if (staffCount(s, staffId) >= staffMax(s, c, def))
     return { ok: false, reason: def.tache === 'distribuer' ? 'Un croupier par table : achète une table de plus' : 'Déjà embauché' };
   const price = hirePrice(s, c, staffId);
@@ -647,7 +666,7 @@ export function hire(s: GameState, c: Content, staffId: string): Result {
 /** Employé offert (arbre de Réputation) : arrive par la porte, sans payer. */
 export function hireFree(s: GameState, c: Content, staffId: string): boolean {
   const def = c.staff[staffId];
-  if (!def || !staffAvailable(s, c, def) || staffCount(s, staffId) >= staffMax(s, c, def)) return false;
+  if (!def || staffBlocked(s, c, def) || staffCount(s, staffId) >= staffMax(s, c, def)) return false;
   const v = venueOf(s, c);
   const door = center(doorCell(v));
   s.staff.push({ uid: s.nextUid++, id: staffId, x: door.x, y: door.y, path: [entranceCell(v)], targetUid: null, timer: 0, facing: 1, sit: 0 });
@@ -760,7 +779,8 @@ function repathClient(s: GameState, c: Content, cl: Client): void {
     const p = pathFor(s, c, cl, pauseApproaches(s, c, cl));
     if (p) cl.path = p;
     else endPause(s, c, cl);
-  } else if (cl.phase === 'flane' || cl.phase === 'court') cl.path = [];
+  } else if (cl.phase === 'boit') backToSeat(s, c, cl);
+  else if (cl.phase === 'flane' || cl.phase === 'court') cl.path = [];
   else if (cl.phase === 'curieux') {
     // le décor a changé pendant qu'il regardait : il retourne à sa place
     delete cl.curieux;
@@ -787,6 +807,8 @@ function leave(s: GameState, c: Content, cl: Client): void {
   cl.phase = 'depart';
   cl.earning = false;
   delete cl.pause;
+  delete cl.boit;
+  delete cl.revient;
   repathClient(s, c, cl);
 }
 
@@ -878,8 +900,6 @@ export function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: s
     facing: 1,
     earning: false,
     sit: 0,
-    soif: c.regles.soif.premiere,
-    assoiffe: false,
     triche: false,
     expulsion: 0,
   };
@@ -907,6 +927,7 @@ export function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: s
         const line = pick(s, npc.repliques.arrivee);
         if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
       }
+      drinkOnTheWay(s, c, cl);
       return cl;
     }
   }
@@ -1059,7 +1080,6 @@ export function startPause(s: GameState, c: Content, cl: Client, retour: 'depart
   cl.seat = null;
   cl.sit = 0;
   cl.earning = false;
-  cl.assoiffe = false;
   return true;
 }
 
@@ -1154,14 +1174,18 @@ function intimidate(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void 
   }
 }
 
-/** Livreur : sert à boire aux clients assoiffés à moins de « rayon » cases, comme un serveur bénévole. */
+/** Livreur : offre un verre aux joueurs à moins de « rayon » cases de lui, qui restent un peu plus longtemps. */
 function deliver(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void {
   const def = c.comportements['livreur'];
   if (!def?.actif) return;
   const r = def.rayon ?? 2.5;
   for (const q of s.clients) {
-    if (q === cl || !q.assoiffe || Math.hypot(q.x - cl.x, q.y - cl.y) > r) continue;
-    serve(s, c, q, 'patron', ev);
+    if (q === cl || q.phase !== 'joue' || q.triche || q.offert || q.verre || Math.hypot(q.x - cl.x, q.y - cl.y) > r) continue;
+    q.offert = true;
+    q.patience += (c.npcs[q.npcId]?.patience ?? 0) * (def.patience ?? 0.15);
+    q.verre = { type: 'bubble', reste: c.regles.boisson.verre };
+    s.stats.boissons++;
+    ev.push({ type: 'servi', clientId: q.id, by: 'client' });
     const line = pick(s, def.textes ?? []);
     if (line && random(s) < 0.5) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
   }
@@ -1221,6 +1245,15 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   if (npc?.comportement === 'plombier') plumberPass(s, c, cl, ev);
   if (npc?.comportement === 'intimide' && cl.phase === 'joue') intimidate(s, c, cl, ev);
   if (npc?.comportement === 'livreur' && cl.phase !== 'depart') deliver(s, c, cl, ev);
+  // Le verre se vide (un client servi à table le garde).
+  if (cl.verre && !cl.servi && cl.phase !== 'boit') {
+    cl.verre.reste -= dt;
+    if (cl.verre.reste <= 0) delete cl.verre;
+  }
+  if (cl.phase === 'boit') {
+    updateDrinker(s, c, cl, dt, ev);
+    return;
+  }
   if (cl.phase === 'flane') {
     if (npc) updateStroller(s, c, cl, npc, dt, ev);
     else leave(s, c, cl);
@@ -1297,11 +1330,12 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   const e = cl.seat && s.equipment.find((q) => q.uid === cl.seat!.uid);
   // Assis, la patience dépend aussi de ce qu'il y a autour (bar, toilettes…).
   const calm = (e && cl.phase !== 'vers-place' ? layoutBonus(s, c, e.uid).patience : 1) * modsOf(s, c).patience * (ambiance.length ? ambianceAt(cl) : 1);
-  cl.patience -= (dt * (cl.assoiffe ? c.regles.soif.vidage : 1)) / calm;
+  cl.patience -= dt / calm;
   if (cl.phase === 'vers-place') {
     if (walk(cl, speed, dt)) {
       // debout : il joue tout de suite, sans s'asseoir
       cl.phase = standing ? 'joue' : 'installe';
+      if (standing) delete cl.revient;
       cl.sit = 0;
     } else if (cl.patience <= 0) leave(s, c, cl);
     return;
@@ -1317,7 +1351,10 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     cl.sit = Math.min(1, cl.sit + dt / SIT_TIME);
     if (spot) slideTo(cl, spot, remaining, dt);
     faceTable(c, cl, e);
-    if (cl.sit >= 1) cl.phase = 'joue';
+    if (cl.sit >= 1) {
+      cl.phase = 'joue';
+      delete cl.revient;
+    }
     return;
   }
   // phase « joue » : assis à la table
@@ -1341,16 +1378,8 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     }
     return;
   }
-  if (!cl.triche && !cl.assoiffe) {
-    cl.soif -= dt;
-    if (cl.soif <= 0) {
-      cl.assoiffe = true;
-      if (random(s) < 0.6) {
-        const line = pick(s, c.texts.soif);
-        if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
-      }
-    }
-  }
+  // Envie d'un verre : il va se servir en gardant sa place (là où il n'y a pas de serveurs).
+  if (!cl.triche && !cl.verre && thirst(s, c, cl, dt, ev)) return;
   // Un tricheur occupe la place sans rien dépenser… et vole le casino.
   if (cl.triche) steal(s, c, cl, e, dt, ev);
   const rate = cl.triche ? 0 : seatRate(s, c, e, cl.npcId, standing);
@@ -1423,7 +1452,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
   }
 }
 
-// ---------- Pannes, boissons, tricheurs ----------
+// ---------- Pannes, tricheurs ----------
 
 /** Secondes de jeu avant la panne de cette machine (un peu différent d'une machine à l'autre, sans hasard). */
 export function breakAfter(c: Content, e: PlacedEquipment): number {
@@ -1454,18 +1483,123 @@ export function repair(s: GameState, e: PlacedEquipment, by: 'patron' | 'client'
   ev.push({ type: 'repare', uid: e.uid, by });
 }
 
-/** Une boisson : le client n'a plus soif et reste un peu plus longtemps. */
-export function serve(s: GameState, c: Content, cl: Client, by: 'patron' | number, ev: SimEvent[]): void {
-  if (!cl.assoiffe) return;
-  cl.assoiffe = false;
-  cl.soif = c.regles.soif.ensuite;
-  cl.patience += c.regles.soif.bonusPatience;
-  s.stats.boissons++;
-  ev.push({ type: 'servi', clientId: cl.id, by });
-  if (random(s) < 0.4) {
-    const line = pick(s, c.texts.merciBoisson);
+// ---------- Boissons : le client se sert lui-même (lieux 1 à 3) ----------
+
+/** Coins boisson en libre-service (sans serveurs). */
+function selfService(s: GameState, c: Content): PlacedEquipment[] {
+  return s.equipment.filter((e) => {
+    const b = c.equipment[e.defId]?.boisson;
+    return !!b && !b.serveurs;
+  });
+}
+
+/** Le temps passe à sa place : au bout d'un moment il se lève pour aller se servir. Renvoie true s'il y va. */
+function thirst(s: GameState, c: Content, cl: Client, dt: number, ev: SimEvent[]): boolean {
+  const spots = selfService(s, c);
+  if (!spots.length) return false;
+  const r = c.regles.boisson;
+  // la première fois, puis de plus en plus tard une fois qu'il a déjà bu
+  cl.envieBoire ??= randRange(s, r.apres[0], r.apres[1]);
+  cl.envieBoire -= dt;
+  if (cl.envieBoire > 0) return false;
+  cl.envieBoire = randRange(s, r.encore[0], r.encore[1]);
+  return goDrink(s, c, cl, pick(s, spots)!, ev);
+}
+
+/** La case d'où il va se servir : chacun la sienne devant les bouteilles ; s'il y a foule, on se serre. */
+function drinkTarget(s: GameState, c: Content, e: PlacedEquipment): Cell | undefined {
+  const def = c.equipment[e.defId];
+  if (!def?.boisson) return undefined;
+  const l = layoutOf(s, c);
+  const reach = cached(s, c).reach;
+  const cells = drinkCells(def, e.x, e.y, e.rot).filter(([x, y]) => inReach(l, reach, x, y));
+  const taken = new Set(s.clients.filter((q) => q.boit).map((q) => `${q.boit!.vers[0]},${q.boit!.vers[1]}`));
+  const free = cells.filter(([x, y]) => !taken.has(`${x},${y}`));
+  return pick(s, free.length ? free : cells);
+}
+
+/** Il quitte sa place (qui reste la sienne) pour aller au coin boisson. */
+export function goDrink(s: GameState, c: Content, cl: Client, e: PlacedEquipment, ev: SimEvent[]): boolean {
+  const out = seatExit(s, c, cl);
+  const target = out && drinkTarget(s, c, e);
+  if (!out || !target) return false;
+  const o = center(out);
+  cl.phase = 'boit';
+  cl.earning = false;
+  cl.boit = { uid: e.uid, etape: 'sort', x: o.x, y: o.y, reste: 0.25, vers: target };
+  cl.path = [];
+  if (random(s) < 0.35) {
+    const line = pick(s, c.texts.vaBoire);
     if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
   }
+  return true;
+}
+
+/** En arrivant, sa place retenue, il passe souvent se servir avant de s'asseoir. */
+function drinkOnTheWay(s: GameState, c: Content, cl: Client): void {
+  if (cl.triche || random(s) >= c.regles.boisson.arrivee) return;
+  const e = pick(s, selfService(s, c));
+  const target = e && drinkTarget(s, c, e);
+  const path = target && pathFor(s, c, cl, [target]);
+  if (!e || !target || !path) return;
+  cl.phase = 'boit';
+  cl.boit = { uid: e.uid, etape: 'va', x: cl.x, y: cl.y, reste: 0, vers: target };
+  cl.path = path;
+}
+
+/** Retour à sa place, verre en main (ou pas, si le coin boisson a bougé). */
+function backToSeat(s: GameState, c: Content, cl: Client): void {
+  delete cl.boit;
+  cl.revient = true;
+  cl.sit = 0;
+  cl.phase = 'vers-place';
+  cl.path = [];
+  repathClient(s, c, cl);
+}
+
+/** Il descend de son tabouret, marche jusqu'aux bouteilles, se sert, revient. Sa patience ne s'use pas pendant ce temps. */
+function updateDrinker(s: GameState, c: Content, cl: Client, dt: number, ev: SimEvent[]): void {
+  const k = cl.boit;
+  const e = k && s.equipment.find((q) => q.uid === k.uid);
+  const def = e && c.equipment[e.defId];
+  if (!cl.seat) {
+    delete cl.boit;
+    leave(s, c, cl);
+    return;
+  }
+  if (!k || !e || !def?.boisson) {
+    backToSeat(s, c, cl);
+    return;
+  }
+  if (k.etape === 'sort') {
+    slideTo(cl, k, k.reste, dt);
+    cl.sit = Math.max(0, cl.sit - dt / 0.25);
+    k.reste -= dt;
+    if (k.reste > 0) return;
+    cl.sit = 0;
+    const path = pathFor(s, c, cl, [k.vers]);
+    if (!path) {
+      backToSeat(s, c, cl);
+      return;
+    }
+    cl.path = path;
+    k.etape = 'va';
+    return;
+  }
+  if (k.etape === 'va') {
+    if (walk(cl, WALK * (c.npcs[cl.npcId]?.vitesse ?? 1) * modsOf(s, c).vitesseClients, dt)) {
+      k.etape = 'sert';
+      k.reste = c.regles.boisson.servir;
+      faceTable(c, cl, e);
+    }
+    return;
+  }
+  k.reste -= dt;
+  if (k.reste > 0) return;
+  cl.verre = { type: pick(s, def.boisson.verres) ?? 'whisky', reste: c.regles.boisson.verre };
+  s.stats.boissons++;
+  ev.push({ type: 'servi', clientId: cl.id, by: 'client' });
+  backToSeat(s, c, cl);
 }
 
 /** Le tricheur est raccompagné dehors : sa place se libère. */
@@ -1843,10 +1977,6 @@ export function isCheating(cl: Client): boolean {
   return cl.triche && cl.phase === 'joue';
 }
 
-export function isThirsty(cl: Client): boolean {
-  return cl.assoiffe && cl.phase === 'joue';
-}
-
 // ---------- Employés ----------
 
 function accessCells(s: GameState, c: Content, e: PlacedEquipment): Cell[] {
@@ -2002,6 +2132,10 @@ function clientTask(s: GameState, c: Content, m: StaffMember, want: (cl: Client)
   };
 }
 
+function updateWaiter(s: GameState, c: Content, m: StaffMember, dt: number): void {
+  if (m.path.length) walk(m, staffSpeed(s, c, m.id), dt);
+}
+
 function standUp(s: GameState, c: Content, m: StaffMember): void {
   if (m.sit <= 0) return;
   m.sit = 0;
@@ -2060,7 +2194,7 @@ function dealerPointOf(c: Content, e: PlacedEquipment): Pt | null {
 
 // ---------- Patron ----------
 
-/** Distance (cases) à laquelle le patron sert ou expulse un client. */
+/** Distance (cases) à laquelle le patron expulse ou ramasse un client. */
 export const PATRON_CLIENT_REACH = 1.3;
 
 function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): void {
@@ -2091,8 +2225,6 @@ function updatePatron(s: GameState, c: Content, dt: number, ev: SimEvent[]): voi
     s.patronAction = { type: 'reparer', progress: Math.min(1, broken.reparation) };
     if (broken.reparation >= 1) repair(s, broken, 'patron', ev);
   }
-  // Servir à boire : en passant près d'un client assoiffé.
-  for (const cl of s.clients) if (isThirsty(cl) && dist(cl, s.player) <= PATRON_CLIENT_REACH) serve(s, c, cl, 'patron', ev);
   // Expulser : rester un instant à côté du tricheur.
   const cheat = s.clients.find((cl) => isCheating(cl) && dist(cl, s.player) <= PATRON_CLIENT_REACH);
   if (cheat) {
@@ -2166,7 +2298,7 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
     if (tache === 'ramasser') updateCashier(s, c, m, dt, ev);
     else if (tache === 'distribuer') updateDealer(s, c, m, dt);
     else if (tache === 'reparer') updateRepairer(s, c, m, dt, ev);
-    else if (tache === 'servir') updateWorker(s, c, m, dt, clientTask(s, c, m, isThirsty, (cl) => serve(s, c, cl, m.uid, ev)));
+    else if (tache === 'servir') updateWaiter(s, c, m, dt);
     else if (tache === 'expulser')
       updateWorker(
         s,
@@ -2222,7 +2354,9 @@ function updateVisits(s: GameState, c: Content, dt: number, ev: SimEvent[]): voi
 /** Depuis combien de temps chaque table a toutes ses places prises. */
 function updateFullTables(s: GameState, c: Content, dt: number): void {
   const seated = new Map<number, number>();
-  for (const cl of s.clients) if (cl.phase === 'joue' && cl.seat && cl.seat.index < STANDING) seated.set(cl.seat.uid, (seated.get(cl.seat.uid) ?? 0) + 1);
+  // parti se chercher un verre, il a toujours sa place
+  for (const cl of s.clients)
+    if ((cl.phase === 'joue' || cl.phase === 'boit' || cl.revient) && cl.seat && cl.seat.index < STANDING) seated.set(cl.seat.uid, (seated.get(cl.seat.uid) ?? 0) + 1);
   for (const e of s.equipment) {
     if (c.equipment[e.defId]?.categorie !== 'table') continue;
     e.pleinDepuis = (seated.get(e.uid) ?? 0) >= placesOf(s, c, e).length ? e.pleinDepuis + dt : 0;

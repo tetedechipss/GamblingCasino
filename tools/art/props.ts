@@ -155,25 +155,6 @@ export function pile(size: 1 | 2 | 3): Pix {
   return p;
 }
 
-/** Petite bulle avec un verre : le client a soif. */
-export function drinkIcon(): Pix {
-  const p = new Pix(16, 16);
-  p.ellipse(8, 7, 7, 6.5, hex('#fffbea'));
-  p.rect(6, 13, 3, 2, hex('#fffbea'));
-  // verre à cocktail
-  p.rect(5, 3, 7, 1, hex('#9ad8f0'));
-  p.line(5, 4, 8, 7, hex('#9ad8f0'));
-  p.line(11, 4, 8, 7, hex('#9ad8f0'));
-  p.rect(6, 4, 5, 1, hex('#f0607a'));
-  p.rect(7, 5, 3, 1, hex('#f0607a'));
-  p.rect(8, 7, 1, 3, hex('#9ad8f0'));
-  p.rect(6, 10, 5, 1, hex('#9ad8f0'));
-  p.set(11, 2, hex('#7ad870'));
-  p.set(12, 1, hex('#7ad870'));
-  p.outline(OUT);
-  return p;
-}
-
 /** Clé et étincelle : machine en panne. */
 export function brokenIcon(): Pix {
   const p = new Pix(16, 16);

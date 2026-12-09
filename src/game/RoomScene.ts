@@ -4,9 +4,9 @@ import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
 import { layoutBonuses, rectOf, type LayoutBonus } from '../sim/bonus.ts';
-import { decoMult, dealtBy, isCheating, isThirsty, layoutBonusMap, patronDeals, pauseSpot, pileCap, seatPointsOf, tables, tenueOf } from '../sim/game.ts';
+import { decoMult, dealtBy, isCheating, layoutBonusMap, patronDeals, pauseSpot, pileCap, seatPointsOf, tables, tenueOf } from '../sim/game.ts';
 import { bodyRect, dealerPoint, ownedMask, rotatedSize, seatPoints, shapeCells, SUB } from '../sim/grid.ts';
-import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent } from '../sim/types.ts';
+import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent, Client } from '../sim/types.ts';
 import type { Controls } from './controls.ts';
 import { sfx, vibrate } from './sfx.ts';
 
@@ -29,6 +29,16 @@ const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 const TILES_VISIBLE = 7;
 /** Clients dessinés au plus (performance, téléphone compris) : les autres restent simulés sans être affichés. */
 const MAX_CLIENTS_VISIBLES = 60;
+/** Images des verres (public/assets/fx). */
+const VERRES = ['whisky', 'biere', 'vin', 'cocktail', 'champagne', 'bubble'].map((v) => `verre_${v}`);
+
+/** Ce qu'un client tient à la main : sa cigarette au coin fumeur, sinon son verre. */
+function inHand(cl: Client, pause: 'boire' | 'fumer' | null): string | null {
+  if (pause === 'fumer') return 'cigarette';
+  if (cl.fete || cl.ruine || cl.phase === 'ko' || cl.phase === 'court' || cl.phase === 'traine') return null;
+  if (cl.verre) return `verre_${cl.verre.type}`;
+  return pause === 'boire' ? 'verre_biere' : null;
+}
 
 type CharMode = 'single' | 'sheet';
 
@@ -48,8 +58,7 @@ interface CharView {
   cropped: boolean;
   /** Prochain petit effet propre au client (monnaie bizarre…), en ms. */
   fxAt: number;
-  /** Petite icône au-dessus de la tête (soif) et étiquette (tricheur). */
-  icon: Phaser.GameObjects.Image | null;
+  /** Étiquette au-dessus de la tête (tricheur). */
   tag: Phaser.GameObjects.Text | null;
   /** Mains posées sur la table (croupier vu de face). */
   hands?: Phaser.GameObjects.Image;
@@ -170,7 +179,7 @@ export class RoomScene extends Phaser.Scene {
     for (const v of Object.values(c.venues))
       for (const f of [...(v.decor?.sols ?? []), ...(v.decor?.murs ?? []), v.decor?.mur, v.decor?.lampe, v.decor?.haut, v.decor?.tuyau, v.decor?.toile]) if (f) tiles.add(f);
     for (const f of tiles) this.load.image(f, `${BASE}assets/tiles/${f}.png`);
-    for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'soif', 'panne']) this.load.image(f, `${BASE}assets/fx/${f}.png`);
+    for (const f of ['shadow', 'coin', 'pile_1', 'pile_2', 'pile_3', 'panne', ...VERRES]) this.load.image(f, `${BASE}assets/fx/${f}.png`);
     this.load.image('stool', `${BASE}assets/equipment/stool.png`);
     this.load.image('char:patron', `${BASE}assets/characters/patron.png`);
     for (const t of c.tenues) this.load.image(`char:patron-${t.id}`, `${BASE}assets/characters/patron/${t.id}.png`);
@@ -428,16 +437,9 @@ export class RoomScene extends Phaser.Scene {
     g.destroy();
   }
 
-  /** Verre et cigarette tenus pendant une pause. */
+  /** Cigarette tenue pendant une pause au coin fumeur. */
   private makePauseTextures(): void {
     const g = this.add.graphics();
-    // verre de sirop avec sa paille
-    g.fillStyle(0x140c18).fillRect(0, 2, 7, 8);
-    g.fillStyle(0xd8f0ff).fillRect(1, 3, 5, 6);
-    g.fillStyle(0xe84a6a).fillRect(1, 5, 5, 4);
-    g.fillStyle(0xffffff).fillRect(4, 0, 1, 5);
-    g.generateTexture('verre', 7, 10);
-    g.clear();
     g.fillStyle(0x140c18).fillRect(0, 0, 10, 4);
     g.fillStyle(0xf4f0e6).fillRect(1, 1, 6, 2);
     g.fillStyle(0xff8a3a).fillRect(7, 1, 2, 2);
@@ -715,7 +717,6 @@ export class RoomScene extends Phaser.Scene {
       phase: Math.random() * 10,
       cropped: false,
       fxAt: 0,
-      icon: null,
       tag: null,
     };
   }
@@ -724,21 +725,14 @@ export class RoomScene extends Phaser.Scene {
     v.sprite.destroy();
     v.shadow.destroy();
     v.bubble?.destroy();
-    v.icon?.destroy();
     v.tag?.destroy();
     v.hands?.destroy();
     v.prop?.destroy();
   }
 
-  /** Icône de soif et étiquette « Tricheur ! » au-dessus d'un client. */
-  private clientMarks(v: CharView, thirsty: boolean, cheating: boolean, expulsion: number): void {
+  /** Étiquette « Tricheur ! » au-dessus d'un client. */
+  private clientMarks(v: CharView, cheating: boolean, expulsion: number): void {
     const head = v.sprite.y - 30;
-    if (thirsty && !v.icon) v.icon = this.add.image(0, 0, 'soif').setOrigin(0.5, 1).setDepth(9450);
-    if (!thirsty && v.icon) {
-      v.icon.destroy();
-      v.icon = null;
-    }
-    v.icon?.setPosition(v.sprite.x + 9, head + Math.round(Math.sin(this.time.now / 200 + v.phase) * 1.5)).setVisible(!v.bubble);
     if (cheating && !v.tag) v.tag = this.makeText('Tricheur !', 10, '#ff6a6a').setOrigin(0.5, 1).setDepth(9450);
     if (!cheating && v.tag) {
       v.tag.destroy();
@@ -820,8 +814,8 @@ export class RoomScene extends Phaser.Scene {
       });
       const view = this.chars.get(`c${cl.id}`)!;
       if (cl.earning) this.clientFx(cl.npcId, view);
-      this.clientMarks(view, isThirsty(cl), isCheating(cl), cl.expulsion);
-      this.pauseFx(view, rest && cl.sit >= 1 ? rest.def.pause!.type : null, cl.facing);
+      this.clientMarks(view, isCheating(cl), cl.expulsion);
+      this.propFx(view, inHand(cl, rest && cl.sit >= 1 ? rest.def.pause!.type : null), cl.facing);
     }
     for (const m of s.state.staff) {
       let extra: Pick<Pose, 'depth' | 'derriereTable'> = {};
@@ -839,25 +833,25 @@ export class RoomScene extends Phaser.Scene {
       }
   }
 
-  /** Pause : un verre à la main, ou une cigarette et ses ronds de fumée. */
-  private pauseFx(v: CharView, type: 'boire' | 'fumer' | null, facing: number): void {
-    if (!type) {
+  /** Dans la main : son verre, ou une cigarette et ses ronds de fumée. */
+  private propFx(v: CharView, key: string | null, facing: number): void {
+    if (!key) {
       v.prop?.destroy();
       delete v.prop;
       return;
     }
-    const key = type === 'boire' ? 'verre' : 'cigarette';
+    const fume = key === 'cigarette';
     v.prop ??= this.add.image(0, 0, key);
     const side = facing < 0 ? -1 : 1;
     const now = this.time.now;
     // de temps en temps il lève son verre
-    const sip = type === 'boire' && Math.sin(now / 700 + v.phase) > 0.8 ? 5 : 0;
+    const sip = !fume && Math.sin(now / 700 + v.phase) > 0.8 ? 5 : 0;
     v.prop
       .setTexture(key)
       .setFlipX(side < 0)
-      .setPosition(v.sprite.x + side * (type === 'boire' ? 9 : 8), v.sprite.y - (type === 'boire' ? 9 : 14) - sip)
+      .setPosition(v.sprite.x + side * (fume ? 8 : 9), v.sprite.y - (fume ? 14 : 10) - sip)
       .setDepth(v.sprite.depth + 0.002);
-    if (type !== 'fumer' || now < (v.smokeAt ?? 0)) return;
+    if (!fume || now < (v.smokeAt ?? 0)) return;
     v.smokeAt = now + 600 + Math.random() * 500;
     const puff = this.add.circle(v.prop.x + side * 4, v.prop.y - 2, 2, 0xd8d8e0, 0.6).setDepth(8500);
     this.tweens.add({ targets: puff, x: puff.x + side * 6, y: puff.y - 22, scale: 2.6, alpha: 0, duration: 1500, onComplete: () => puff.destroy() });

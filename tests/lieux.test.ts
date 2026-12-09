@@ -28,7 +28,7 @@ describe('lieux 3 à 5', () => {
       s.money = 1e12;
       // avec tous les espaces achetés : de quoi tout poser
       s.zones = v.zones.map((z) => z.id);
-      for (const d of propres) {
+      for (const d of propres.filter((q) => !q.deBase)) {
         const spot = packedPlacement(c, roomOf(s, c), s.equipment, d.id);
         expect(spot, d.id).not.toBeNull();
         expect(buy(s, c, spot!).ok, d.id).toBe(true);
@@ -150,17 +150,21 @@ describe('lieux 3 à 5', () => {
     expect(['leve', 'depart']).toContain(t.phase);
   });
 
-  it('le livreur sert à boire aux clients assoiffés autour de lui', () => {
+  it('le livreur offre un verre aux joueurs autour de lui, une seule fois chacun', () => {
     const s = arriverDirectement(newGame(), c, 'las-vegas');
     const ev: SimEvent[] = [];
     const q = spawnClient(s, c, ev, 'mamie-startup')!;
     const l = spawnClient(s, c, ev, 'livreur-bubble-tea')!;
-    q.assoiffe = true;
+    q.phase = 'joue';
     l.x = q.x + 1;
     l.y = q.y;
     const avant = s.stats.boissons;
-    advance(s, c, 0.1);
-    expect(q.assoiffe).toBe(false);
+    const patience = q.patience;
+    advance(s, c, 0.05);
+    expect(q.verre?.type).toBe('bubble');
+    expect(q.patience).toBeGreaterThan(patience);
+    expect(s.stats.boissons).toBe(avant + 1);
+    advance(s, c, 0.05);
     expect(s.stats.boissons).toBe(avant + 1);
   });
 

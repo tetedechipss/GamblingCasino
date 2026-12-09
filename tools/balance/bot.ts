@@ -1,7 +1,7 @@
 // Joueur automatique pour l'équilibrage : joue comme un joueur attentif, avec une stratégie.
 // Il ne triche pas : il passe par les mêmes commandes que l'interface (acheter, embaucher, choisir une carte…).
 // Seule simplification : quand il « fait sa ronde » (toutes les `ronde` secondes, tant qu'il n'a pas l'employé
-// qui s'en charge), il ramasse, répare, sert et expulse d'un coup, comme s'il avait marché jusque-là.
+// qui s'en charge), il ramasse, répare et expulse d'un coup, comme s'il avait marché jusque-là.
 import { chooseCard } from '../../src/sim/cards.ts';
 import {
   buy,
@@ -13,13 +13,12 @@ import {
   fill,
   hire,
   hirePrice,
+  barAServeurs,
   isCheating,
-  isThirsty,
   levelMult,
   priceOf,
   repair,
   roomOf,
-  serve,
   staffCount,
   staffMax,
   staffUpgradePrice,
@@ -116,7 +115,7 @@ function quelqueChoseAFaire(s: GameState, c: Content): boolean {
   if (s.demande || s.offreCartes) return true;
   const v = venueOf(s, c);
   for (const d of Object.values(c.equipment))
-    if (d.lieux.includes(v.id) && priceOf(s, c, d.id) <= s.money && !(d.max && countOwned(s, d.id) >= d.max)) return true;
+    if (!d.deBase && d.lieux.includes(v.id) && priceOf(s, c, d.id) <= s.money && !(d.max && countOwned(s, d.id) >= d.max)) return true;
   for (const d of Object.values(c.staff)) {
     if (!staffAvailable(s, c, d)) continue;
     if (staffCount(s, d.id) < staffMax(s, c, d) && hirePrice(s, c, d.id) <= s.money) return true;
@@ -157,7 +156,6 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       nextRonde += ronde;
       if (!has('caissier')) for (const e of s.equipment) collect(s, c, e.uid, 'patron');
       if (!has('bricoleur')) for (const e of s.equipment) if (e.panne) repair(s, e, 'patron', ev);
-      if (!has('serveur')) for (const cl of s.clients) if (isThirsty(cl)) serve(s, c, cl, 'patron', ev);
       if (!has('videur')) for (const cl of [...s.clients]) if (isCheating(cl)) expel(s, c, cl, 'patron', ev);
     }
     if (i % 20 !== 0) continue; // décisions une fois par seconde
@@ -259,9 +257,10 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
     if (croupiers < tbl.length && s.equipment.length >= 3) tryHire('croupier');
     if (!has('caissier') && s.equipment.length >= 4) tryHire('caissier');
     if (has('caissier') && !has('bricoleur') && machines >= 3) tryHire('bricoleur');
-    if (has('caissier') && !has('serveur') && s.equipment.length >= 6) tryHire('serveur');
+    if (has('caissier') && !has('serveur') && barAServeurs(s, c)) tryHire('serveur');
     if (has('caissier') && !has('videur') && (s.seen['tricheur-a-fausse-moustache'] ?? 0) > 0) tryHire('videur');
-    const auto = AUTOMATION.every(has) && staffCount(s, 'croupier') >= tables(s, c).length;
+    // les serveurs n'existent que dans les derniers lieux
+    const auto = AUTOMATION.every((id) => has(id) || !staffAvailable(s, c, c.staff[id]!)) && staffCount(s, 'croupier') >= tables(s, c).length;
     if (j.automatise === undefined && s.venueId === startVenue && auto) j.automatise = t;
     if (auto) lieu.automatise ??= t;
     for (const id of ['caissier', 'croupier', 'bricoleur', 'serveur'])
@@ -287,6 +286,9 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       j.premierAchat ??= t;
       return true;
     };
+    // Le bar à serveurs (lieux 4 et 5) : dès que le caissier est là.
+    const bar = Object.values(c.equipment).find((q) => q.boisson?.serveurs && q.lieux.includes(s.venueId));
+    if (bar && !epargne && has('caissier') && !barAServeurs(s, c) && s.money >= priceOf(s, c, bar.id)) tryBuy(bar.id);
     const bonus = c.regles.niveaux.bonusParNiveau;
     const jeux: { def: EquipmentDef; prix: number; valeur: number; gain: number; niveau: boolean }[] = Object.values(c.equipment)
       .filter((def) => def.lieux.includes(s.venueId) && def.categorie !== 'deco')
@@ -350,7 +352,7 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       }
       const deco = Object.values(c.equipment)
         // les tapis ne remplissent rien
-        .filter((def) => def.categorie === 'deco' && !def.couche && def.lieux.includes(s.venueId) && (def.aura?.patience ?? 0) >= 0)
+        .filter((def) => def.categorie === 'deco' && !def.couche && !def.deBase && def.lieux.includes(s.venueId) && (def.aura?.patience ?? 0) >= 0)
         .sort((a, b) => priceOf(s, c, a.id) - priceOf(s, c, b.id));
       for (const def of deco) if (s.money >= priceOf(s, c, def.id) && tryBuy(def.id)) break;
       continue;
@@ -360,6 +362,7 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       for (const def of Object.values(c.equipment))
         if (
           def.categorie === 'deco' &&
+          !def.deBase &&
           def.lieux.includes(s.venueId) &&
           (def.aura?.patience ?? 0) >= 0 &&
           !s.equipment.some((e) => e.defId === def.id) &&

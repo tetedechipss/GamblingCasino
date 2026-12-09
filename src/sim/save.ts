@@ -1,9 +1,9 @@
 // Sauvegarde versionnée : une mise à jour du jeu ne doit jamais casser une partie.
 // Pur (pas de localStorage ici) : la couche app/ s'occupe du stockage.
 import { formatMoney } from './format.ts';
-import { center, createGame, doorCell, newMeta, STATE_VERSION } from './game.ts';
-import { buildLayout, cellAt, entranceCell, isPatronFree } from './grid.ts';
-import type { Content, GameState, PlacedEquipment } from './types.ts';
+import { center, createGame, doorCell, newEquipment, newMeta, STATE_VERSION } from './game.ts';
+import { buildLayout, canPlace, cellAt, entranceCell, findPlacement, footprintCells, isPatronFree, type Candidate, type Room } from './grid.ts';
+import type { Client, Content, GameState, PlacedEquipment } from './types.ts';
 
 export const SAVE_FORMAT = 1;
 const CODE_PREFIX = 'CAVE1:';
@@ -180,6 +180,123 @@ const OBJETS_RETIRES: Conversion[] = [
   { lieu: 'las-vegas', nom: MIRAGE_DORE.nom, remplacants: {}, rembourses: ['pole-dance', 'tapis-zebre', 'chapelle'] },
 ];
 
+// ---------- Lot 4 : les boissons ----------
+
+/** Ce que les serveurs ont coûté (embauches et niveaux), au prix du lieu. */
+function remboursementServeurs(s: Raw, lieu: string, c: Content): number {
+  const def = c.staff['serveur'];
+  const n = (Array.isArray(s['staff']) ? (s['staff'] as Raw[]) : []).filter((m) => m['id'] === 'serveur').length;
+  if (!def || !n) return 0;
+  const mult = c.venues[lieu]?.multPrix ?? 1;
+  let total = 0;
+  for (let i = 0; i < n; i++) total += Math.round(def.prix * mult * def.multPrixEmbauche ** i);
+  const niveau = num((s['staffLevels'] as Raw | undefined)?.['serveur'], 1);
+  for (let l = 1; l < niveau; l++) total += Math.round(def.prixAmelioration * mult * def.multPrixAmelioration ** (l - 1));
+  return total;
+}
+
+/** Retire les serveurs et rend ce qu'ils ont coûté. */
+function sansServeurs(s: Raw, lieu: string, c: Content): { etat: Raw; rendu: number } {
+  const rendu = remboursementServeurs(s, lieu, c);
+  if (!rendu) return { etat: s, rendu };
+  const staffLevels = { ...(s['staffLevels'] as Raw | undefined) };
+  delete staffLevels['serveur'];
+  const staff = (s['staff'] as Raw[]).filter((m) => m['id'] !== 'serveur');
+  return { etat: { ...s, staff, staffLevels, money: num(s['money'], 0) + rendu }, rendu };
+}
+
+/**
+ * Pose la table à boissons offerte, à côté de l'entrée. Si des meubles du joueur gênent, ils sont déplacés
+ * le plus près possible de leur ancienne place, ou remboursés s'il n'y a plus de place nulle part.
+ */
+function poserTable(s: Raw, c: Content): { etat: Raw; pose: boolean; deplaces: number; rendu: number } {
+  const venue = c.venues[String(s['venueId'])];
+  const d = venue?.equipementsDepart.find((q) => c.equipment[q.id]?.deBase);
+  const def = d && c.equipment[d.id];
+  const rien = { etat: s, pose: false, deplaces: 0, rendu: 0 };
+  if (!venue || !d || !def || !Array.isArray(s['equipment'])) return rien;
+  let equipment = [...(s['equipment'] as PlacedEquipment[])];
+  if (equipment.some((e) => e.defId === d.id)) return rien;
+  const zones = [...new Set([...venue.zones.filter((z) => z.prix === 0).map((z) => z.id), ...(Array.isArray(s['zones']) ? (s['zones'] as string[]) : [])])];
+  const room: Room = { venue, zones };
+  const voulu: Candidate = { defId: d.id, x: d.x, y: d.y, rot: d.rot };
+  const uid = Math.max(num(s['nextUid'], 1), ...equipment.map((e) => e.uid + 1));
+  const connus = () => equipment.filter((e) => c.equipment[e.defId]);
+  let place: Candidate | null = canPlace(c, room, connus(), voulu).ok ? voulu : null;
+  // sinon, juste à côté, sans rien toucher
+  if (!place) {
+    const proche = findPlacement(c, room, connus(), d.id, [d.x, d.y], d.rot);
+    if (proche && Math.hypot(proche.x - d.x, proche.y - d.y) <= 4) place = proche;
+  }
+  const genants: PlacedEquipment[] = [];
+  if (!place) {
+    // il faut pousser des meubles : ceux qui sont sur la place de la table d'abord, puis les plus proches
+    const cases = new Set(footprintCells(def, d.x, d.y, d.rot).map(([x, y]) => `${x},${y}`));
+    const surLaPlace = (e: PlacedEquipment) => {
+      const q = c.equipment[e.defId];
+      return !!q && !q.couche && footprintCells(q, e.x, e.y, e.rot).some(([x, y]) => cases.has(`${x},${y}`));
+    };
+    const ordre = connus()
+      .filter((e) => !c.equipment[e.defId]!.couche)
+      .sort((a, b) => Number(surLaPlace(b)) - Number(surLaPlace(a)) || Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y));
+    for (const e of ordre) {
+      if (!surLaPlace(e) && canPlace(c, room, connus(), voulu).ok) break;
+      genants.push(e);
+      equipment = equipment.filter((q) => q !== e);
+    }
+    place = voulu;
+  }
+  equipment.push(newEquipment(uid, place.defId, place.x, place.y, place.rot, 0));
+  let rendu = 0;
+  let deplaces = 0;
+  for (const e of genants) {
+    const ailleurs = findPlacement(c, room, connus(), e.defId, [e.x, e.y], e.rot);
+    if (ailleurs) {
+      equipment.push({ ...e, x: ailleurs.x, y: ailleurs.y, rot: ailleurs.rot });
+      deplaces++;
+    } else rendu += remboursement(e, venue.id, c);
+  }
+  return { etat: { ...s, equipment, nextUid: uid + 1, money: num(s['money'], 0) + rendu }, pose: true, deplaces, rendu };
+}
+
+/** Lieux 1 à 3 : table à boissons offerte (1 et 2), ancien comptoir et serveurs remboursés. */
+function versBoissons(s: Raw, c: Content): Raw {
+  const lieu = String(s['venueId']);
+  const numero = c.venues[lieu]?.numero ?? 99;
+  if (numero > 3) return s;
+  const messages: string[] = [];
+  let rendu = 0;
+  let etat = s;
+  let change = false;
+  const serveurs = sansServeurs(etat, lieu, c);
+  if (serveurs.rendu) {
+    etat = serveurs.etat;
+    rendu += serveurs.rendu;
+    change = true;
+    messages.push('Ici, les clients se servent eux-mêmes : plus de serveurs.');
+  }
+  const equipment = Array.isArray(etat['equipment']) ? (etat['equipment'] as PlacedEquipment[]) : [];
+  const comptoirs = equipment.filter((e) => e.defId === 'bar');
+  if (comptoirs.length) {
+    const montant = comptoirs.reduce((a, e) => a + remboursement(e, lieu, c), 0);
+    rendu += montant;
+    change = true;
+    etat = { ...etat, equipment: equipment.filter((e) => e.defId !== 'bar'), money: num(etat['money'], 0) + montant };
+    messages.push('L’ancien comptoir est remplacé par un vieux bar, à acheter dans la Boutique.');
+  }
+  const table = poserTable(etat, c);
+  if (table.pose) {
+    etat = table.etat;
+    rendu += table.rendu;
+    change = true;
+    messages.unshift('Une table avec des bouteilles t’attend près de l’entrée.');
+    if (table.deplaces) messages.push(table.deplaces > 1 ? `${table.deplaces} meubles ont été déplacés pour lui faire de la place.` : 'Un meuble a été déplacé pour lui faire de la place.');
+  }
+  if (!change) return s;
+  if (rendu > 0) messages.push(`Remboursé en entier : +${formatMoney(rendu)}.`);
+  return { ...repartir(etat), _notice: messages.join(' ') };
+}
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -189,6 +306,7 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   13: convertir(TREFLE_NOIR),
   14: convertir(MIRAGE_DORE),
   15: (s, c) => OBJETS_RETIRES.reduce((etat, k) => convertir(k)(etat, c), s),
+  16: versBoissons,
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -218,14 +336,17 @@ export function deserialize(text: string, c: Content): LoadResult {
   if (v < PREMIERE_VERSION_COMPATIBLE)
     return { ok: false, error: 'Cette partie vient d’une ancienne version du jeu, d’avant les grandes retouches.', tropAncienne: true };
   const depuis = v;
+  const notices: string[] = [];
   while (v < STATE_VERSION) {
     const m = MIGRATIONS[v];
     if (!m) return { ok: false, error: `Sauvegarde trop ancienne (version ${v}).` };
     raw = m(raw, c);
+    // plusieurs conversions à la suite : on garde tous les messages
+    if (typeof raw['_notice'] === 'string') notices.push(raw['_notice'] as string);
+    delete raw['_notice'];
     v++;
   }
-  const notice = typeof raw['_notice'] === 'string' ? (raw['_notice'] as string) : undefined;
-  delete raw['_notice'];
+  const notice = notices.join(' ') || undefined;
   try {
     const state = sanitize(raw as unknown as GameState, c);
     return {
@@ -305,14 +426,18 @@ export function sanitize(s: GameState, c: Content): GameState {
   const uids = new Set(out.equipment.map((e) => e.uid));
   out.clients = (Array.isArray(s.clients) ? s.clients : [])
     .filter((cl) => c.npcs[cl.npcId])
-    .map((cl) => ({
+    .map(({ soif: _s, assoiffe: _a, ...cl }: Client & { soif?: unknown; assoiffe?: unknown }) => ({
       ...cl,
       sit: num(cl.sit, 0),
-      soif: num(cl.soif, c.regles.soif.premiere),
-      assoiffe: cl.assoiffe === true,
       triche: cl.triche === true,
       expulsion: num(cl.expulsion, 0),
     }));
+  for (const cl of out.clients)
+    if (cl.boit && !uids.has(cl.boit.uid)) {
+      delete cl.boit;
+      cl.phase = 'vers-place';
+      cl.path = [];
+    }
   for (const cl of out.clients)
     if (cl.pause && !uids.has(cl.pause.uid)) {
       delete cl.pause;

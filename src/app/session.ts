@@ -255,7 +255,7 @@ export class Session {
 
   shopItems() {
     const v = G.venueOf(this.state, this.content);
-    return Object.values(this.content.equipment).filter((d) => d.lieux.includes(v.id));
+    return Object.values(this.content.equipment).filter((d) => d.lieux.includes(v.id) && !d.deBase);
   }
 
   openBuild(): void {
