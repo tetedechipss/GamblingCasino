@@ -84,7 +84,7 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
       if (await test()) return vitesse(1);
       await page.waitForTimeout(200);
     }
-    if (process.env.TRACE) console.log(nom, 'DUMP', JSON.stringify(await page.evaluate(() => { const st = (window as Any).__session.state; return { tuto: st.tuto, p: st.player, act: st.patronAction, cl: st.clients.map((q: Any) => [q.id, q.defId, q.phase, Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100, q.seat, q.targetUid]), file: st.fileArrivees, eq: st.equipment.map((e: Any) => [e.uid, e.defId, e.x, e.y]), staff: st.staff }; })));
+    if (process.env.TRACE) console.log(nom, 'DUMP', JSON.stringify(await page.evaluate(() => { const st = (window as Any).__session.state; return { tuto: st.tuto, foc: document.activeElement?.tagName + "." + document.activeElement?.className, p: st.player, act: st.patronAction, cl: st.clients.map((q: Any) => [q.id, q.defId, q.phase, Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100, q.seat, q.targetUid]), file: st.fileArrivees, eq: st.equipment.map((e: Any) => [e.uid, e.defId, e.x, e.y]), staff: st.staff }; })));
     throw new Echec(`${quoi} : rien après ${secondes} s`);
   };
   const tuto = () => page.evaluate(() => ({ ...((window as Any).__session.state.tuto ?? {}) }) as Any);
@@ -190,10 +190,10 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
           await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: jx + (dx / dd) * 45 * f, y: jy + (dy / dd) * 45 * f }] });
         } else {
           const voulu = new Set<string>();
-          if (dx > 0.08) voulu.add('KeyD');
-          if (dx < -0.08) voulu.add('KeyA');
-          if (dy > 0.08) voulu.add('KeyS');
-          if (dy < -0.08) voulu.add('KeyW');
+          if (dx > 0.02) voulu.add('KeyD');
+          if (dx < -0.02) voulu.add('KeyA');
+          if (dy > 0.02) voulu.add('KeyS');
+          if (dy < -0.02) voulu.add('KeyW');
           for (const t of tenues) if (!voulu.has(t)) await page.keyboard.up(t);
           for (const t of voulu) if (!tenues.has(t)) await page.keyboard.down(t);
           tenues.clear();
@@ -282,7 +282,7 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
         const p = await joueur();
         if (Math.hypot(p.x - spot.x, p.y - spot.y) <= 0.25) return;
       }
-      erreurs.push("[tuto] le patron n'arrive pas à la place du croupier");
+      erreurs.push("[tuto] le patron n'arrive pas à la place du croupier " + JSON.stringify(await page.evaluate(async () => { const G = await import("/src/sim/game.ts" as string); const Gr = await import("/src/sim/grid.ts" as string); const se = (window as Any).__session; const st = se.state; const l = Gr.buildLayout(G.roomOf(st, se.content), se.content, st.equipment); const mv = (dx: number, dy: number) => { const q = Gr.moveWithCollision ? Gr.moveWithCollision(l, st.player, dx, dy) : null; return q && [Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100]; }; return { fl: [st.patronEscorte, st.patronCourse, st.patronJackpot, st.patronKO, st.patronMariage, st.patronSpectacle, st.patronAction], vit: se.speed, essai: [mv(0.3, 0), mv(-0.3, 0), mv(0, 0.3), mv(0, -0.3)], foc: document.activeElement?.tagName + "." + document.activeElement?.className, p: st.player, etape: st.tuto?.etape, cl: st.clients.map((q: Any) => [q.phase, q.x, q.y]) }; })));
     };
     await allerDealer();
     const ramasseAvant = await page.evaluate(() => (window as Any).__session.state.stats.manualCollected);
@@ -306,6 +306,7 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
       const s = (window as Any).__session.state;
       return s.clients.some((q: Any) => q.id === s.tuto?.cible && q.phase === 'joue');
     }), 60);
+    if ((await etape()) !== 'tricheur') throw new Echec('le tricheur est reparti avant que le robot le voie (vitesse accélérée)');
     await lire();
     await lignes();
     await capture('tricheur');
@@ -425,18 +426,21 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
     await continuer('panne');
 
     // 13. Panne : aller réparer
-    await attendreQue('panne', async () => (await tuto()).fait === true, 10);
-    await lire();
-    await lignes();
-    await fleche('machine en panne');
-    await capture('panne');
-    const m = await page.evaluate(async () => {
-      const G = await import('/src/sim/game.ts' as string);
-      const s = (window as Any).__session;
-      const e = s.state.equipment.find((q: Any) => q.uid === s.state.tuto?.cible);
-      return G.equipmentCenter(s.content, e) as { x: number; y: number };
-    });
-    await allerA(m.x, m.y + 1);
+    await attendreQue('panne', async () => (await atteinte('panne')) && ((await tuto()).fait === true || (await etape()) !== 'panne'), 40);
+    // un client plombier peut réparer tout de suite : alors il n'y a rien à faire
+    if ((await etape()) === 'panne') {
+      await lire();
+      await lignes();
+      await fleche('machine en panne');
+      await capture('panne');
+      const m = await page.evaluate(async () => {
+        const G = await import('/src/sim/game.ts' as string);
+        const s = (window as Any).__session;
+        const e = s.state.equipment.find((q: Any) => q.uid === s.state.tuto?.cible);
+        return e ? (G.equipmentCenter(s.content, e) as { x: number; y: number }) : null;
+      });
+      if (m) await allerA(m.x, m.y + 1);
+    }
     await attendre('bricoleur', 40);
 
     // 14. Bricoleur

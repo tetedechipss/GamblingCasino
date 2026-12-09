@@ -49,6 +49,8 @@ const BESOIN: Partial<Record<EtapeTuto, 'table' | 'machine'>> = {
 };
 /** Le tricheur attend une place libre, mais pas plus de tant de secondes (ensuite il entre et se balade). */
 const ATTENTE_TRICHEUR = 60;
+/** Le patron qui marchait déjà quand le tricheur est entré ne compte pas : il faut un geste après ces secondes. */
+const APRES_ARRIVEE = 4;
 /** Sans client à la bonne place pendant tant de secondes, le Parrain en fait venir un. */
 const RELANCE_CLIENT = 20;
 
@@ -99,7 +101,7 @@ export function tutoRevendu(s: GameState, c: Content, defId: string): void {
 
 /** Le joueur fait bouger le patron (appelé par game.ts → movePlayer). */
 export function tutoBouge(s: GameState): void {
-  if (s.tuto && etapeTuto(s.tuto) === 'tricheur' && s.tuto.fait) s.tuto.repere = 1;
+  if (s.tuto && etapeTuto(s.tuto) === 'tricheur' && s.tuto.fait && s.tuto.t > APRES_ARRIVEE) s.tuto.repere = 1;
 }
 
 const machines = (s: GameState, c: Content): PlacedEquipment[] => s.equipment.filter((e) => c.equipment[e.defId]?.categorie === 'machine');
@@ -261,6 +263,7 @@ export function updateTuto(s: GameState, c: Content, dt: number, ev: SimEvent[])
           const cl = spawnClient(s, c, ev, k.tricheur);
           t.cible = cl?.id ?? null;
           t.fait = true;
+          t.t = 0;
         }
         break;
       }

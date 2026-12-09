@@ -10,7 +10,7 @@ import { useStore } from './hooks.ts';
 
 const BASE = import.meta.env.BASE_URL;
 /** Lettres écrites par seconde. */
-const VITESSE_TEXTE = 45;
+const VITESSE_TEXTE = 120;
 /** Temps de lecture d'une réplique écrite, avant la suivante : tant de secondes, plus tant par lettre. */
 const PAUSE_BASE = 1.2;
 const PAUSE_PAR_LETTRE = 0.03;
@@ -244,6 +244,26 @@ export function Tutoriel({ session }: { session: Session }) {
     );
     return () => clearTimeout(id);
   }, [visible, confirmer, fini, derniereLigne, lecture, texte, lettres, session]);
+  // un appui n'importe où passe la réplique (d'abord elle s'écrit d'un coup, puis la suivante) ; la dernière réplique d'une
+  // étape qui demande une action ne se passe jamais : seule l'action fait avancer
+  const appui = useRef<() => void>(() => {});
+  appui.current = () => {
+    if (!fini) setLettres(texte.length);
+    else if (!derniereLigne) {
+      setLigne((l) => l + 1);
+      setLettres(0);
+    } else if (lecture) session.tutoGeste('lecture');
+  };
+  useEffect(() => {
+    if (!visible || confirmer) return;
+    const surAppui = (e: Event) => {
+      // les boutons gardent leur rôle (Passer, menu…)
+      if ((e.target as HTMLElement | null)?.closest?.('button, a, [role=button], input')) return;
+      appui.current();
+    };
+    document.addEventListener('pointerdown', surAppui);
+    return () => document.removeEventListener('pointerdown', surAppui);
+  }, [visible, confirmer]);
   // « ouvre ce menu, puis referme-le » (bricoleur : Employés ; déménager : Déménager)
   const ouvert = useRef(false);
   const menu = vue?.suite === 'employes' || vue?.suite === 'demenager' ? vue.suite : null;
