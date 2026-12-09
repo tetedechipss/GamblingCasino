@@ -1,11 +1,11 @@
-// Mécaniques propres aux lieux (fête du village, faveurs du parrain, spectacles),
+// Mécaniques propres aux lieux (fête du village, faveurs du parrain) ; les spectacles sont dans scene.ts.
 // effets temporaires et demandes à choix (faveurs du parrain). Jamais bloquant : sans réponse, le choix par défaut s'applique.
 // Rien ne ruine la partie : les pertes sont limitées et l'argent ne descend jamais sous 0.
 import { givePack } from './cards.ts';
 import { modsOf } from './mods.ts';
 import { comportementActif, spawnClient, venueOf } from './game.ts';
 import { pick, random, randRange } from './rng.ts';
-import type { Action, ChoixDef, Client, Content, DemandeDef, Effet, GameState, MecaState, NpcDef, SimEvent, SpectacleDef, VenueDef } from './types.ts';
+import type { Action, ChoixDef, Client, Content, DemandeDef, Effet, GameState, MecaState, NpcDef, SimEvent, VenueDef } from './types.ts';
 
 export function newMecaState(v: VenueDef): MecaState {
   const m = v.mecanique;
@@ -185,15 +185,12 @@ function startFete(s: GameState, c: Content, ev: SimEvent[]): void {
   ev.push({ type: 'meca', quoi: 'debut', texte: pick(s, m.textesDebut) ?? m.nom });
 }
 
-/** Mécanique du lieu, pour le menu de test : déclenche la fête, le parrain, ou rend la scène libre. */
+/** Mécanique du lieu, pour le menu de test : déclenche la fête ou fait venir le parrain. */
 export function triggerMecanique(s: GameState, c: Content, ev: SimEvent[]): boolean {
   const m = venueOf(s, c).mecanique;
   if (!m) return false;
   if (m.type === 'fete') startFete(s, c, ev);
-  else if (m.type === 'spectacle') {
-    s.meca.timer = 0;
-    s.meca.enCours = 0;
-  } else s.meca.timer = Math.min(s.meca.timer, 0.01);
+  else s.meca.timer = Math.min(s.meca.timer, 0.01);
   return true;
 }
 
@@ -203,14 +200,6 @@ export function updateMecanique(s: GameState, c: Content, dt: number, ev: SimEve
   const k = s.meca;
   if (k.enCours > 0) {
     k.enCours -= dt;
-    if (m.type === 'spectacle') {
-      // le patron fait l'animateur
-      const sp = m.spectacles.find((q) => q.id === k.dernier);
-      if (sp && Math.floor((k.enCours + dt) / 4) !== Math.floor(k.enCours / 4) && k.enCours > 1) {
-        const text = pick(s, sp.textes);
-        if (text && !s.patronJackpot && !s.patronCourse) ev.push({ type: 'patron-dit', text, mood: 'normal' });
-      }
-    }
     if (k.enCours <= 0) {
       k.enCours = 0;
       const textes = m.type === 'fete' ? m.textesFin : [];
@@ -233,45 +222,7 @@ export function updateMecanique(s: GameState, c: Content, dt: number, ev: SimEve
       startDemande(s, c, 'parrain', f.id, ev);
       return;
     }
-    case 'spectacle':
-      if (k.enCours <= 0 && k.timer > 0) k.timer = Math.max(0, k.timer - dt);
-      return;
     case 'fete':
       return;
   }
-}
-
-// ---------- Spectacles (Las Vegas) ----------
-
-export function spectaclePrice(s: GameState, c: Content, sp: SpectacleDef): number {
-  return Math.round(Math.max(sp.prixMin * venueOf(s, c).multiplicateur, s.stats.incomeRate * sp.prixSecondes));
-}
-
-/** Peut-on lancer un spectacle maintenant ? (null = oui, sinon la raison) */
-export function spectacleBlocked(s: GameState, c: Content): string | null {
-  const m = venueOf(s, c).mecanique;
-  if (m?.type !== 'spectacle') return 'Pas de scène ici';
-  if (s.meca.enCours > 0) return 'Un spectacle est déjà en cours';
-  if (s.meca.timer > 0) return `La troupe se repose encore ${Math.ceil(s.meca.timer)} s`;
-  return null;
-}
-
-export function launchSpectacle(s: GameState, c: Content, id: string, ev: SimEvent[] = []): { ok: boolean; reason?: string } {
-  const m = venueOf(s, c).mecanique;
-  if (m?.type !== 'spectacle') return { ok: false, reason: 'Pas de scène ici' };
-  const sp = m.spectacles.find((q) => q.id === id);
-  if (!sp) return { ok: false, reason: 'Spectacle inconnu' };
-  const blocked = spectacleBlocked(s, c);
-  if (blocked) return { ok: false, reason: blocked };
-  const price = spectaclePrice(s, c, sp);
-  if (s.money < price) return { ok: false, reason: 'Pas assez d’argent' };
-  s.money -= price;
-  s.meca.enCours = sp.duree;
-  s.meca.timer = m.recharge;
-  s.meca.dernier = sp.id;
-  s.stats.spectacles++;
-  addEffet(s, { base: 'meca', nom: sp.nom, icone: sp.icone, effets: sp.effets, duree: sp.duree, bon: true });
-  applyActions(s, c, sp.actions, ev, sp.nom);
-  ev.push({ type: 'meca', quoi: 'debut', texte: `${sp.icone} ${sp.nom} : que le spectacle commence !` });
-  return { ok: true };
 }

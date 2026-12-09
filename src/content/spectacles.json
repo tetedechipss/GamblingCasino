@@ -1,0 +1,132 @@
+{
+  "_aide": "Spectacles des scènes (lieux 3 à 5) et mariage de Las Vegas. Chaque scène (equipment.json → scene.spectacles) dit lesquels on peut y donner. duree et repos en secondes ; prixSecondes : le cachet vaut le revenu de tant de secondes. effets : mêmes codes que les cartes (arrivees = 👥, qualite = ⭐ en étoiles, patience = ⏳, generosite = 💰). rate : bonus plus faibles quand le numéro rate (une fois sur deux, en commençant par un raté).",
+  "spectacles": [
+    {
+      "id": "chanteur",
+      "nom": "Johnny Paillettes, le chanteur de charme",
+      "icone": "🎤",
+      "artiste": "chanteur",
+      "description": "Costume rose à paillettes, banane gominée et micro doré. Il chante faux, mais avec tellement de cœur que le casino se remplit et que les clients chics viennent voir.",
+      "duree": 60,
+      "repos": 90,
+      "prixSecondes": 25,
+      "effets": [{"code": "arrivees", "mult": 1.6}, {"code": "qualite", "plus": 0.5}],
+      "actions": [{"code": "clients", "nombre": 3}],
+      "spectateurs": 6,
+      "textes": [
+        "♪ Laisse-moi t'aimeeeer… ♪",
+        "♪ Mon cœur fait boum, comme un jackpot ! ♪",
+        "Merci, merci ! Vous êtes un public formidable !",
+        "♪ Ce soir je mise tout… sur toiiii ! ♪",
+        "Celle-là, je l'ai écrite dans ma baignoire.",
+        "♪ Ouh-ouh, baby, ouh-ouh ! ♪"
+      ]
+    },
+    {
+      "id": "magicien",
+      "nom": "Le Grand Ploufini et ses tours",
+      "icone": "🎩",
+      "artiste": "magicien",
+      "description": "Haut-de-forme, cape et baguette. Une fois sur deux, tout rate : le lapin s'enfuit, la fumée le noircit… Le public adore quand même et reste plus longtemps.",
+      "duree": 60,
+      "repos": 90,
+      "prixSecondes": 25,
+      "effets": [{"code": "patience", "mult": 1.6}],
+      "rate": {"effets": [{"code": "patience", "mult": 1.25}]},
+      "spectateurs": 6,
+      "textes": [],
+      "tours": [
+        {"id": "lapin", "annonce": "Mesdames et messieurs… un lapin, de ce chapeau vide !", "reussi": "Tadaaa ! Applaudissez Monsieur Lapin !", "rate": "Monsieur Lapin ! Revenez ! C'est pas le moment !"},
+        {"id": "colombes", "annonce": "Et maintenant… les colombes de la paix !", "reussi": "Envolez-vous, mes jolies !", "rate": "Ah. Elles ont mangé trop de cacahuètes."},
+        {"id": "disparition", "annonce": "Je vais… DISPARAÎTRE !", "reussi": "Coucou ! Je suis là !", "rate": "Kof kof… Je suis encore là, hein ?"},
+        {"id": "cartes", "annonce": "Choisissez une carte, n'importe laquelle !", "reussi": "La dame de cœur ! Évidemment !", "rate": "Bon… ramassez-en une, n'importe laquelle."}
+      ]
+    },
+    {
+      "id": "rockstar",
+      "nom": "Johnny Paillettes, devenu rock star",
+      "icone": "🎸",
+      "artiste": "rockstar",
+      "description": "Le chanteur de la salle des fêtes a percé : blouson de cuir, guitare électrique et flammes sur scène. Tout Las Vegas se presse au casino, et la clientèle la plus chic avec.",
+      "duree": 75,
+      "repos": 100,
+      "prixSecondes": 30,
+      "effets": [{"code": "arrivees", "mult": 2}, {"code": "qualite", "plus": 0.5}],
+      "actions": [{"code": "clients", "nombre": 5}],
+      "spectateurs": 8,
+      "textes": [
+        "♪ Yeaaah ! Las Vegaaas ! ♪",
+        "Faites du bruuuit !",
+        "♪ Je suis né pour le jackpooot ! ♪",
+        "Merci Las Vegas, je vous aime !",
+        "Un solo ? Allez, un solo !",
+        "♪ Ouh yeah ! ♪"
+      ]
+    },
+    {
+      "id": "grand-magicien",
+      "nom": "Ploufini le Magnifique",
+      "icone": "🪄",
+      "artiste": "grand-magicien",
+      "description": "Il a enfin appris ses tours : smoking blanc, cape dorée, et plus un seul raté. Lapin, colombes, disparition et lévitation : les clients ne veulent plus partir.",
+      "duree": 70,
+      "repos": 100,
+      "prixSecondes": 30,
+      "effets": [{"code": "patience", "mult": 1.8}],
+      "spectateurs": 8,
+      "textes": [],
+      "tours": [
+        {"id": "lapin", "annonce": "Un lapin… sorti du néant !", "reussi": "Tadaaa !", "rate": ""},
+        {"id": "colombes", "annonce": "Mes colombes, envolez-vous !", "reussi": "Magnifique, n'est-ce pas ?", "rate": ""},
+        {"id": "levitation", "annonce": "Je défie… la gravité !", "reussi": "Plus léger que l'air !", "rate": ""},
+        {"id": "disparition", "annonce": "Abracadabra… je disparais !", "reussi": "Me revoilà !", "rate": ""},
+        {"id": "cartes", "annonce": "Une pluie de cartes !", "reussi": "Et le roi de pique, pour vous !", "rate": ""}
+      ]
+    },
+    {
+      "id": "danseuses",
+      "nom": "La revue des Plumes d'Or",
+      "icone": "💃",
+      "artiste": "danseuses",
+      "description": "Quatre danseuses de music-hall en queue-de-pie, haut-de-forme et plumes, qui lèvent la jambe toutes ensemble. Les clients font la queue dehors pour voir ça.",
+      "duree": 75,
+      "repos": 100,
+      "prixSecondes": 30,
+      "effets": [{"code": "arrivees", "mult": 2.4}],
+      "actions": [{"code": "clients", "nombre": 6}],
+      "spectateurs": 8,
+      "textes": [
+        "Et un, et deux, et on lève !",
+        "Tout le monde ensemble !",
+        "Hop ! Hop ! Hop !",
+        "Le grand final, mesdames !"
+      ]
+    }
+  ],
+  "bravo": ["Bravo !", "Encore !", "Wouhou !", "Magnifique !", "Une autre !", "Clap clap clap !"],
+  "rires": ["Ha ha ha !", "Pfff… ha ha !", "Il l'a fait exprès ?", "J'adore quand ça rate !", "Mouahaha !"],
+  "mariage": {
+    "nom": "Mariage express",
+    "icone": "💒",
+    "description": "Le patron marie deux clients présents, choisis au hasard. Robe, voile, costume, confettis… puis tout le casino fait la fête.",
+    "repos": 120,
+    "effets": [{"code": "generosite", "mult": 1.3}, {"code": "arrivees", "mult": 1.3}],
+    "duree": 60,
+    "invites": 6,
+    "questions": [
+      "{a}, voulez-vous prendre {b} pour époux·se ?",
+      "{a}, acceptez-vous {b}, pour le meilleur et pour le jackpot ?",
+      "{a}, jurez-vous d'aimer {b}, même les jours de grosse perte ?",
+      "{a}, promettez-vous de partager vos jetons avec {b} ?"
+    ],
+    "oui": ["Oui !", "OUI !", "Oui, oui, OUI !", "Évidemment !", "Banco !", "Euh… oui !"],
+    "conclusions": [
+      "Je vous déclare mariés ! Vous pouvez embrasser… la machine à sous !",
+      "Par les pouvoirs qui me sont conférés par la mairie de Las Vegas : mariés !",
+      "Mariés ! Le buffet est au bar, les jetons sont à la caisse !",
+      "Vous êtes mariés ! Et ça porte bonheur au casino !"
+    ],
+    "invitesTextes": ["Vive les mariés !", "Ils sont trop mignons !", "Bisou ! Bisou !", "Je pleure…", "Lancez le bouquet !"],
+    "annule": ["Bon… un des mariés s'est sauvé. La fête est annulée !", "Euh… quelqu'un a vu le marié ? Non ? Tant pis !"]
+  }
+}

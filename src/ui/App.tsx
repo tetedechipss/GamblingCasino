@@ -9,7 +9,7 @@ import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
 import type { CarteDef, Content, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, RareteCarte, StatId, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
 import { FinScreen } from './Fin.tsx';
-import { DemandeCard, Spectacles, StatusColumn } from './Lieux.tsx';
+import { DemandeCard, ScenePanel, StatusColumn } from './Lieux.tsx';
 
 export function App({ session }: { session: Session }) {
   useStore(session.version);
@@ -28,7 +28,7 @@ export function App({ session }: { session: Session }) {
       {panel === 'cartes' && <Cards session={session} />}
       {panel === 'demenager' && <Move session={session} />}
       {panel === 'options' && <Options session={session} />}
-      {panel === 'spectacles' && <Spectacles session={session} />}
+      {panel === 'scene' && <ScenePanel session={session} />}
       {import.meta.env.DEV && panel === 'test' && <DevTestMenu session={session} />}
       <AbsenceModal session={session} />
       <RedemarrageModal session={session} />

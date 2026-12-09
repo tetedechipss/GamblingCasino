@@ -471,9 +471,14 @@ export class RoomScene extends Phaser.Scene {
     let panning = false;
     let last = { x: 0, y: 0 };
     const threshold = () => 10 * ((this.game.registry.get('dpr') as number) || 1);
+    /** Toucher simple hors aménagement : une scène (ou la zone de mariage) ouvre son menu. */
+    let tap: { x: number; y: number } | null = null;
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       const b = this.session.build.get();
-      if (b.mode === 'off') return;
+      if (b.mode === 'off') {
+        tap = { x: p.x, y: p.y };
+        return;
+      }
       start = { x: p.x, y: p.y };
       last = { x: p.x, y: p.y };
       panning = false;
@@ -513,6 +518,20 @@ export class RoomScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer) => {
       const s = this.session;
       const b = s.build.get();
+      if (b.mode === 'off') {
+        if (tap && Math.hypot(p.x - tap.x, p.y - tap.y) <= threshold() && s.panel.get() === 'none') {
+          const [cx, cy] = this.toCell(p.worldX, p.worldY);
+          const e = s.state.equipment.find((q) => {
+            const def = s.content.equipment[q.defId];
+            if (!def || !(def.scene || def.mariage)) return false;
+            const [w, h] = rotatedSize(def, q.rot);
+            return cx >= q.x && cy >= q.y && cx < q.x + w && cy < q.y + h;
+          });
+          if (e) s.panel.set('scene');
+        }
+        tap = null;
+        return;
+      }
       if (start && !panning && !dragGhost) {
         // Simple toucher : déplacer le fantôme.
         const [cx, cy] = this.toCell(p.worldX, p.worldY);

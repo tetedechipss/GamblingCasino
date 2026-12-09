@@ -14,7 +14,8 @@
     {"stat": "reparations", "texte": "{n} machines réparées, souvent d'un bon coup de pied"},
     {"stat": "fetes", "texte": "{n} fêtes au village. Le tuba est toujours coincé dans la porte"},
     {"stat": "faveurs", "texte": "{n} faveurs rendues au parrain (et {refus} refusées : il ne t'en veut presque plus)"},
-    {"stat": "spectacles", "texte": "{n} spectacles lancés, dont au moins un réussi"}
+    {"stat": "spectacles", "texte": "{n} spectacles donnés, dont au moins un où le lapin n'a pas fui"},
+    {"stat": "mariages", "texte": "{n} mariages célébrés par toi, en costume de prêtre improvisé"}
   ],
   "conclusion": [
     "Le patron du Bar des Amis raconte à qui veut l'entendre qu'il t'a « lancé ».",
@@ -25,6 +26,7 @@
     {"si": "faveurs", "min": 15, "texte": "Le Meilleur Ami de la Famille"},
     {"si": "expulsions", "min": 150, "texte": "La Terreur des Fausses Moustaches"},
     {"si": "spectacles", "min": 10, "texte": "La Star du Strip"},
+    {"si": "mariages", "min": 10, "texte": "Le Révérend du Jackpot"},
     {"si": "temps", "min": 0, "texte": "Le Magnat de la Cave"}
   ]
 }

@@ -95,6 +95,7 @@ function relShape(def: EquipmentDef, rot: Rot): RelShape {
   const d = dealerPoint(def, 0, 0, rot);
   if (d) r.needs.push({ kind: 'croupier', cells: approachCells(def, 0, 0, rot, d) });
   if (def.boisson) r.needs.push({ kind: 'boisson', cells: drinkCells(def, 0, 0, rot) });
+  if (def.scene || def.mariage) r.needs.push({ kind: 'scene', cells: publicCells(def, 0, 0, rot) });
   return r;
 }
 
@@ -170,6 +171,13 @@ export function drinkCells(def: EquipmentDef, x: number, y: number, rot: Rot): C
   return [...out.values()];
 }
 
+/** Cases « A » d'une scène ou d'une zone de mariage : le public s'y tient, les mariés y passent. */
+export function publicCells(def: EquipmentDef, x: number, y: number, rot: Rot): Cell[] {
+  return shapeCells(def, x, y, rot)
+    .filter((q) => q.kind === 'A')
+    .map((q) => q.cell);
+}
+
 /** Le dos du meuble (le côté opposé à celui des clients) touche-t-il partout un mur ? */
 export function againstWall(l: Layout, def: EquipmentDef, x: number, y: number, rot: Rot): boolean {
   // rot 0 : le dos est en haut ; puis à droite, en bas, à gauche
@@ -188,7 +196,7 @@ export function againstWall(l: Layout, def: EquipmentDef, x: number, y: number, 
 /** Une place (client ou croupier) qui doit rester accessible. */
 export interface Need {
   uid: number;
-  kind: 'place' | 'croupier' | 'boisson';
+  kind: 'place' | 'croupier' | 'boisson' | 'scene';
   cells: Cell[];
 }
 
@@ -363,8 +371,18 @@ export function canPlaceOn(base: Layout, content: Content, cand: Candidate): Pla
   stamp(l, def, -1, cand.x, cand.y, cand.rot);
   const reach = reachableFrom(l, l.entrance);
   const ok = (n: Need) => n.cells.some(([x, y]) => inBounds(l, x, y) && reach[y * l.w + x] === 1);
-  const NEUF = { place: 'Les clients ne pourraient pas atteindre une place', croupier: 'Le croupier ne pourrait pas atteindre sa place', boisson: 'Personne ne pourrait venir s’y servir' };
-  const ANCIEN = { place: "Ça couperait l'accès aux places d'un autre jeu", croupier: "Ça couperait l'accès à la place d'un croupier", boisson: "Ça couperait l'accès aux boissons" };
+  const NEUF = {
+    place: 'Les clients ne pourraient pas atteindre une place',
+    croupier: 'Le croupier ne pourrait pas atteindre sa place',
+    boisson: 'Personne ne pourrait venir s’y servir',
+    scene: 'Le public ne pourrait pas venir devant',
+  };
+  const ANCIEN = {
+    place: "Ça couperait l'accès aux places d'un autre jeu",
+    croupier: "Ça couperait l'accès à la place d'un croupier",
+    boisson: "Ça couperait l'accès aux boissons",
+    scene: "Ça couperait l'accès au public de la scène",
+  };
   for (const n of l.needs.slice(before)) if (!ok(n)) return { ok: false, reason: NEUF[n.kind] };
   // un accès déjà bouché avant (ancienne sauvegarde) n'empêche pas de poser autre chose
   let avant: Uint8Array | null = null;

@@ -377,6 +377,9 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   // Les coins boisson de chaque lieu (lot 4) : bar posé si besoin, des clients, et une capture rapprochée
   errors.push(...(await coinsBoisson(page, name)));
 
+  // Les scènes des lieux 3 à 5 (lot 5) : chaque spectacle, puis le mariage
+  errors.push(...(await spectacles(page, name)));
+
   // Une partie d'avant le lot 2 (version 10) : objets remplacés ou remboursés, annonce et copie de côté
   await page.goto(URL + 'atelier');
   await page.evaluate(() => {
@@ -508,6 +511,112 @@ async function coinsBoisson(page: Page, name: string): Promise<string[]> {
   return errors;
 }
 
+/** Pour chaque lieu à scène : scène posée, du monde, puis chaque spectacle lancé et photographié (gros plan sur la scène). */
+async function spectacles(page: Page, name: string): Promise<string[]> {
+  const errors: string[] = [];
+  /** Gros plan sur un objet (position à l'écran lue dans la scène Phaser). */
+  const grosPlan = async (uid: number, file: string, marge = 60) => {
+    const clip = await page.evaluate(
+      ([u, m]) => {
+        const scene = (window as unknown as { __game: any }).__game.scene.getScenes(true)[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const b = scene.eqs.get(u)?.sprite.getBounds();
+        if (!b) return null;
+        const view = scene.cameras.main.worldView;
+        const rect = document.querySelector('canvas')!.getBoundingClientRect();
+        const k = rect.width / view.width;
+        const x = Math.max(0, rect.left + (b.x - m - view.x) * k);
+        const y = Math.max(0, rect.top + (b.y - m - view.y) * k);
+        return { x, y, width: Math.min(window.innerWidth - x, (b.width + 2 * m) * k), height: Math.min(window.innerHeight - y, (b.height + 2 * m + 40) * k) };
+      },
+      [uid, marge] as const,
+    );
+    if (clip && clip.width > 40 && clip.height > 40) await page.screenshot({ path: `${OUT}/${file}`, clip });
+    else errors.push(`[test] ${file} : objet hors de l’écran`);
+  };
+  for (const n of [3, 4, 5]) {
+    const r = await page.evaluate(async (num) => {
+      const P = await import('/src/sim/progression.ts' as string);
+      const G = await import('/src/sim/game.ts' as string);
+      const Grid = await import('/src/sim/grid.ts' as string);
+      const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const c = s.content;
+      const v = Object.values(c.venues as Record<string, any>).find((q) => q.numero === num)!; // eslint-disable-line @typescript-eslint/no-explicit-any
+      s.speed = 0;
+      s.popup.set(null);
+      s.panel.set('none');
+      s.replaceState(P.arriverDirectement(s.state, c, v.id));
+      const st = s.state;
+      st.money = 1e13;
+      const z = v.zones.find((q: { prix: number }) => q.prix === 0);
+      const ici = Object.values(c.equipment as Record<string, any>).filter((d) => d.lieux.includes(v.id)); // eslint-disable-line @typescript-eslint/no-explicit-any
+      const def = ici.find((d) => d.scene);
+      const spot = Grid.findPlacement(c, G.roomOf(st, c), st.equipment, def.id, [(z.x + z.largeur / 2) * 2, z.y * 2], 0);
+      if (!spot || !G.buy(st, c, spot).ok) return { erreur: 'scène impossible à poser' };
+      const machine = ici.find((d) => d.categorie === 'machine');
+      for (let i = 0; i < 6; i++) {
+        const m = Grid.findPlacement(c, G.roomOf(st, c), st.equipment, machine.id, [z.x * 2, (z.y + z.hauteur - 1) * 2], 0);
+        if (m) G.buy(st, c, m);
+      }
+      G.hire(st, c, 'croupier');
+      G.hire(st, c, 'caissier');
+      for (let i = 0; i < 14; i++) G.spawnClient(st, c, [], '*');
+      G.advance(st, c, 30);
+      const e = st.equipment.find((q: { defId: string }) => q.defId === def.id);
+      const [, h] = Grid.rotatedSize(def, e.rot);
+      st.player = Grid.cellCenter(Grid.nearestWalkable(G.layoutOf(st, c), (e.x + 4) / 2, Math.min((e.y + h) / 2 + 1, v.hauteur - 0.6)));
+      s.emit([{ type: 'layout' }]);
+      s.speed = 1;
+      return { uid: e.uid as number, ids: def.scene.spectacles as string[] };
+    }, n);
+    if ('erreur' in r) {
+      errors.push(`[test] lieu ${n} : ${r.erreur}`);
+      continue;
+    }
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => {
+      const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+      s.popup.set(null);
+      s.panel.set('scene');
+    });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}/${name}-40-menu-scene-${n}.png` });
+    for (const id of r.ids) {
+      const ok = await page.evaluate(async (sp) => {
+        const S = await import('/src/sim/scene.ts' as string);
+        const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+        S.arreterScene(s.state, s.content);
+        s.state.repos.spectacle = 0;
+        s.lancerSpectacle(sp);
+        return s.state.scene?.id === sp;
+      }, id);
+      if (!ok) {
+        errors.push(`[test] lieu ${n} : spectacle « ${id} » pas lancé`);
+        continue;
+      }
+      await page.waitForTimeout(7000);
+      await page.evaluate(() => (window as unknown as { __session: any }).__session.popup.set(null)); // eslint-disable-line @typescript-eslint/no-explicit-any
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: `${OUT}/${name}-41-spectacle-${id}.png` });
+      await grosPlan(r.uid, `${name}-42-spectacle-${id}.png`);
+      // fin accélérée : personne ne reste devant la scène, plus de bonus
+      const fin = await page.evaluate(async () => {
+        const G = await import('/src/sim/game.ts' as string);
+        const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const st = s.state;
+        if (st.scene) G.advance(st, s.content, st.scene.duree - st.scene.t + 0.5);
+        return {
+          scene: st.scene !== null,
+          public: st.clients.filter((q: { phase: string }) => q.phase === 'scene').length,
+          bonus: st.effets.filter((e: { id: string }) => e.id.startsWith('scene#')).length,
+        };
+      });
+      if (fin.scene || fin.public || fin.bonus) errors.push(`[test] lieu ${n}, ${id} : après la fin ${JSON.stringify(fin)}`);
+    }
+  }
+  await page.evaluate(() => (window as unknown as { __session: any }).__session.panel.set('none')); // eslint-disable-line @typescript-eslint/no-explicit-any
+  return errors;
+}
+
 /** Atelier PNJ : un client créé avec une image quelconque (fond blanc, 240×300), puis testé dans le jeu. */
 async function atelier(browser: Browser): Promise<string[]> {
   const errors: string[] = [];
@@ -581,6 +690,26 @@ async function atelier(browser: Browser): Promise<string[]> {
 }
 
 const browser = await chromium.launch({ args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] });
+// `SEUL=scenes npm run check` : seulement les spectacles (plus rapide pendant qu'on y travaille)
+if (process.env.SEUL === 'scenes') {
+  for (const [name, opts] of [
+    ['pc', { viewport: { width: 1280, height: 720 } }],
+    ['telephone', (({ defaultBrowserType: _, ...d }) => d)(devices['iPhone 13 landscape'])],
+  ] as const) {
+    const ctx = await browser.newContext(opts);
+    const page = await ctx.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(`[exception] ${e.message}`));
+    page.on('console', (m) => m.type() === 'error' && errors.push(`[error] ${m.text()}`));
+    await page.goto(URL + '?test=1');
+    await page.waitForSelector('[data-testid=money]');
+    errors.push(...(await spectacles(page, name)));
+    console.log(errors.length ? `${name} :\n  ${errors.join('\n  ')}` : `${name} : aucune erreur.`);
+    await ctx.close();
+  }
+  await browser.close();
+  process.exit(0);
+}
 let failed = false;
 for (const [name, opts, phone] of [
   ['pc', { viewport: { width: 1280, height: 720 } }, false],

@@ -6,7 +6,8 @@ import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
 import { chooseCard } from '../sim/cards.ts';
 import { buyNode, demenager, moveStatus, nextVenue, traitOffer } from '../sim/progression.ts';
 import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
-import { answerDemande, launchSpectacle } from '../sim/mecaniques.ts';
+import { answerDemande } from '../sim/mecaniques.ts';
+import { lancerSpectacle } from '../sim/scene.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
 import { Store } from './store.ts';
 import { sfx } from '../game/sfx.ts';
@@ -53,7 +54,7 @@ export interface Toast {
 /** Fenêtre au milieu de l'écran : « Tu peux déménager ! » ou « Veuillez ouvrir votre paquet ». */
 export type Popup = 'demenager' | 'paquet' | null;
 
-export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'demenager' | 'options' | 'spectacles' | 'test';
+export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'demenager' | 'options' | 'scene' | 'test';
 
 export class Session {
   readonly content: Content;
@@ -179,6 +180,9 @@ export class Session {
         if (e.quoi === 'debut') sfx.fete();
         else if (e.quoi === 'parrain') sfx.parrain();
         else if (e.quoi === 'cadeau') sfx.buy();
+      } else if (e.type === 'scene') {
+        this.toast(e.texte, e.quoi === 'annule' ? 'erreur' : e.quoi === 'fin' ? 'info' : 'succes');
+        if (e.quoi === 'debut' || e.quoi === 'oui') sfx.fete();
       } else if (e.type === 'demande') {
         sfx.demande();
       } else if (e.type === 'reponse') {
@@ -290,10 +294,18 @@ export class Session {
     this.build.set({ mode: 'place', ...spot, movingUid: null, check: { ok: true }, fromShop });
   }
 
-  startMove(uid: number): void {
+  startMove(uid: number): boolean {
     const e = this.state.equipment.find((q) => q.uid === uid);
-    if (!e) return;
+    if (!e) return false;
+    // la scène ne bouge pas pendant un spectacle (ni la zone pendant un mariage)
+    const lock = G.sceneLock(this.state, uid);
+    if (lock) {
+      this.toast(lock, 'erreur');
+      sfx.error();
+      return false;
+    }
     this.build.set({ mode: 'place', defId: e.defId, x: e.x, y: e.y, rot: e.rot, movingUid: uid, check: { ok: true }, fromShop: false });
+    return true;
   }
 
   private recheck(b: Extract<BuildState, { mode: 'place' }>): BuildState {
@@ -398,8 +410,7 @@ export class Session {
   /** Prend cet objet en main (mode aménagement). */
   grabUid(uid: number | null): boolean {
     if (uid === null || this.build.get().mode !== 'select') return false;
-    this.startMove(uid);
-    return true;
+    return this.startMove(uid);
   }
 
   /** Objet sur cette petite case : d'abord les meubles, puis les tapis. */
@@ -453,7 +464,10 @@ export class Session {
     if (!e) return;
     const value = G.resaleValue(e);
     const r = G.sell(this.state, this.content, uid, ev);
-    if (!r.ok) return;
+    if (!r.ok) {
+      this.toast(r.reason ?? 'Impossible', 'erreur');
+      return;
+    }
     this.emit(ev);
     this.toast(`Revendu pour ${formatMoney(value)}`, 'info');
     const b = this.build.get();
@@ -540,7 +554,7 @@ export class Session {
     this.notify();
   }
 
-  // ---------- Faveurs du parrain, spectacles ----------
+  // ---------- Faveurs du parrain ----------
 
   answerDemande(index: number): void {
     const ev: SimEvent[] = [];
@@ -551,9 +565,11 @@ export class Session {
     this.notify();
   }
 
-  launchSpectacle(id: string): void {
+  // ---------- Spectacles et mariage ----------
+
+  lancerSpectacle(id: string): void {
     const ev: SimEvent[] = [];
-    const r = launchSpectacle(this.state, this.content, id, ev);
+    const r = lancerSpectacle(this.state, this.content, id, ev);
     if (!r.ok) {
       this.toast(r.reason ?? 'Impossible', 'erreur');
       sfx.error();

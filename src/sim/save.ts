@@ -317,6 +317,28 @@ function versServeurs(s: Raw, c: Content): Raw {
   return { ...repartir(etat), _notice: messages.join(' ') };
 }
 
+// ---------- Lot 5 : spectacles et mariage ----------
+
+/**
+ * Les spectacles se donnent maintenant sur une scène à acheter (lieux 3 à 5) ; l'ancien bouton des spectacles de Las Vegas
+ * disparaît, avec son bonus en cours. Aucun objet n'est retiré : rien à rembourser.
+ */
+function versScenes(s: Raw, c: Content): Raw {
+  const out: Raw = { ...s, scene: null, repos: { spectacle: 0, mariage: 0 }, sceneCompte: {} };
+  const lieu = String(s['venueId']);
+  const n = c.venues[lieu]?.numero ?? 0;
+  if (lieu === 'las-vegas') {
+    out['meca'] = { jauge: 0, timer: 0, enCours: 0, dernier: '', faveurs: 0 };
+    out['effets'] = (Array.isArray(s['effets']) ? (s['effets'] as Raw[]) : []).filter((e) => !String(e?.['id'] ?? '').startsWith('meca#'));
+  }
+  if (n >= 3)
+    out['_notice'] =
+      n === 5
+        ? 'Les spectacles ont changé : achète la grande scène (Boutique, Décoration), puis touche-la pour lancer la rock star, le magicien ou les danseuses. Et la zone de mariage permet maintenant de marier deux clients !'
+        : 'Nouveau : une scène à acheter (Boutique, Décoration). Touche-la pour lancer un spectacle : tout le casino en profite.';
+  return out;
+}
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -328,6 +350,7 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   15: (s, c) => OBJETS_RETIRES.reduce((etat, k) => convertir(k)(etat, c), s),
   16: versBoissons,
   17: versServeurs,
+  18: versScenes,
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -433,6 +456,15 @@ export function sanitize(s: GameState, c: Content): GameState {
     dernier: typeof mk.dernier === 'string' ? mk.dernier : '',
     faveurs: Math.max(0, num(mk.faveurs, 0)),
   };
+  // Spectacles : un spectacle ou un mariage en cours quand le jeu a été fermé s'arrête proprement (ni bonus, ni blocage).
+  const repos = (s.repos ?? {}) as Partial<GameState['repos']>;
+  out.repos = { spectacle: Math.max(0, num(repos.spectacle, 0)), mariage: Math.max(0, num(repos.mariage, 0)) };
+  out.sceneCompte = Object.fromEntries(
+    Object.entries(typeof s.sceneCompte === 'object' && s.sceneCompte ? s.sceneCompte : {}).filter(([, v]) => typeof v === 'number' && v >= 0),
+  );
+  out.scene = null;
+  delete out.patronMariage;
+  out.effets = out.effets.filter((e) => !e.id.startsWith('scene#'));
   out.equipment = (Array.isArray(s.equipment) ? s.equipment : base.equipment)
     .filter((e) => c.equipment[e.defId])
     .map((e) => ({
@@ -453,6 +485,15 @@ export function sanitize(s: GameState, c: Content): GameState {
       triche: cl.triche === true,
       expulsion: num(cl.expulsion, 0),
     }));
+  for (const cl of out.clients)
+    if (cl.phase === 'scene' || cl.scene) {
+      // il regardait le spectacle (ou se mariait) : il retourne à sa place, ou se balade
+      delete cl.scene;
+      cl.sit = 0;
+      cl.path = [];
+      cl.phase = cl.seat ? 'vers-place' : 'flane';
+      if (cl.seat) cl.revient = true;
+    }
   for (const cl of out.clients)
     if (cl.boit && !uids.has(cl.boit.uid)) {
       delete cl.boit;

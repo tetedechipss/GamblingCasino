@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advance, buy, buyZone, fill, multPrix, priceOf, roomOf, spawnClient, startZones, venueOf } from '../src/sim/game.ts';
-import { answerDemande, launchSpectacle, onClientContent, spectaclePrice, triggerMecanique } from '../src/sim/mecaniques.ts';
+import { answerDemande, onClientContent, triggerMecanique } from '../src/sim/mecaniques.ts';
 import { arriverDirectement } from '../src/sim/progression.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
 import type { SimEvent } from '../src/sim/types.ts';
@@ -166,27 +166,6 @@ describe('lieux 3 à 5', () => {
     expect(s.stats.boissons).toBe(avant + 1);
     advance(s, c, 0.05);
     expect(s.stats.boissons).toBe(avant + 1);
-  });
-
-  it('Las Vegas : un spectacle se paie, dure, puis la troupe se repose', () => {
-    const s = arriverDirectement(newGame(), c, 'las-vegas');
-    const m = venueOf(s, c).mecanique;
-    expect(m?.type).toBe('spectacle');
-    if (m?.type !== 'spectacle') return;
-    const sp = m.spectacles[0]!;
-    s.money = 0;
-    expect(launchSpectacle(s, c, sp.id).ok).toBe(false); // pas assez d'argent
-    s.money = spectaclePrice(s, c, sp) + 10;
-    expect(launchSpectacle(s, c, sp.id).ok).toBe(true);
-    expect(s.money).toBe(10);
-    expect(launchSpectacle(s, c, sp.id).ok).toBe(false); // un seul à la fois
-    advance(s, c, sp.duree + 1);
-    expect(s.meca.enCours).toBe(0);
-    s.money = 1e12;
-    expect(launchSpectacle(s, c, sp.id).ok).toBe(false); // la troupe se repose
-    advance(s, c, m.recharge);
-    expect(launchSpectacle(s, c, sp.id).ok).toBe(true);
-    expect(s.stats.spectacles).toBe(2);
   });
 
   it('la fin à Las Vegas : assez d’argent gagné, écran de fin une fois, puis on continue', () => {

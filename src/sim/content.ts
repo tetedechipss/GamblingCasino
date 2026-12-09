@@ -1,7 +1,7 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
 import { CODES_EFFETS } from './mods.ts';
-import type { CarteDef, ComportementDef, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
+import type { CarteDef, ComportementDef, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -24,6 +24,8 @@ export interface RawContent {
   patron?: unknown;
   fin?: unknown;
   statistiques?: unknown;
+  /** Spectacles des scènes et mariage (spectacles.json). */
+  spectacles?: unknown;
   npcs: RawNpc[];
 }
 
@@ -84,6 +86,36 @@ function tenuesOf(raw: unknown): TenueDef[] {
 }
 
 export const RARETES: Rarete[] = ['commun', 'rare', 'legendaire'];
+
+export const ARTISTES = ['chanteur', 'rockstar', 'magicien', 'grand-magicien', 'danseuses'] as const;
+
+/** Mariage sans fichier : rien ne casse, le bouton reste utilisable. */
+export const MARIAGE_PAR_DEFAUT: SpectaclesContent['mariage'] = {
+  nom: 'Mariage',
+  icone: '💒',
+  description: '',
+  repos: 120,
+  effets: [],
+  duree: 60,
+  invites: 4,
+  questions: ['{a}, voulez-vous prendre {b} pour époux·se ?'],
+  oui: ['Oui !'],
+  conclusions: ['Je vous déclare mariés !'],
+  invitesTextes: [],
+  annule: ['Le mariage est annulé !'],
+};
+
+/** spectacles.json : liste des spectacles, textes du public, mariage. */
+function spectaclesOf(raw: unknown): SpectaclesContent {
+  const o = isObj(raw) ? raw : {};
+  const list = Array.isArray(o['spectacles']) ? (o['spectacles'] as SpectacleDef[]) : [];
+  return {
+    spectacles: Object.fromEntries(list.filter((sp) => isObj(sp) && typeof sp.id === 'string').map((sp) => [sp.id, { ...sp, textes: sp.textes ?? [], spectateurs: sp.spectateurs ?? 6 }])),
+    bravo: strList(o['bravo']) ?? [],
+    rires: strList(o['rires']) ?? [],
+    mariage: { ...MARIAGE_PAR_DEFAUT, ...(isObj(o['mariage']) ? (o['mariage'] as Partial<SpectaclesContent['mariage']>) : {}) },
+  };
+}
 
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -279,6 +311,7 @@ export function buildContent(raw: RawContent): Content {
     arbre: byId<NoeudDef>(raw.arbre ?? [], 'reputation.json'),
     tenues: tenuesOf(raw.patron),
     fin: { ...FIN_PAR_DEFAUT, ...(isObj(raw.fin) ? (raw.fin as Partial<FinDef>) : {}) },
+    scene: spectaclesOf(raw.spectacles),
     warnings,
   };
   const checkEffets = (what: string, effets: Effet[] | undefined) => {
@@ -296,7 +329,6 @@ export function buildContent(raw: RawContent): Content {
     const m = v.mecanique;
     if (m?.type === 'parrain') for (const f of m.faveurs) checkDemande(`Faveur « ${f.id} » (${v.id})`, f);
     if (m?.type === 'fete') checkEffets(`Mécanique de « ${v.id} »`, m.effets);
-    if (m?.type === 'spectacle') for (const sp of m.spectacles) checkEffets(`Spectacle « ${sp.id} »`, sp.effets);
     const mu = v.musique;
     if (mu) {
       const timbres = ['sine', 'triangle', 'square', 'sawtooth'];
@@ -308,8 +340,21 @@ export function buildContent(raw: RawContent): Content {
     checkEffets(`Réputation « ${n.id} »`, n.effets);
     if (n.requis && !content.arbre[n.requis]) warnings.push(`Réputation « ${n.id} » : la case requise « ${n.requis} » n'existe pas.`);
   }
-  for (const d of Object.values(content.equipment))
+  for (const d of Object.values(content.equipment)) {
     if (d.genre && !content.equipment[d.genre]) warnings.push(`equipment.json, « ${d.id} » : le genre « ${d.genre} » n'existe pas.`);
+    for (const id of d.scene?.spectacles ?? [])
+      if (!content.scene.spectacles[id]) warnings.push(`equipment.json, « ${d.id} » : le spectacle « ${id} » n'existe pas dans spectacles.json.`);
+    if ((d.scene || d.mariage) && !d.forme.join('').includes('A'))
+      warnings.push(`equipment.json, « ${d.id} » : une scène a besoin de cases « A » devant elle (pour le public).`);
+  }
+  for (const sp of Object.values(content.scene.spectacles)) {
+    const what = `Spectacle « ${sp.id} » (spectacles.json)`;
+    if (!(ARTISTES as readonly string[]).includes(sp.artiste)) warnings.push(`${what} : artiste « ${sp.artiste} » inconnu (possibles : ${ARTISTES.join(', ')}).`);
+    if (!(sp.duree > 0) || !(sp.repos >= 0) || !(sp.prixSecondes >= 0)) warnings.push(`${what} : il faut une durée, un repos et un prix (prixSecondes).`);
+    checkEffets(what, sp.effets);
+    checkEffets(what, sp.rate?.effets);
+  }
+  checkEffets('Mariage (spectacles.json)', content.scene.mariage.effets);
   for (const npc of Object.values(npcs))
     for (const jeu of npc.jeuxPreferes)
       if (!content.equipment[jeu])

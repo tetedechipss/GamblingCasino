@@ -15,6 +15,7 @@ import * as F from './art/fetes.ts';
 import * as M from './art/mafia.ts';
 import * as V from './art/vegas.ts';
 import * as B from './art/boissons.ts';
+import * as SC from './art/scenes.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const force = process.argv.includes('--force');
@@ -88,6 +89,7 @@ outSet('tele-moderne', () => [C.bigTvFront(), C.bigTvSide(), C.bigTvBack(), C.mi
 out(`${A}/equipment/radio_0.png`, C.radio);
 for (const r of [0, 1, 2, 3]) out(`${A}/equipment/mariage_${r}.png`, () => L.mariage(r));
 out(`${A}/equipment/mariage_allee.png`, L.mariageAllee);
+for (const st of ['estrade', 'rideau', 'vegas'] as const) for (const r of [0, 1, 2, 3]) out(`${A}/equipment/scene-${st}_${r}.png`, () => SC.scene(st, r));
 out(`${A}/equipment/billard_0.png`, C.billiardH);
 out(`${A}/equipment/billard_1.png`, C.billiardV);
 out(`${A}/equipment/vieux-canape_0.png`, C.oldSofaFront);

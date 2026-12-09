@@ -84,6 +84,13 @@ export interface EquipmentDef {
   fond?: string;
   /** Images qui défilent (danseuse, fontaine), à la place de l'image fixe. */
   animation?: { images: string[]; parSeconde: number };
+  /**
+   * Scène (lieux 3 à 5) : les spectacles qu'on peut y donner (ids de spectacles.json) et son style.
+   * Le public se tient sur les cases « A » de la forme, devant la scène.
+   */
+  scene?: { spectacles: string[]; style: 'estrade' | 'rideau' | 'vegas' };
+  /** Zone de mariage (Las Vegas) : le patron y marie deux clients (spectacles.json → mariage). */
+  mariage?: boolean;
 }
 
 /** Partie de la salle : la cave de départ ou une cave voisine à acheter. */
@@ -141,7 +148,7 @@ export interface VenueDef {
   };
   /** Prix des équipements et des employés dans ce lieu : prix de equipment.json / staff.json × multPrix (1 par défaut). */
   multPrix?: number;
-  /** Mécanique propre au lieu (fête du village, parrain, spectacle…). */
+  /** Mécanique propre au lieu (fête du village, parrain). Les spectacles viennent des scènes (equipment.json). */
   mecanique?: MecaniqueDef;
   /** Musique discrète du lieu (générée par le jeu, voir src/game/music.ts). */
   musique?: MusiqueDef;
@@ -174,7 +181,7 @@ export interface MusiqueDef {
 export type OscillatorKind = 'sine' | 'triangle' | 'square' | 'sawtooth';
 
 /**
- * Action immédiate d'un choix (faveur du parrain, spectacle) :
+ * Action immédiate d'un choix (faveur du parrain) ou d'un spectacle :
  * argent : gagne le revenu de tant de secondes ; perte : perd une part de l'argent (au plus tant de secondes de revenu) ;
  * clients : en fait venir (au hasard, ou ce client) ; paquet : un paquet de cartes gratuit ; pannes : des machines tombent en panne ;
  * reputation : points de Réputation ; tricheurs : des tricheurs entrent.
@@ -213,20 +220,71 @@ export interface DemandeDef {
   defaut: number;
 }
 
-/** Spectacle de Las Vegas : se lance quand on veut, coûte de l'argent, puis il faut attendre avant le suivant. */
+/** Artiste d'un spectacle : chacun a son dessin et son numéro (src/game/spectacles.ts). */
+export type Artiste = 'chanteur' | 'rockstar' | 'magicien' | 'grand-magicien' | 'danseuses';
+
+/** Un tour de magie : ce que dit le magicien en l'annonçant, puis s'il réussit ou s'il le rate. */
+export interface TourDef {
+  id: 'lapin' | 'colombes' | 'disparition' | 'cartes' | 'levitation';
+  annonce: string;
+  reussi: string;
+  rate: string;
+}
+
+/** Spectacle donné sur une scène (spectacles.json) : il se paie, dure, puis la troupe se repose. */
 export interface SpectacleDef {
   id: string;
   nom: string;
   description: string;
   icone: string;
-  /** Prix : revenu de tant de secondes (au moins `prixMin` × multiplicateur du lieu). */
-  prixSecondes: number;
-  prixMin: number;
+  artiste: Artiste;
+  /** Durée du spectacle, puis repos avant le suivant (secondes). */
   duree: number;
+  repos: number;
+  /** Cachet de l'artiste : le revenu de tant de secondes. */
+  prixSecondes: number;
+  /** Bonus à tout le casino pendant le spectacle (mêmes codes que les cartes). */
   effets: Effet[];
   actions?: Action[];
-  /** Phrases criées par le patron pendant le spectacle. */
+  /** Le numéro rate une fois sur deux (le premier rate) : ces bonus-là à la place, plus faibles, jamais de malus. */
+  rate?: { effets: Effet[]; actions?: Action[] };
+  /** Clients qui viennent regarder, au plus. */
+  spectateurs: number;
+  /** Ce que dit l'artiste de temps en temps. */
   textes: string[];
+  /** Magiciens : leurs tours, dans l'ordre. */
+  tours?: TourDef[];
+}
+
+/** Mariage express à Las Vegas (spectacles.json → mariage). « {a} » et « {b} » : les noms des mariés. */
+export interface MariageDef {
+  nom: string;
+  icone: string;
+  description: string;
+  /** Secondes avant le mariage suivant. */
+  repos: number;
+  /** Bonus à tout le casino après le « oui », pendant `duree` secondes. */
+  effets: Effet[];
+  duree: number;
+  /** Invités qui viennent regarder, au plus. */
+  invites: number;
+  /** Questions du patron (« {a}, voulez-vous prendre {b} pour époux·se ? »), réponses, conclusion. */
+  questions: string[];
+  oui: string[];
+  conclusions: string[];
+  /** Ce que crient les invités. */
+  invitesTextes: string[];
+  /** Le patron, s'il manque un marié (parti, table vendue…). */
+  annule: string[];
+}
+
+/** Contenu des spectacles (spectacles.json). */
+export interface SpectaclesContent {
+  spectacles: Record<string, SpectacleDef>;
+  mariage: MariageDef;
+  /** Ce que crie le public : un tour réussi, un tour raté. */
+  bravo: string[];
+  rires: string[];
 }
 
 /** Mécanique propre à un lieu (venues.json → « mecanique »). */
@@ -256,14 +314,6 @@ export type MecaniqueDef =
       faveursPourCadeau: number;
       cadeau: { texte: string; actions: Action[] };
       faveurs: DemandeDef[];
-    }
-  | {
-      type: 'spectacle';
-      nom: string;
-      description: string;
-      /** Secondes d'attente entre deux spectacles. */
-      recharge: number;
-      spectacles: SpectacleDef[];
     };
 
 /** Types de verres (images public/assets/fx/verre_<type>.png). */
@@ -605,6 +655,8 @@ export interface Content {
   tenues: TenueDef[];
   /** Textes de fin du voyage (fin.json). */
   fin: FinDef;
+  /** Spectacles des scènes et mariage (spectacles.json). */
+  scene: SpectaclesContent;
   /** Problèmes détectés au chargement (affichés au créateur, jamais bloquants). */
   warnings: string[];
 }
@@ -651,7 +703,8 @@ export interface PlacedEquipment {
 /** « traine » : tricheur expulsé, traîné jusqu'à la porte par le videur ou le patron. */
 /** flane : entré alors que tout est pris, il se balade près des jeux en attendant une place. */
 /** court : il a gagné le jackpot et court partout. curieux : il va voir le jackpot de près. ko : évanoui par terre (grosse mise perdue). */
-export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale' | 'traine' | 'flane' | 'court' | 'curieux' | 'ko' | 'vers-pause' | 'pause' | 'boit';
+/** scene : il regarde un spectacle (ou un mariage), ou c'est lui qui se marie ; il garde sa place de jeu. */
+export type ClientPhase = 'vers-place' | 'installe' | 'joue' | 'leve' | 'depart' | 'rale' | 'traine' | 'flane' | 'court' | 'curieux' | 'ko' | 'vers-pause' | 'pause' | 'boit' | 'scene';
 
 export interface Client {
   id: number;
@@ -708,6 +761,11 @@ export interface Client {
    * sortie : la petite case libre d'où il s'est installé.
    */
   pause?: { uid: number; index: number; reste: number; retour: 'depart' | 'flane'; sortie?: Cell };
+  /**
+   * Spectateur (public) ou marié, pendant un spectacle ou un mariage (phase « scene ») :
+   * il sort de sa place (sort), marche jusqu'à sa case (va), puis attend en regardant le point « regarde ».
+   */
+  scene?: { role: 'public' | 'marie'; etape: 'sort' | 'va' | 'attend'; x: number; y: number; reste: number; vers: Cell; regarde: { x: number; y: number } };
 }
 
 export interface StaffMember {
@@ -748,15 +806,37 @@ export interface DemandeEnCours {
   duree: number;
 }
 
+/** Spectacle (sur une scène) ou mariage en cours. */
+export interface SceneEnCours {
+  type: 'spectacle' | 'mariage';
+  /** Id du spectacle (spectacles.json), ou « mariage ». */
+  id: string;
+  /** La scène (ou la zone de mariage) : ni déplacée ni vendue pendant ce temps. */
+  uid: number;
+  /** Secondes écoulées depuis le début, et durée totale (mariage : jusqu'au « oui », puis la fête). */
+  t: number;
+  duree: number;
+  /** Ce spectacle-ci rate (magicien maladroit, une fois sur deux). */
+  rate: boolean;
+  /** Numéro de cette représentation (0 = la première) : sert à varier les numéros. */
+  numero: number;
+  /** Mariage : les deux mariés (ids des clients), l'étape, et le moment où l'étape a commencé. */
+  maries?: [number, number];
+  etape?: 'arrivee' | 'ceremonie' | 'fete';
+  depuis?: number;
+  /** Mariage : répliques déjà dites pendant la cérémonie. */
+  dit?: number;
+}
+
 /** État de la mécanique du lieu (tous les champs servent selon le type). */
 export interface MecaState {
   /** Fête : clients contents depuis la dernière fête. */
   jauge: number;
-  /** Secondes avant le prochain passage (parrain) ou fin de la recharge (spectacle). */
+  /** Secondes avant le prochain passage (parrain). */
   timer: number;
-  /** Secondes restantes de l'effet en cours (fête, spectacle), 0 = rien en cours. */
+  /** Secondes restantes de l'effet en cours (fête), 0 = rien en cours. */
   enCours: number;
-  /** Spectacle en cours (id), ou faveur demandée en dernier. */
+  /** Faveur demandée en dernier. */
   dernier: string;
   /** Faveurs rendues depuis le dernier cadeau. */
   faveurs: number;
@@ -836,6 +916,14 @@ export interface GameState {
   reponse: { titre: string; texte: string; reste: number } | null;
   /** État de la mécanique du lieu. */
   meca: MecaState;
+  /** Spectacle ou mariage en cours, ou null. */
+  scene: SceneEnCours | null;
+  /** Secondes de repos avant le prochain spectacle, le prochain mariage. */
+  repos: { spectacle: number; mariage: number };
+  /** Spectacles déjà donnés, par spectacle (le magicien rate une fois sur deux). */
+  sceneCompte: Record<string, number>;
+  /** Mariage : le patron marche jusqu'au pupitre puis célèbre ; le joueur ne le dirige plus pendant ce temps. */
+  patronMariage?: { path: Cell[]; facing: 1 | -1 };
   /** Ce qui se garde d'un lieu à l'autre. */
   meta: Meta;
   stats: {
@@ -863,6 +951,7 @@ export interface GameState {
     faveurs: number;
     refus: number;
     spectacles: number;
+    mariages: number;
     pourboires: number;
   };
 }
@@ -896,8 +985,12 @@ export type SimEvent =
   | { type: 'grosse-mise'; clientId: number; uid: number; amount: number }
   /** Le patron parle (bulle au-dessus de lui). */
   | { type: 'patron-dit'; text: string; mood: 'normal' | 'colere' }
-  /** Mécanique du lieu : début ou fin (fête, spectacle), passage du parrain, cadeau. */
+  /** Mécanique du lieu : début ou fin (fête), passage du parrain, cadeau. */
   | { type: 'meca'; quoi: 'debut' | 'fin' | 'parrain' | 'cadeau'; texte: string }
+  /** Spectacle ou mariage : début, fin, « oui » des mariés (confettis), mariage annulé. */
+  | { type: 'scene'; quoi: 'debut' | 'fin' | 'oui' | 'annule'; texte: string; uid: number }
+  /** Quelqu'un parle sur scène : l'artiste (clientId absent) ou le patron qui marie. */
+  | { type: 'scene-dit'; text: string; qui: 'artiste' | 'patron' }
   /** Une demande attend une réponse (faveur du parrain). */
   | { type: 'demande' }
   /** Réponse donnée à une demande (texte du résultat). */

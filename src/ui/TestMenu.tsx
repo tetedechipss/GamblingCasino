@@ -7,6 +7,7 @@ import * as G from '../sim/game.ts';
 import { revenuRef, triggerMecanique } from '../sim/mecaniques.ts';
 import { packedPlacement } from '../sim/packing.ts';
 import { arriverDirectement, nextVenue } from '../sim/progression.ts';
+import { arreterScene, lieuAScene, prixSpectacle, sceneOf, spectaclesDispo } from '../sim/scene.ts';
 import type { SimEvent } from '../sim/types.ts';
 
 function urlTest(on: boolean): string {
@@ -97,6 +98,23 @@ export default function TestMenu({ session }: { session: Session }) {
                   Déclencher : {G.venueOf(s, c).mecanique!.nom}
                 </button>
               )}
+              {lieuAScene(s, c) && (
+                <>
+                  <h3>Scène (spectacles)</h3>
+                  <div class="row wrap">
+                    {!sceneOf(s, c) && (
+                      <button onClick={() => poserScene(session)} data-testid="test-poser-scene">
+                        Poser la scène (gratuit)
+                      </button>
+                    )}
+                    {spectaclesDispo(s, c).map((sp) => (
+                      <button key={sp.id} onClick={() => testSpectacle(session, sp.id)} data-testid={`test-spectacle-${sp.id}`}>
+                        {sp.icone} {sp.nom}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               <h3>Divers</h3>
               <div class="row wrap">
                 <button
@@ -158,4 +176,35 @@ export default function TestMenu({ session }: { session: Session }) {
       </section>
     </div>
   );
+}
+
+/** Pose la scène du lieu gratuitement, à la première place libre (contre un mur). */
+function poserScene(session: Session): boolean {
+  const st = session.state;
+  const c = session.content;
+  if (sceneOf(st, c)) return true;
+  const def = Object.values(c.equipment).find((d) => d.scene && d.lieux.includes(st.venueId));
+  if (!def) return false;
+  for (const z of G.venueOf(st, c).zones) if (!st.zones.includes(z.id)) st.zones.push(z.id);
+  const spot = packedPlacement(c, G.roomOf(st, c), st.equipment, def.id);
+  if (!spot) {
+    session.toast('Pas de place pour la scène (test)', 'erreur');
+    return false;
+  }
+  st.equipment.push(G.newEquipment(st.nextUid++, spot.defId, spot.x, spot.y, spot.rot, 0));
+  session.replaceState(st);
+  return true;
+}
+
+/** Lance tout de suite ce spectacle : pose la scène si besoin, arrête ce qui se joue, efface le repos, fait venir du public et paie le cachet. */
+function testSpectacle(session: Session, id: string): void {
+  if (!poserScene(session)) return;
+  const st = session.state;
+  const c = session.content;
+  arreterScene(st, c);
+  st.repos.spectacle = 0;
+  if (st.clients.length < 8) for (let i = 0; i < 8; i++) st.fileArrivees.push('*');
+  st.money += prixSpectacle(st, c, c.scene.spectacles[id]!);
+  session.lancerSpectacle(id);
+  session.panel.set('none');
 }

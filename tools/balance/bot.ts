@@ -33,7 +33,8 @@ import {
   zoneOwned,
   DT,
 } from '../../src/sim/game.ts';
-import { answerDemande, demandeDef, launchSpectacle, spectacleBlocked, spectaclePrice } from '../../src/sim/mecaniques.ts';
+import { answerDemande, demandeDef } from '../../src/sim/mecaniques.ts';
+import { lancerSpectacle, prixSpectacle, sceneOf, spectacleBloque, spectaclesDispo } from '../../src/sim/scene.ts';
 import { buyNode, demenager, moveStatus, nodeState, traitOffer } from '../../src/sim/progression.ts';
 import { random } from '../../src/sim/rng.ts';
 import type { Content, EquipmentDef, FamilleCarte, GameState, SimEvent } from '../../src/sim/types.ts';
@@ -123,8 +124,7 @@ function quelqueChoseAFaire(s: GameState, c: Content): boolean {
   }
   for (const z of v.zones) if (!zoneOwned(s, z) && zoneAvailable(s, c, z) && z.prix <= s.money) return true;
   for (const id of new Set(s.equipment.map((e) => e.defId))) if (typeUpgradePrice(s, c, id) <= s.money) return true;
-  const m = v.mecanique;
-  if (m?.type === 'spectacle' && !spectacleBlocked(s, c) && m.spectacles.some((sp) => spectaclePrice(s, c, sp) <= s.money)) return true;
+  if (!spectacleBloque(s, c) && spectaclesDispo(s, c).some((sp) => prixSpectacle(s, c, sp) <= s.money)) return true;
   return false;
 }
 
@@ -177,11 +177,11 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       const f = dem.choix.findIndex((ch) => ch.faveur);
       answerDemande(s, c, random(hasard) < 0.7 && f >= 0 ? f : dem.defaut, ev);
     }
-    // Spectacles (Las Vegas) : le moins cher, quand il est à l'aise.
-    const meca = venueOf(s, c).mecanique;
-    if (meca?.type === 'spectacle' && !spectacleBlocked(s, c)) {
-      const sp = [...meca.spectacles].sort((a, b) => spectaclePrice(s, c, a) - spectaclePrice(s, c, b))[Math.floor(random(hasard) * 2)];
-      if (sp && s.money >= spectaclePrice(s, c, sp) * 2) launchSpectacle(s, c, sp.id, ev);
+    // Spectacles (lieux 3 à 5, avec une scène) : un des spectacles au hasard, quand il est à l'aise.
+    if (!spectacleBloque(s, c)) {
+      const liste = spectaclesDispo(s, c);
+      const sp = liste[Math.floor(random(hasard) * liste.length)];
+      if (sp && s.money >= prixSpectacle(s, c, sp) * 3) lancerSpectacle(s, c, sp.id, ev);
     }
 
     // Cartes bonus : selon la stratégie (ou au hasard).
@@ -289,6 +289,9 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
     // Le bar à serveurs (lieux 4 et 5) : dès que le caissier est là.
     const bar = Object.values(c.equipment).find((q) => q.boisson?.serveurs && q.lieux.includes(s.venueId));
     if (bar && !epargne && has('caissier') && !barAServeurs(s, c) && s.money >= priceOf(s, c, bar.id)) tryBuy(bar.id);
+    // La scène (lieux 3 à 5) : quand il peut se la payer quatre fois.
+    const scene = Object.values(c.equipment).find((q) => q.scene && q.lieux.includes(s.venueId));
+    if (scene && !epargne && has('caissier') && !sceneOf(s, c) && s.money >= priceOf(s, c, scene.id) * 4) tryBuy(scene.id);
     const bonus = c.regles.niveaux.bonusParNiveau;
     const jeux: { def: EquipmentDef; prix: number; valeur: number; gain: number; niveau: boolean }[] = Object.values(c.equipment)
       .filter((def) => def.lieux.includes(s.venueId) && def.categorie !== 'deco')

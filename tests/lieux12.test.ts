@@ -81,7 +81,8 @@ describe('anciennes sauvegardes', () => {
     const r = charger(ancienne('las-vegas', [['bonsai', 350]]));
     expect(r.state.equipment.map((e) => e.defId)).toEqual(['bonsai']);
     expect(r.state.money).toBe(1000);
-    expect(r.notice).toBeUndefined();
+    // seul le message des nouvelles scènes (lot 5) : aucun remboursement du lot 2
+    expect(r.notice ?? '').not.toContain('$');
   });
   it('une partie déjà convertie ne l’est pas une deuxième fois', () => {
     const r = charger(ancienne('cave', [['blackjack', 0], ['bar', 350]]));
