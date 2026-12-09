@@ -10,6 +10,7 @@ import type { EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent, Client } from '.
 import type { Controls } from './controls.ts';
 import { sfx, vibrate } from './sfx.ts';
 import { SPECTACLE_IMAGES, SpectacleView } from './spectacle.ts';
+import { habiller, type Tenue } from './habits.ts';
 
 /** Case du décor, en pixels. */
 const T = 32;
@@ -222,6 +223,10 @@ export class RoomScene extends Phaser.Scene {
       },
       bulle: (text) => this.buildBubble(text, false),
       fireworks: (x, y) => this.fireworks(x, y),
+      perso: (id) => {
+        const v = this.chars.get(`c${id}`);
+        return v ? { x: v.sprite.x, y: v.sprite.y } : null;
+      },
     });
     this.session.onEvents((ev) => this.pendingEvents.push(...ev));
     this.setupPointer();
@@ -262,6 +267,28 @@ export class RoomScene extends Phaser.Scene {
     }
     this.warn(`${label} : sprite.png fait ${w}×${h}. Il faut 32×32 (image simple) ou 128×96 (planche complète). Personnage de secours affiché.`);
     return fallback;
+  }
+
+  /** Image du client en robe ou en costume de mariage (calculée une fois, depuis sa propre image). */
+  private tenueTex(npcId: string, tenue: Tenue): { key: string; mode: CharMode } {
+    const id = `${npcId}#${tenue}`;
+    const deja = this.charTex.get(id);
+    if (deja) return deja;
+    const base = this.charTex.get(npcId) ?? { key: 'char:fallback', mode: 'single' as CharMode };
+    const src = this.textures.get(base.key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const key = `mariage:${npcId}:${tenue}`;
+    const tex = this.textures.exists(key) ? null : this.textures.createCanvas(key, src.width, src.height);
+    if (tex) {
+      const ctx = tex.getContext();
+      ctx.drawImage(src, 0, 0);
+      const img = ctx.getImageData(0, 0, src.width, src.height);
+      habiller(img.data, src.width, src.height, tenue, this.session.content.npcs[npcId]?.mariage);
+      ctx.putImageData(img, 0, 0);
+      tex.refresh();
+    }
+    const r = this.textures.exists(key) ? this.checkCharTexture(key, `Client « ${npcId} » en ${tenue}`) : base;
+    this.charTex.set(id, r);
+    return r;
   }
 
   private warn(text: string): void {
@@ -806,15 +833,28 @@ export class RoomScene extends Phaser.Scene {
     const s = this.session;
     const seen = new Set<string>();
     const now = this.time.now / 1000;
-    const update = (k: string, texId: string, x: number, y: number, facing: number, pose: Pose) => {
+    const update = (k: string, texId: string, x: number, y: number, facing: number, pose: Pose, tenue?: Tenue) => {
       seen.add(k);
       let v = this.chars.get(k);
+      const tex = tenue ? this.tenueTex(texId, tenue) : (this.charTex.get(texId) ?? { key: 'char:fallback', mode: 'single' as CharMode });
+      const nouveau = !v;
       if (!v) {
-        v = this.makeChar(this.charTex.get(texId) ?? { key: 'char:fallback', mode: 'single' });
+        v = this.makeChar(tex);
         v.px = v.x = x;
         v.py = v.y = y;
         this.chars.set(k, v);
-      } else if (stepped) {
+      } else if (v.tex !== tex.key) {
+        // il enfile (ou retire) ses habits de mariage
+        v.sprite.anims.stop();
+        v.sprite.setTexture(tex.key, tex.mode === 'sheet' ? 'f0' : undefined);
+        v.tex = tex.key;
+        v.mode = tex.mode;
+        if (v.cropped) {
+          v.cropped = false;
+          v.sprite.setCrop();
+        }
+      }
+      if (stepped && !nouveau) {
         const b = before.get(k);
         v.px = b?.x ?? v.x;
         v.py = b?.y ?? v.y;
@@ -841,6 +881,9 @@ export class RoomScene extends Phaser.Scene {
           ? this.sitterDepth(seat.uid, (_def, e) => seatPointsOf(s.state, s.content, e)[seat.index] ?? null, seat.index)
           : undefined;
       const standingAt = rest?.def ?? (seat && s.content.equipment[s.state.equipment.find((q) => q.uid === seat.uid)?.defId ?? '']);
+      // au mariage, les mariés se tiennent devant le pupitre et les chaises (pas cachés derrière)
+      const zone = cl.scene?.role === 'marie' && s.state.scene?.type === 'mariage' ? this.eqs.get(s.state.scene.uid) : undefined;
+      const profondeur = zone ? zone.sprite.depth + 0.5 + cl.y / 1000 : depth;
       update(`c${cl.id}`, cl.npcId, cl.x, cl.y, cl.facing, {
         moving: cl.path.length > 0 && cl.sit === 0,
         sit: cl.sit,
@@ -848,10 +891,10 @@ export class RoomScene extends Phaser.Scene {
         ruine: !!cl.ruine,
         ko: cl.phase === 'ko',
         ...(cl.fete ? { fete: cl.fete.type } : cl.phase === 'court' ? { fete: 'jackpot' as const } : {}),
-        ...(depth !== undefined ? { depth } : {}),
+        ...(profondeur !== undefined ? { depth: profondeur } : {}),
         ...(standingAt?.debout ? { debout: true } : {}),
-        ...(cl.phase === 'scene' && cl.scene?.etape === 'attend' && s.state.scene ? { applaudit: true } : {}),
-      });
+        ...(cl.phase === 'scene' && cl.scene?.role === 'public' && cl.scene.etape === 'attend' && s.state.scene ? { applaudit: true } : {}),
+      }, cl.scene?.role === 'marie' ? (s.state.scene?.maries?.[0] === cl.id ? 'robe' : 'costume') : undefined);
       const view = this.chars.get(`c${cl.id}`)!;
       if (cl.earning) this.clientFx(cl.npcId, view);
       this.clientMarks(view, isCheating(cl), cl.expulsion);
@@ -993,10 +1036,11 @@ export class RoomScene extends Phaser.Scene {
   private updatePlayer(dir: { dx: number; dy: number }): void {
     const s = this.session;
     const p = s.state.player;
-    const moving = !!(dir.dx || dir.dy) || s.state.patronEscorte != null;
+    const pm = s.state.patronMariage;
+    const moving = !!(dir.dx || dir.dy) || s.state.patronEscorte != null || !!pm?.path.length;
     const v = this.player;
-    let facing = dir.dx < -0.1 ? -1 : dir.dx > 0.1 ? 1 : v.sprite.flipX ? -1 : 1;
-    if (!moving) {
+    let facing = pm ? pm.facing : dir.dx < -0.1 ? -1 : dir.dx > 0.1 ? 1 : v.sprite.flipX ? -1 : 1;
+    if (!moving && !pm) {
       // Sur la place du croupier : il s'assoit à la table, comme un croupier.
       for (const e of tables(s.state, s.content)) {
         if (!patronDeals(s.state, s.content, e)) continue;
@@ -1112,6 +1156,9 @@ export class RoomScene extends Phaser.Scene {
       }
       case 'patron-dit':
         this.showBubble(this.player, e.text, e.mood === 'colere');
+        break;
+      case 'scene':
+        if (e.quoi === 'oui') this.spectacle.confettis(e.uid);
         break;
       case 'scene-dit':
         if (e.qui === 'patron') this.showBubble(this.player, e.text, false);

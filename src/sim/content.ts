@@ -206,6 +206,12 @@ export function validateNpc(raw: RawNpc): { npc: NpcDef | null; errors: string[]
     },
   };
   if (raw.spriteUrl) npc.sprite = raw.spriteUrl;
+  const mariage = j['mariage'];
+  if (mariage !== undefined) {
+    const cou = isObj(mariage) ? mariage['cou'] : undefined;
+    if (typeof cou !== 'number' || !Number.isFinite(cou) || Math.abs(cou) > 10) errors.push(`${where} : « mariage » doit être par exemple {"cou": 2} (décalage du cou, de -10 à 10).`);
+    else npc.mariage = { cou };
+  }
   return errors.length ? { npc: null, errors } : { npc, errors };
 }
 

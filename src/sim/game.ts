@@ -599,7 +599,7 @@ export function move(s: GameState, c: Content, uid: number, x: number, y: number
   const e = s.equipment.find((q) => q.uid === uid);
   if (!e) return { ok: false, reason: 'Introuvable' };
   if (e.x === x && e.y === y && e.rot === rot) return { ok: true };
-  const lock = sceneLock(s, uid);
+  const lock = sceneLock(s, c, uid);
   if (lock) return { ok: false, reason: lock };
   const check = canPlace(c, roomOf(s, c), s.equipment, { defId: e.defId, x, y, rot }, uid);
   if (!check.ok) return check;
@@ -610,9 +610,12 @@ export function move(s: GameState, c: Content, uid: number, x: number, y: number
   return { ok: true };
 }
 
-/** Pendant un spectacle ou un mariage, sa scène ne se déplace pas et ne se vend pas (null = libre). */
-export function sceneLock(s: GameState, uid: number): string | null {
-  if (s.scene?.uid !== uid) return null;
+/** Pendant un spectacle ou un mariage, ni la scène ni la zone de mariage ne se déplacent ou ne se vendent (null = libre). */
+export function sceneLock(s: GameState, c: Content, uid: number): string | null {
+  if (!s.scene) return null;
+  const e = s.equipment.find((q) => q.uid === uid);
+  const def = e && c.equipment[e.defId];
+  if (s.scene.uid !== uid && !def?.scene && !def?.mariage) return null;
   return s.scene.type === 'mariage' ? 'Pas pendant le mariage : attends la fin de la fête' : 'Pas pendant le spectacle : attends la fin';
 }
 
@@ -625,7 +628,7 @@ export function sell(s: GameState, c: Content, uid: number, ev: SimEvent[] = [])
   if (i < 0) return { ok: false, reason: 'Introuvable' };
   const e = s.equipment[i]!;
   if (c.equipment[e.defId]?.deBase) return { ok: false, reason: 'Ça reste dans la salle : tu peux seulement la déplacer' };
-  const lock = sceneLock(s, uid);
+  const lock = sceneLock(s, c, uid);
   if (lock) return { ok: false, reason: lock };
   if (e.pile > 0) collect(s, c, uid, 'patron', ev);
   s.money += resaleValue(e);

@@ -5,7 +5,7 @@ import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
 import { demandeDef } from '../sim/mecaniques.ts';
-import { bonusSpectacle, lieuAScene, mariageBloque, prixSpectacle, rateCetteFois, sceneOf, spectacleBloque, spectaclesDispo, texteEffets } from '../sim/scene.ts';
+import { bonusSpectacle, lieuAScene, mariageBloque, mariables, prixSpectacle, rateCetteFois, sceneOf, spectacleBloque, spectaclesDispo, texteEffets, zoneMariageOf } from '../sim/scene.ts';
 import { useStore } from './hooks.ts';
 
 /** 75 → « 1:15 ». */
@@ -23,7 +23,8 @@ export function StatusColumn({ session }: { session: Session }) {
   // le bonus du spectacle est affiché sur la pastille de la scène
   const effets = s.effets.filter((e) => !e.id.startsWith('meca#') && !e.id.startsWith('scene#'));
   const scene = sceneOf(s, c);
-  if (!m && !effets.length && !scene) return null;
+  const zone = zoneMariageOf(s, c);
+  if (!m && !effets.length && !scene && !zone) return null;
   let chip: preact.ComponentChildren = null;
   let k = 0;
   if (m?.type === 'fete') {
@@ -50,6 +51,7 @@ export function StatusColumn({ session }: { session: Session }) {
         </button>
       )}
       {scene && <SceneChip session={session} />}
+      {zone && <MariageChip session={session} />}
       {effets.map((e) => (
         <div key={e.id} class={`effet-chip ${e.bon ? 'bon' : 'mauvais'}`} title={e.nom}>
           {e.icone} {e.nom} · {mmss(e.reste)}
@@ -99,14 +101,26 @@ function SceneChip({ session }: { session: Session }) {
 }
 
 /** Pastille de la zone de mariage (Las Vegas). */
-export function MariageChip({ session }: { session: Session }) {
+function MariageChip({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
   const md = c.scene.mariage;
   const enCours = s.scene?.type === 'mariage';
   const k = enCours ? 1 : 1 - s.repos.mariage / Math.max(1, md.repos);
   const pret = !mariageBloque(s, c);
-  const chip = enCours ? <>{md.icone} Mariage en cours…</> : s.repos.mariage > 0 ? <>{md.icone} Prochain mariage dans {mmss(s.repos.mariage)}</> : <>{md.icone} Célébrer un mariage !</>;
+  const chip = enCours ? (
+    <>{md.icone} Mariage en cours…</>
+  ) : s.repos.mariage > 0 ? (
+    <>
+      {md.icone} Prochain mariage dans {mmss(s.repos.mariage)}
+    </>
+  ) : pret ? (
+    <>{md.icone} Célébrer un mariage !</>
+  ) : (
+    <>
+      {md.icone} Mariage : {s.scene?.type === 'spectacle' ? 'après le spectacle' : mariables(s).length < 2 ? 'il faut 2 clients' : 'patron occupé'}
+    </>
+  );
   return (
     <button class={`meca-chip ${enCours ? 'actif' : ''} ${pret ? 'pret pulse' : ''}`} onClick={() => session.panel.set('scene')} data-testid="mariage-chip">
       <span>{chip}</span>
@@ -159,18 +173,22 @@ export function ScenePanel({ session }: { session: Session }) {
   const sc = s.scene;
   const enCours = sc?.type === 'spectacle' ? c.scene.spectacles[sc.id] : undefined;
   const bloque = spectacleBloque(s, c);
+  const zone = zoneMariageOf(s, c);
   const close = () => session.panel.set('none');
   return (
     <div class="panel-backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <section class="panel scene-panel" role="dialog" aria-label="Spectacles">
         <header>
-          <h2>🎤 Spectacles</h2>
+          <h2>{scene || !zone ? '🎤 Spectacles' : `${c.scene.mariage.icone} Mariage`}</h2>
           <button class="close" onClick={close} aria-label="Fermer">
             ✕
           </button>
         </header>
         <div class="panel-body">
-          {!scene && lieuAScene(s, c) && <p class="hint">Achète d’abord une scène (Boutique, Décoration), puis touche-la pour lancer un spectacle.</p>}
+          {zone && <MariageCard session={session} />}
+          {!scene && lieuAScene(s, c) && liste.length === 0 && Object.values(c.equipment).some((d) => d.scene && d.lieux.includes(s.venueId)) && (
+            <p class="hint">Achète d’abord une scène (Boutique, Décoration), puis touche-la pour lancer un spectacle.</p>
+          )}
           {sc && enCours && (
             <div class="scene-encours" data-testid="scene-encours">
               <div class="scene-encours-titre">
@@ -222,5 +240,42 @@ export function ScenePanel({ session }: { session: Session }) {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Le mariage dans le menu de la scène : ce qu'il donne, et le bouton (grisé s'il manque des clients). */
+function MariageCard({ session }: { session: Session }) {
+  const s = session.state;
+  const c = session.content;
+  const md = c.scene.mariage;
+  const sc = s.scene;
+  const bloque = mariageBloque(s, c);
+  if (sc?.type === 'mariage')
+    return (
+      <div class="scene-encours" data-testid="mariage-encours">
+        <div class="scene-encours-titre">
+          {md.icone} Mariage en cours : le patron célèbre !
+        </div>
+        <div class="scene-encours-bonus">Après le « oui » : {texteEffets(c, md.effets)} pour tout le casino pendant {mmss(md.duree)}</div>
+      </div>
+    );
+  return (
+    <article class="card spectacle-card mariage-card">
+      <div class="thumb emoji">{md.icone}</div>
+      <div class="card-main">
+        <h3>{md.nom}</h3>
+        <p class="desc">{md.description}</p>
+        <p class="stats">
+          Bonus après le « oui » : {texteEffets(c, md.effets)} pendant {mmss(md.duree)}
+        </p>
+        <p class="stats">
+          👰 Clients dans la salle : {mariables(s).length} (il en faut 2) · 😴 Repos ensuite {mmss(md.repos)}
+        </p>
+        {bloque && <p class="hint warn">{bloque}.</p>}
+      </div>
+      <button class={`buy ${bloque ? 'disabled' : ''}`} disabled={!!bloque} onClick={() => session.lancerMariage()} data-testid="mariage-lancer" aria-label="Célébrer un mariage">
+        Marier !
+      </button>
+    </article>
   );
 }

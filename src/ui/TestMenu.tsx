@@ -7,7 +7,7 @@ import * as G from '../sim/game.ts';
 import { revenuRef, triggerMecanique } from '../sim/mecaniques.ts';
 import { packedPlacement } from '../sim/packing.ts';
 import { arriverDirectement, nextVenue } from '../sim/progression.ts';
-import { arreterScene, lieuAScene, prixSpectacle, sceneOf, spectaclesDispo } from '../sim/scene.ts';
+import { arreterScene, lieuAScene, mariables, prixSpectacle, sceneOf, spectaclesDispo, zoneMariageOf } from '../sim/scene.ts';
 import type { SimEvent } from '../sim/types.ts';
 
 function urlTest(on: boolean): string {
@@ -102,7 +102,12 @@ export default function TestMenu({ session }: { session: Session }) {
                 <>
                   <h3>Scène (spectacles)</h3>
                   <div class="row wrap">
-                    {!sceneOf(s, c) && (
+                    {Object.values(c.equipment).some((d) => d.mariage && d.lieux.includes(s.venueId)) && (
+                      <button onClick={() => testMariage(session)} data-testid="test-mariage">
+                        {c.scene.mariage.icone} Mariage tout de suite
+                      </button>
+                    )}
+                    {!sceneOf(s, c) && Object.values(c.equipment).some((d) => d.scene && d.lieux.includes(s.venueId)) && (
                       <button onClick={() => poserScene(session)} data-testid="test-poser-scene">
                         Poser la scène (gratuit)
                       </button>
@@ -178,17 +183,17 @@ export default function TestMenu({ session }: { session: Session }) {
   );
 }
 
-/** Pose la scène du lieu gratuitement, à la première place libre (contre un mur). */
-function poserScene(session: Session): boolean {
+/** Pose la scène du lieu (ou la zone de mariage) gratuitement, à la première place libre. */
+function poserScene(session: Session, mariage = false): boolean {
   const st = session.state;
   const c = session.content;
-  if (sceneOf(st, c)) return true;
-  const def = Object.values(c.equipment).find((d) => d.scene && d.lieux.includes(st.venueId));
+  if (mariage ? zoneMariageOf(st, c) : sceneOf(st, c)) return true;
+  const def = Object.values(c.equipment).find((d) => (mariage ? d.mariage : d.scene) && d.lieux.includes(st.venueId));
   if (!def) return false;
   for (const z of G.venueOf(st, c).zones) if (!st.zones.includes(z.id)) st.zones.push(z.id);
   const spot = packedPlacement(c, G.roomOf(st, c), st.equipment, def.id);
   if (!spot) {
-    session.toast('Pas de place pour la scène (test)', 'erreur');
+    session.toast(mariage ? 'Pas de place pour la zone de mariage (test)' : 'Pas de place pour la scène (test)', 'erreur');
     return false;
   }
   st.equipment.push(G.newEquipment(st.nextUid++, spot.defId, spot.x, spot.y, spot.rot, 0));
@@ -206,5 +211,20 @@ function testSpectacle(session: Session, id: string): void {
   if (st.clients.length < 8) for (let i = 0; i < 8; i++) st.fileArrivees.push('*');
   st.money += prixSpectacle(st, c, c.scene.spectacles[id]!);
   session.lancerSpectacle(id);
+  session.panel.set('none');
+}
+
+/** Mariage tout de suite : pose la zone si besoin, arrête ce qui se joue, fait entrer des clients s'il en manque, puis marie. */
+function testMariage(session: Session): void {
+  if (!poserScene(session, true)) return;
+  const st = session.state;
+  const c = session.content;
+  arreterScene(st, c);
+  st.repos.mariage = 0;
+  if (mariables(st).length < 2) {
+    for (let i = 0; i < 4; i++) G.spawnClient(st, c, [], '*');
+    G.advance(st, c, 12);
+  }
+  session.lancerMariage();
   session.panel.set('none');
 }

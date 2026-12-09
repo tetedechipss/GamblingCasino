@@ -386,6 +386,8 @@ export interface NpcDef {
   repliques: { arrivee: string[]; attente: string[]; depart: string[]; jackpot: string[]; grossePerte: string[]; jackpotVoisin: string[]; sortie: string[] };
   /** URL de sprite.png, si présent (rempli par le chargeur, pas par le JSON). */
   sprite?: string;
+  /** Habits de mariage (dessinés par-dessus son image) : décalage du cou en pixels, réglable dans l'atelier. */
+  mariage?: { cou: number };
 }
 
 export type Cible = 'machine' | 'table' | 'tout';

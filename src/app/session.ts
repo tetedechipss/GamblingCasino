@@ -7,7 +7,7 @@ import { chooseCard } from '../sim/cards.ts';
 import { buyNode, demenager, moveStatus, nextVenue, traitOffer } from '../sim/progression.ts';
 import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
 import { answerDemande } from '../sim/mecaniques.ts';
-import { lancerSpectacle } from '../sim/scene.ts';
+import { lancerMariage, lancerSpectacle } from '../sim/scene.ts';
 import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
 import { Store } from './store.ts';
 import { sfx } from '../game/sfx.ts';
@@ -298,7 +298,7 @@ export class Session {
     const e = this.state.equipment.find((q) => q.uid === uid);
     if (!e) return false;
     // la scène ne bouge pas pendant un spectacle (ni la zone pendant un mariage)
-    const lock = G.sceneLock(this.state, uid);
+    const lock = G.sceneLock(this.state, this.content, uid);
     if (lock) {
       this.toast(lock, 'erreur');
       sfx.error();
@@ -570,6 +570,18 @@ export class Session {
   lancerSpectacle(id: string): void {
     const ev: SimEvent[] = [];
     const r = lancerSpectacle(this.state, this.content, id, ev);
+    if (!r.ok) {
+      this.toast(r.reason ?? 'Impossible', 'erreur');
+      sfx.error();
+    } else this.panel.set('none');
+    this.emit(ev);
+    this.saveNow();
+    this.notify();
+  }
+
+  lancerMariage(): void {
+    const ev: SimEvent[] = [];
+    const r = lancerMariage(this.state, this.content, ev);
     if (!r.ok) {
       this.toast(r.reason ?? 'Impossible', 'erreur');
       sfx.error();

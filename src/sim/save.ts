@@ -464,7 +464,8 @@ export function sanitize(s: GameState, c: Content): GameState {
   );
   out.scene = null;
   delete out.patronMariage;
-  out.effets = out.effets.filter((e) => !e.id.startsWith('scene#'));
+  // ni spectacle ni mariage en cours au retour, ni leur bonus (jamais de bonus qui resterait pour toujours)
+  out.effets = out.effets.filter((e) => !e.id.startsWith('scene#') && !e.id.startsWith('mariage#'));
   out.equipment = (Array.isArray(s.equipment) ? s.equipment : base.equipment)
     .filter((e) => c.equipment[e.defId])
     .map((e) => ({

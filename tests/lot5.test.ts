@@ -4,9 +4,9 @@ import { advance, buy, createGame, layoutOf, move, mods, roomOf, sell, spawnClie
 import { canPlace, footprintCells, reachableFrom, rotatedSize, SUB } from '../src/sim/grid.ts';
 import { arriverDirectement } from '../src/sim/progression.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
-import { lancerSpectacle, placesPublic, prixSpectacle, rateCetteFois, sceneOf, spectacleBloque, spectaclesDispo } from '../src/sim/scene.ts';
+import { ARRIVEE_MAX, lancerMariage, lancerSpectacle, mariables, mariageBloque, placesMariage, placesPublic, prixSpectacle, rateCetteFois, sceneOf, spectacleBloque, spectaclesDispo, zoneMariageOf } from '../src/sim/scene.ts';
 import { packedPlacement } from '../src/sim/packing.ts';
-import type { Content, GameState, Rot } from '../src/sim/types.ts';
+import type { Content, GameState, Rot, SimEvent } from '../src/sim/types.ts';
 import { vraiContenu as c } from './helpers.ts';
 
 const SCENES = { 'petite-ville': 'scene-estrade', 'ville-mafieuse': 'scene-rideau', 'las-vegas': 'scene-vegas' } as const;
@@ -261,5 +261,168 @@ describe('les spectacles', () => {
         if (scene.has(`${x},${y}`)) expect(c.equipment[e.defId]!.forme.join('')).toContain('A');
       }
     }
+  });
+});
+
+/** Las Vegas avec sa zone de mariage (et sa scène), des jeux et des clients. */
+function vegasAvecMariage(seed = 5, clients = 10): GameState {
+  const s = salleAvecScene('las-vegas', seed);
+  const spot = packedPlacement(c, roomOf(s, c), s.equipment, 'zone-mariage');
+  expect(spot).not.toBeNull();
+  expect(buy(s, c, spot!).ok).toBe(true);
+  for (let i = 0; i < clients; i++) spawnClient(s, c, [], '*');
+  advance(s, c, 15);
+  return s;
+}
+
+/** Fait tourner la simulation jusqu'à ce que `fini` soit vrai (au plus `max` secondes), en gardant les événements. */
+function jusqua(s: GameState, fini: () => boolean, max = 120): SimEvent[] {
+  const ev: SimEvent[] = [];
+  for (let i = 0; i < max * 20 && !fini(); i++) ev.push(...step(s, c));
+  return ev;
+}
+
+describe('le mariage (Las Vegas)', () => {
+  it('rentre dans la salle de départ de Las Vegas sans bloquer le passage', () => {
+    const s = arriverDirectement(createGame(c, 1), c, 'las-vegas');
+    const depart = c.venues['las-vegas']!.zones.find((z) => z.prix === 0)!;
+    const places = placesDans(s, 'zone-mariage', depart);
+    expect(places.length).toBeGreaterThan(0);
+    for (const cand of places.filter((_, i) => i % 9 === 0)) {
+      const t = createGame(c, 1, 'las-vegas');
+      t.money = 1e15;
+      expect(buy(t, c, cand).ok).toBe(true);
+      expect(toutAccessible(t)).toBe(true);
+    }
+  });
+
+  it('bouton grisé avec moins de 2 clients', () => {
+    const s = createGame(c, 2, 'las-vegas');
+    s.money = 1e15;
+    expect(mariageBloque(s, c)).toMatch(/zone de mariage/);
+    expect(buy(s, c, packedPlacement(c, roomOf(s, c), s.equipment, 'zone-mariage')!).ok).toBe(true);
+    expect(mariageBloque(s, c)).toMatch(/2 clients/);
+    expect(lancerMariage(s, c).ok).toBe(false);
+    expect(s.scene).toBeNull();
+  });
+
+  it('le patron marie deux clients présents : vrais noms, « oui », confettis, bonus, puis ils reprennent leur vie', () => {
+    const s = vegasAvecMariage();
+    expect(mariables(s).length).toBeGreaterThanOrEqual(2);
+    const generosite = mods(s, c).generosite;
+    const ev: SimEvent[] = [];
+    expect(lancerMariage(s, c, ev).ok).toBe(true);
+    const [a, b] = s.scene!.maries!;
+    const nom = (id: number) => c.npcs[s.clients.find((q) => q.id === id)!.npcId]!.nom;
+    const na = nom(a);
+    const nb = nom(b);
+    expect(ev.some((e) => e.type === 'scene' && e.quoi === 'debut' && e.texte.includes(na) && e.texte.includes(nb))).toBe(true);
+    expect(s.patronMariage).toBeDefined();
+    for (const id of [a, b]) expect(s.clients.find((q) => q.id === id)!.scene?.role).toBe('marie');
+    // pendant ce temps : ni spectacle, ni scène ou zone qu'on déplace ou qu'on vend
+    expect(spectacleBloque(s, c)).toMatch(/mariage/);
+    expect(lancerSpectacle(s, c, 'rockstar').ok).toBe(false);
+    for (const e of [zoneMariageOf(s, c)!, sceneOf(s, c)!]) {
+      expect(sell(s, c, e.uid).ok).toBe(false);
+      expect(move(s, c, e.uid, e.x + 1, e.y, e.rot).reason).toMatch(/mariage/);
+    }
+    expect(mods(s, c).generosite).toBeCloseTo(generosite); // pas de bonus avant le « oui »
+    const suite = jusqua(s, () => s.scene?.etape === 'fete');
+    // les questions avec les vrais noms, puis les deux « oui »
+    const patron = suite.filter((e): e is Extract<SimEvent, { type: 'scene-dit' }> => e.type === 'scene-dit' && e.qui === 'patron').map((e) => e.text);
+    expect(patron.some((l) => l.startsWith(na) && l.includes(nb))).toBe(true);
+    expect(patron.some((l) => l.startsWith(nb) && l.includes(na))).toBe(true);
+    for (const id of [a, b]) expect(suite.some((e) => e.type === 'say' && e.clientId === id && c.scene.mariage.oui.includes(e.text))).toBe(true);
+    expect(suite.some((e) => e.type === 'scene' && e.quoi === 'oui')).toBe(true);
+    expect(s.stats.mariages).toBe(1);
+    expect(mods(s, c).generosite).toBeCloseTo(generosite * 1.3);
+    // les mariés sont arrivés devant le pupitre
+    const pl = placesMariage(c, zoneMariageOf(s, c)!);
+    const pos = [a, b].map((id) => s.clients.find((q) => q.id === id)!);
+    pos.forEach((q, i) => {
+      expect(q.scene!.vers).toEqual(pl.maries[i]);
+      expect(q.scene!.etape).toBe('attend');
+    });
+    jusqua(s, () => s.scene === null);
+    expect(s.patronMariage).toBeUndefined();
+    expect(s.clients.some((q) => q.phase === 'scene' || q.scene)).toBe(false);
+    expect(s.repos.mariage).toBeGreaterThan(0);
+    expect(lancerMariage(s, c).ok).toBe(false);
+    // le bonus s'arrête tout seul après sa durée
+    advance(s, c, c.scene.mariage.duree + 1);
+    expect(s.effets.some((e) => e.id.startsWith('mariage#'))).toBe(false);
+    expect(mods(s, c).generosite).toBeCloseTo(generosite, 5);
+  });
+
+  it('pendant un spectacle, pas de mariage (et inversement)', () => {
+    const s = vegasAvecMariage(6);
+    expect(lancerSpectacle(s, c, 'danseuses').ok).toBe(true);
+    expect(mariageBloque(s, c)).toMatch(/spectacle/);
+    expect(lancerMariage(s, c).ok).toBe(false);
+    const e = zoneMariageOf(s, c)!;
+    expect(sell(s, c, e.uid).ok).toBe(false);
+  });
+
+  it('un marié qui devait partir reste jusqu’à la fin', () => {
+    const s = vegasAvecMariage(8);
+    expect(lancerMariage(s, c).ok).toBe(true);
+    const ids = s.scene!.maries!;
+    // plus aucune patience ni argent : sans le mariage, ils partiraient tout de suite
+    for (const id of ids) {
+      const q = s.clients.find((o) => o.id === id)!;
+      q.patience = 0;
+      q.budget = 0;
+    }
+    jusqua(s, () => s.scene === null || s.scene.etape === 'fete');
+    expect(s.scene?.etape).toBe('fete');
+    expect(s.stats.mariages).toBe(1);
+  });
+
+  it('si un marié disparaît avant le « oui » : mariage annulé, rien de bloqué, pas de bonus', () => {
+    const s = vegasAvecMariage(9);
+    expect(lancerMariage(s, c).ok).toBe(true);
+    const [a] = s.scene!.maries!;
+    s.clients = s.clients.filter((q) => q.id !== a);
+    const ev = jusqua(s, () => s.scene === null, 5);
+    expect(ev.some((e) => e.type === 'scene' && e.quoi === 'annule')).toBe(true);
+    expect(s.patronMariage).toBeUndefined();
+    expect(s.effets.some((e) => e.id.startsWith('mariage#'))).toBe(false);
+    expect(s.clients.some((q) => q.phase === 'scene')).toBe(false);
+    expect(s.stats.mariages).toBe(0);
+  });
+
+  it('même si les mariés n’arrivent jamais, le patron n’attend pas éternellement', () => {
+    const s = vegasAvecMariage(10);
+    expect(lancerMariage(s, c).ok).toBe(true);
+    jusqua(s, () => s.scene === null, ARRIVEE_MAX + 40);
+    expect(s.scene).toBeNull();
+    expect(s.patronMariage).toBeUndefined();
+  });
+
+  it('fermer le jeu en plein mariage : au retour, ni mariage, ni patron bloqué, ni bonus', () => {
+    const s = vegasAvecMariage(11);
+    expect(lancerMariage(s, c).ok).toBe(true);
+    jusqua(s, () => s.scene?.etape === 'fete');
+    expect(s.effets.some((e) => e.id.startsWith('mariage#'))).toBe(true);
+    const r = deserialize(serialize(s, 0), c);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const t = r.state;
+    expect(t.scene).toBeNull();
+    expect(t.patronMariage).toBeUndefined();
+    expect(t.effets.some((e) => e.id.startsWith('mariage#') || e.id.startsWith('scene#'))).toBe(false);
+    expect(t.clients.some((q) => q.phase === 'scene' || q.scene)).toBe(false);
+    // le patron peut de nouveau bouger, et on peut relancer un mariage
+    advance(t, c, 5);
+    expect(lancerMariage(t, c).ok || /2 clients|occupé/.test(mariageBloque(t, c) ?? '')).toBe(true);
+  });
+
+  it('déménager en plein mariage : rien ne suit dans le nouveau lieu', () => {
+    const s = vegasAvecMariage(12);
+    expect(lancerMariage(s, c).ok).toBe(true);
+    const n = arriverDirectement(s, c, 'las-vegas');
+    expect(n.scene).toBeNull();
+    expect(n.patronMariage).toBeUndefined();
+    expect(n.effets).toEqual([]);
   });
 });

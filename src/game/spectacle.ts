@@ -65,7 +65,11 @@ export interface Hote {
   /** Une bulle de dialogue (même style que celles des clients), pointe en (0, 0). */
   bulle(text: string): { c: Phaser.GameObjects.Container; w: number };
   fireworks(x: number, y: number): void;
+  /** Où est affiché ce client (pieds), s'il est à l'écran. */
+  perso(clientId: number): { x: number; y: number } | null;
 }
+
+const COULEURS_CONFETTIS = [0xff5a7a, 0xffd75e, 0x7ad8ff, 0x9af07a, 0xd07aff, 0xffffff, 0xff9ac0];
 
 /** Petit nombre pseudo-aléatoire stable (pour que les cartes retombent toujours au même endroit). */
 function hash(n: number): number {
@@ -100,6 +104,78 @@ export class SpectacleView {
     this.h = h;
     this.faisceaux = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
     this.flaque = scene.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+    if (!scene.textures.exists('coeur')) {
+      const g = scene.add.graphics();
+      g.fillStyle(0x1a1020).fillRect(0, 1, 9, 4).fillRect(1, 0, 3, 7).fillRect(5, 0, 3, 7).fillRect(2, 5, 5, 2).fillRect(3, 7, 3, 1);
+      g.fillStyle(0xff4a7a).fillRect(1, 1, 3, 3).fillRect(5, 1, 3, 3).fillRect(2, 3, 5, 2).fillRect(3, 5, 3, 1).fillRect(4, 6, 1, 1);
+      g.fillStyle(0xffb0c8).fillRect(2, 1, 1, 1);
+      g.generateTexture('coeur', 9, 8);
+      g.destroy();
+    }
+  }
+
+  /** Le « oui ! » des mariés : pluie de confettis sur la zone de mariage, et feux d'artifice. */
+  confettis(uid: number): void {
+    const p = this.h.place(uid);
+    if (!p) return;
+    for (let i = 0; i < 70; i++) {
+      const x = p.L + Math.random() * p.W;
+      const y0 = p.T - 30 - Math.random() * 30;
+      const y1 = p.T + Math.random() * p.H;
+      const r = this.scene.add.rectangle(x, y0, 2, 3, COULEURS_CONFETTIS[i % COULEURS_CONFETTIS.length]!).setDepth(10003);
+      this.particules.add(r);
+      const prog = { t: 0 };
+      const phase = Math.random() * 6;
+      this.scene.tweens.add({
+        targets: prog,
+        t: 1,
+        delay: Math.random() * 500,
+        duration: 2200 + Math.random() * 1200,
+        onUpdate: () => {
+          const k = prog.t;
+          r.setPosition(x + Math.sin(k * 10 + phase) * 5, y0 + (y1 - y0) * k).setAngle(k * 720 + phase * 50).setAlpha(k > 0.85 ? (1 - k) / 0.15 : 1);
+        },
+        onComplete: () => {
+          r.destroy();
+          this.particules.delete(r);
+        },
+      });
+    }
+    this.h.fireworks(p.L + p.W / 2, p.T);
+  }
+
+  /** Pendant la fête du mariage : des cœurs s'envolent au-dessus des mariés. */
+  private mariage(sc: SceneEnCours): void {
+    const [a, b] = (sc.maries ?? []).map((id) => this.h.perso(id));
+    const place = this.h.place(sc.uid);
+    // les mariés dans la lumière, dès la cérémonie
+    if (a && b && place && sc.etape !== 'arrivee') {
+      this.flaque
+        .setVisible(true)
+        .setPosition((a.x + b.x) / 2, (a.y + b.y) / 2 - 2)
+        .setScale(0.35, 0.14)
+        .setTint(0xffb8d8)
+        .setAlpha(0.8)
+        .setDepth(place.depth + 0.3);
+    }
+    if (!a || !b || sc.etape === 'arrivee') return;
+    const tous = sc.etape === 'fete' ? 0.35 : 1.4;
+    if (Math.floor(sc.t / tous) === Math.floor(this.dernierT / tous)) return;
+    const x = (a.x + b.x) / 2;
+    const y = Math.min(a.y, b.y) - 30;
+    const img = this.scene.add.image(x + (Math.random() - 0.5) * 14, y, 'coeur').setDepth(10002);
+    this.particules.add(img);
+    this.scene.tweens.add({
+      targets: img,
+      y: y - 26,
+      x: img.x + (Math.random() - 0.5) * 16,
+      alpha: 0,
+      duration: 1600,
+      onComplete: () => {
+        img.destroy();
+        this.particules.delete(img);
+      },
+    });
   }
 
   // ---------- Boucle ----------
@@ -107,12 +183,16 @@ export class SpectacleView {
   update(): void {
     const s = this.h.session.state;
     const sc = s.scene;
+    if (sc?.type === 'mariage') {
+      this.mariage(sc);
+      this.dernierT = sc.t;
+    }
     const sp = sc?.type === 'spectacle' ? this.h.session.content.scene.spectacles[sc.id] : undefined;
     const place = sc && sp ? this.h.place(sc.uid) : null;
     if (!sc || !sp || !place) {
       if (this.artistes.length && !this.sortie) this.partir();
       this.faisceaux.clear();
-      this.flaque.setVisible(false);
+      if (sc?.type !== 'mariage' || sc.etape === 'arrivee') this.flaque.setVisible(false);
       this.suivreBulle();
       return;
     }

@@ -652,6 +652,63 @@ async function spectacles(page: Page, name: string): Promise<string[]> {
     await page.waitForTimeout(60);
     await grosPlan(r, `${name}-43-scene-tournee-${rot}.png`);
   }
+  // Le mariage à Las Vegas : cérémonie (questions, « oui ») puis la fête (confettis)
+  const zone = await page.evaluate(async () => {
+    const G = await import('/src/sim/game.ts' as string);
+    const Grid = await import('/src/sim/grid.ts' as string);
+    const S = await import('/src/sim/scene.ts' as string);
+    const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const st = s.state;
+    const c = s.content;
+    S.arreterScene(st, c);
+    s.popup.set(null);
+    s.panel.set('none');
+    const v = c.venues[st.venueId];
+    const z = v.zones.find((q: { prix: number }) => q.prix === 0);
+    if (!S.zoneMariageOf(st, c)) {
+      const spot = Grid.findPlacement(c, G.roomOf(st, c), st.equipment, 'zone-mariage', [(z.x + z.largeur / 2) * 2, (z.y + z.hauteur / 2) * 2 + 4], 0);
+      if (!spot || !G.buy(st, c, spot).ok) return null;
+    }
+    for (let i = 0; i < 6; i++) G.spawnClient(st, c, [], '*');
+    G.advance(st, c, 15);
+    st.repos.mariage = 0;
+    s.emit([{ type: 'layout' }]);
+    s.panel.set('scene');
+    return S.zoneMariageOf(st, c).uid as number;
+  });
+  if (zone === null) errors.push('[test] Las Vegas : zone de mariage impossible à poser');
+  else {
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}/${name}-44-menu-mariage.png` });
+    const lance = await page.evaluate(() => {
+      const s = (window as unknown as { __session: any }).__session; // eslint-disable-line @typescript-eslint/no-explicit-any
+      // le patron ne court plus après une grosse mise (sinon le bouton attend quelques secondes)
+      delete s.state.patronCourse;
+      delete s.state.patronJackpot;
+      s.state.patronKO = false;
+      s.lancerMariage();
+      return s.state.scene?.type === 'mariage';
+    });
+    if (!lance) errors.push('[test] le mariage ne s’est pas lancé');
+    const attendre = (ok: string) =>
+      page.waitForFunction((f) => new Function('sc', `return ${f}`)((window as unknown as { __session: any }).__session.state.scene), ok, { timeout: 60000 }).catch(() => errors.push(`[test] mariage : attente trop longue (${ok})`)); // eslint-disable-line @typescript-eslint/no-explicit-any
+    await attendre('sc && sc.etape === "ceremonie" && sc.dit >= 2');
+    await page.waitForTimeout(400);
+    await page.evaluate(() => (window as unknown as { __session: any }).__session.popup.set(null)); // eslint-disable-line @typescript-eslint/no-explicit-any
+    await page.screenshot({ path: `${OUT}/${name}-45-mariage-ceremonie.png` });
+    await grosPlan(zone, `${name}-46-mariage-ceremonie.png`, 70);
+    await attendre('sc && sc.etape === "fete"');
+    await page.waitForTimeout(900);
+    await page.evaluate(() => (window as unknown as { __session: any }).__session.popup.set(null)); // eslint-disable-line @typescript-eslint/no-explicit-any
+    await grosPlan(zone, `${name}-47-mariage-fete.png`, 70);
+    await attendre('sc === null');
+    const apres = await page.evaluate(() => {
+      const st = (window as unknown as { __session: any }).__session.state; // eslint-disable-line @typescript-eslint/no-explicit-any
+      return { scene: st.clients.filter((q: { phase: string }) => q.phase === 'scene').length, patron: !!st.patronMariage, mariages: st.stats.mariages };
+    });
+    if (apres.scene || apres.patron || apres.mariages < 1) errors.push(`[test] après le mariage : ${JSON.stringify(apres)}`);
+  }
+
   await page.evaluate(() => (window as unknown as { __session: any }).__session.panel.set('none')); // eslint-disable-line @typescript-eslint/no-explicit-any
   return errors;
 }
@@ -702,6 +759,14 @@ async function atelier(browser: Browser): Promise<string[]> {
     else if (JSON.parse(readFileSync(`${dir}/npc.json`, 'utf8')).id !== id) errors.push('[test] atelier : identifiant inattendu');
     console.log(`atelier : client créé en ${((Date.now() - t0) / 1000).toFixed(1)} s (hors temps de frappe)`);
     await page.screenshot({ path: `${OUT}/atelier-2-enregistre.png` });
+    // ses habits de mariage, dessinés par-dessus l'image importée
+    const habits = page.locator('[data-testid=apercu-mariage]');
+    if (!(await habits.count())) errors.push('[test] atelier : aperçu des habits de mariage absent');
+    else {
+      await habits.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await habits.screenshot({ path: `${OUT}/atelier-2b-habits-mariage.png` });
+    }
     // Composer : un personnage au hasard s'affiche sans erreur
     await page.click('[data-testid=onglet-composer]');
     await page.click('[data-testid=hasard]');

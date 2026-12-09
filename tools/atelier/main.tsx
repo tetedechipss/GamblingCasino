@@ -8,6 +8,7 @@ import sallesData from '../../src/content/salles.json';
 import { partDans, rareteFromPart, validateNpc } from '../../src/sim/content.ts';
 import type { ComportementDef, Rarete } from '../../src/sim/types.ts';
 import { CHOIX, drawCharacter, type CharSpec } from '../art/characters.ts';
+import { habiller, type Tenue } from '../../src/game/habits.ts';
 import { hasTransparency, looksLikeSheet, prepareImport, type ImportOptions, type Rgba } from './image.ts';
 import { startRows, startScene, toCanvas } from './preview.ts';
 import { slugify } from './text.ts';
@@ -64,6 +65,8 @@ interface Form {
   sortie: string;
   /** Chance de grosse mise par visite, en % (texte du champ). */
   grosseMise: string;
+  /** Habits de mariage : décalage du cou, en pixels (texte du champ). */
+  mariageCou: string;
 }
 
 type ImageMode =
@@ -93,6 +96,7 @@ const EMPTY_FORM: Form = {
   jackpotVoisin: '',
   sortie: '',
   grosseMise: '5',
+  mariageCou: '0',
 };
 
 const REPLIQUES = [
@@ -158,6 +162,10 @@ function formFromJson(id: string, j: Record<string, unknown>): Form {
     jackpotVoisin: ls('jackpotVoisin'),
     sortie: ls('sortie'),
     grosseMise: typeof j['grosseMise'] === 'number' ? String(Math.round(j['grosseMise'] * 1000) / 10) : '0',
+    mariageCou: (() => {
+      const m = j['mariage'];
+      return typeof m === 'object' && m !== null && typeof (m as { cou?: unknown }).cou === 'number' ? String((m as { cou: number }).cou) : '0';
+    })(),
   };
 }
 
@@ -188,6 +196,10 @@ function jsonFromForm(f: Form, base: Record<string, unknown> | null, apparence: 
       sortie: lines(f.sortie),
     },
   };
+  // habits de mariage : seulement si on a déplacé le cou
+  const cou = Math.max(-10, Math.min(10, Math.round(num(f.mariageCou) || 0)));
+  if (cou) out['mariage'] = { cou };
+  else delete out['mariage'];
   // anciens champs remplacés par « lieux » et par la rareté calculée
   delete out['lieuMin'];
   delete out['rarete'];
@@ -707,6 +719,8 @@ function Atelier() {
             ? 'Planche complète : immobile, marche, assis.'
             : 'Image simple : le jeu la fait rebondir et se balancer tout seul.'}
         </p>
+        <h3>Habits de mariage (Las Vegas)</h3>
+        <HabitsMariage get={() => spriteRef.current} cou={form.mariageCou} onCou={(v) => set({ mariageCou: v })} />
         <div class="actions">
           <button class="btn primary big" disabled={busy} onClick={save} data-testid="enregistrer">
             {busy ? 'Enregistrement…' : current ? 'Enregistrer les modifications' : 'Créer ce client'}
@@ -749,6 +763,54 @@ function Field({ label, help, children }: { label: string; help?: string; childr
       <span class="field-label">{label}</span>
       {children}
       {help && <span class="help">{help}</span>}
+    </div>
+  );
+}
+
+/** Le client en robe et en costume, comme au mariage dans le jeu ; on peut monter ou descendre le cou si l'habit tombe mal. */
+function HabitsMariage({ get, cou, onCou }: { get: () => HTMLCanvasElement | null; cou: string; onCou: (v: string) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const decalage = Math.max(-10, Math.min(10, Math.round(num(cou) || 0)));
+  useEffect(() => {
+    let stop = false;
+    const draw = () => {
+      if (stop) return;
+      const out = ref.current;
+      const src = get();
+      if (out && src) {
+        const ctx = out.getContext('2d')!;
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#3a2f48';
+        ctx.fillRect(0, 0, out.width, out.height);
+        (['aucune', 'robe', 'costume'] as const).forEach((t, i) => {
+          const c = document.createElement('canvas');
+          c.width = src.width;
+          c.height = src.height;
+          const cx = c.getContext('2d')!;
+          cx.drawImage(src, 0, 0);
+          if (t !== 'aucune') {
+            const img = cx.getImageData(0, 0, c.width, c.height);
+            habiller(img.data, c.width, c.height, t as Tenue, { cou: decalage });
+            cx.putImageData(img, 0, 0);
+          }
+          ctx.drawImage(c, 0, 0, 32, 32, 16 + i * 144, 8, 128, 128);
+        });
+      }
+      requestAnimationFrame(draw);
+    };
+    draw();
+    return () => {
+      stop = true;
+    };
+  }, [decalage]);
+  return (
+    <div class="field">
+      <canvas ref={ref} width={448} height={144} data-testid="apercu-mariage" />
+      <span class="help">Sans habits · en robe et voile · en costume. Les habits sont dessinés par-dessus son image, à partir du cou.</span>
+      <label class="field-label">
+        Hauteur du cou : {decalage > 0 ? `+${decalage}` : decalage} (0 = calculé tout seul ; + = plus bas, − = plus haut)
+      </label>
+      <input type="range" min="-10" max="10" step="1" value={String(decalage)} onInput={(e) => onCou(e.currentTarget.value)} data-testid="champ-mariage-cou" />
     </div>
   );
 }
