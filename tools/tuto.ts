@@ -60,10 +60,20 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
       const s = (window as Any).__session;
       return (T.etapeAffichee(s.state, s.content) as string | null) ?? 'fini';
     });
+  /** L'étape `id` est-elle montrée, ou déjà passée (le joueur automatique peut finir une étape entre deux coups d'œil) ? */
+  const atteinte = (id: string) =>
+    page.evaluate(async (voulue) => {
+      const T = await import('/src/sim/tutoriel.ts' as string);
+      const Ty = await import('/src/sim/types.ts' as string);
+      const s = (window as Any).__session;
+      const ici = (T.etapeAffichee(s.state, s.content) as string | null) ?? 'fini';
+      const rang = (e: string) => (e === 'fini' ? Infinity : (Ty.ETAPES_TUTO as readonly string[]).indexOf(e));
+      return ici === voulue || rang(ici) > rang(voulue);
+    }, id);
   const attendre = async (id: string, secondes = 60) => {
     await vitesse(VITE);
     for (let t = 0; t < secondes * 5; t++) {
-      if ((await etape()) === id) return vitesse(1);
+      if (await atteinte(id)) return vitesse(1);
       await page.waitForTimeout(200);
     }
     throw new Echec(`étape « ${id} » jamais atteinte (on est à « ${await etape()} »)`);
@@ -74,6 +84,7 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
       if (await test()) return vitesse(1);
       await page.waitForTimeout(200);
     }
+    if (process.env.TRACE) console.log(nom, 'DUMP', JSON.stringify(await page.evaluate(() => { const st = (window as Any).__session.state; return { tuto: st.tuto, p: st.player, act: st.patronAction, cl: st.clients.map((q: Any) => [q.id, q.defId, q.phase, Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100, q.seat, q.targetUid]), file: st.fileArrivees, eq: st.equipment.map((e: Any) => [e.uid, e.defId, e.x, e.y]), staff: st.staff }; })));
     throw new Echec(`${quoi} : rien après ${secondes} s`);
   };
   const tuto = () => page.evaluate(() => ({ ...((window as Any).__session.state.tuto ?? {}) }) as Any);
@@ -90,21 +101,15 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
     const ok = await page.waitForSelector('[data-testid=tuto-fleche]', { timeout: 3000 }).catch(() => null);
     if (!ok) erreurs.push(`[tuto] pas de flèche : ${quoi}`);
   };
-  /** Lit les répliques du Parrain (un appui affiche tout, un second passe à la suite), jusqu'à la dernière. */
+  /** Attend que le Parrain ait écrit sa dernière réplique (elles défilent toutes seules : on ne peut pas les passer). */
   const lire = async () => {
-    await page.waitForSelector('[data-testid=tuto]', { timeout: 5000 });
-    for (let i = 0; i < 12; i++) {
-      const b = await page.$('[data-testid=tuto-suite]');
-      if (!b || (await b.getAttribute('aria-label')) !== 'Suite') return;
-      await (profil.tactile ? b.tap() : b.click());
-      await page.waitForTimeout(120);
-    }
+    await page.waitForSelector('[data-testid=tuto]', { timeout: 10000 });
+    await page.waitForSelector('[data-testid=tuto][data-lu="1"]', { timeout: 45000 });
   };
-  /** Dernière réplique lue, appui sur « Continuer » (ou « Terminer »). */
-  const continuer = async () => {
-    await lire();
-    await page.waitForSelector('[data-testid=tuto-suite]:not([aria-label=Suite])', { timeout: 30000 });
-    await toucher('[data-testid=tuto-suite]');
+  /** Une simple explication se termine toute seule une fois tout dit : on attend l'étape suivante. */
+  const continuer = async (suivante: string) => {
+    if (await page.$('[data-testid=tuto-suite]')) erreurs.push('[tuto] un bouton permet encore de passer les répliques');
+    await attendre(suivante, 30);
   };
   // le texte de la boîte : 2 lignes au plus sur petit téléphone
   const lignes = async () => {
@@ -174,7 +179,7 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
     for (let i = 0; i < pts.length; i++) {
       const { x: tx, y: ty } = pts[i]!;
       const dernier = i === pts.length - 1;
-      for (let k = 0; k < 60; k++) {
+      for (let k = 0; k < 200; k++) {
         const p = await joueur();
         const dx = tx - p.x;
         const dy = ty - p.y;
@@ -203,11 +208,11 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
   /** Aller près de (x, y) ; `exact` : finir pile dessus (place du croupier). */
   const allerA = async (x: number, y: number, exact = false) => {
     // il court de joie, traîne quelqu'un dehors ou hurle : on attend qu'il soit libre
-    await attendreQue('patron libre', () => page.evaluate(() => { const st = (window as Any).__session.state; return !(st.patronEscorte != null || st.patronCourse || st.patronJackpot); }), 30);
+    await attendreQue('patron libre', () => page.evaluate(() => { const st = (window as Any).__session.state; return !(st.patronEscorte != null || st.patronCourse || st.patronJackpot || st.patronMariage || st.patronSpectacle); }), 30);
     const pts = await chemin(x, y);
     if (exact) pts.push({ x, y });
     await marcher(pts);
-    if (process.env.TRACE) console.log(nom, 'aller', JSON.stringify({ but: [x, y], pts: pts.map((p) => [p.x, p.y]), fin: await joueur() }));
+    if (process.env.TRACE) console.log(nom, 'aller', JSON.stringify({ but: [x, y], pts: pts.map((p) => [p.x, p.y]), fin: await joueur(), etat: await page.evaluate(() => { const st = (window as Any).__session.state; return { e: st.patronEscorte, c: !!st.patronCourse, j: !!st.patronJackpot, ko: st.patronKO, sp: (window as Any).__session.speed, b: (window as Any).__session.build.get().mode, p: (window as Any).__session.panel.get() }; }) }));
   };
 
   // ---------- acheter un objet par la boutique ----------
@@ -270,11 +275,16 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
       const t = s.state.equipment.find((e: Any) => s.content.equipment[e.defId].categorie === 'table');
       return G.dealerSpot(s.content, t) as { x: number; y: number };
     });
-    for (let essai = 0; essai < 3; essai++) {
-      await allerA(spot.x, spot.y, true);
-      const p = await joueur();
-      if (Math.hypot(p.x - spot.x, p.y - spot.y) <= 0.25) break;
-    }
+    // un client peut couper le chemin : on réessaie
+    const allerDealer = async () => {
+      for (let essai = 0; essai < 3; essai++) {
+        await allerA(spot.x, spot.y, true);
+        const p = await joueur();
+        if (Math.hypot(p.x - spot.x, p.y - spot.y) <= 0.25) return;
+      }
+      erreurs.push("[tuto] le patron n'arrive pas à la place du croupier");
+    };
+    await allerDealer();
     const ramasseAvant = await page.evaluate(() => (window as Any).__session.state.stats.manualCollected);
     if (ramasseAvant > 0) erreurs.push('[tuto] le patron a ramassé avant l’étape « ramasser »');
     await attendre('gros-gain', 120);
@@ -283,13 +293,12 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
     await attendreQue('gros gain', async () => (await tuto()).fait === true, 90);
     await lire();
     await capture('gros-gain');
-    await continuer();
-    await attendre('ramasser', 10);
+    await continuer('ramasser');
 
     // 5. Ramasser : après le gros gain, le patron a couru de joie ; il revient près de la table
     await lire();
     await capture('ramasser');
-    await allerA(spot.x, spot.y, true);
+    await allerDealer();
     await attendre('tricheur', 30);
 
     // 6. Tricheur
@@ -349,13 +358,20 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
       await lire();
     }
     await acheter(k.boissons, 'deco', desordre ? undefined : 'boutique-boissons');
-    await attendre('etoiles', 10);
+    await attendre('patience', 10);
+
+    // 7bis. La patience, expliquée (se termine toute seule)
+    await lire();
+    await lignes();
+    await fleche('table à boissons');
+    await capture('patience');
+    await continuer('etoiles');
 
     // 8. Étoiles
     await lire();
     await fleche('étoiles');
     await capture('etoiles');
-    await continuer();
+    await toucher('[data-testid=etoiles]');
     await attendre('client-rare', 10);
 
     // 9. Client rare : page Clients ouverte puis refermée
@@ -406,8 +422,7 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
     await attendreQue('jackpot', async () => (await tuto()).fait === true, 120);
     await lire();
     await capture('jackpot');
-    await continuer();
-    await attendre('panne', 10);
+    await continuer('panne');
 
     // 13. Panne : aller réparer
     await attendreQue('panne', async () => (await tuto()).fait === true, 10);
@@ -427,7 +442,11 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
     // 14. Bricoleur
     await lire();
     await capture('bricoleur');
-    await continuer();
+    await toucher('[data-testid=btn-employes]');
+    await page.waitForTimeout(500);
+    await fleche('bricoleur dans le menu Employés');
+    await capture('bricoleur-employes');
+    await toucher('[aria-label=Fermer]');
     await attendre('cartes', 10);
 
     // 15. Cartes
@@ -449,12 +468,15 @@ async function partie(navigateur: Browser, profil: Profil, desordre: boolean): P
     // 16. Déménager (expliqué), puis fin
     await lire();
     await capture('demenager');
-    await continuer();
+    await toucher('[data-testid=btn-demenager]');
+    await page.waitForTimeout(500);
+    await fleche('fermer le menu Déménager');
+    await capture('demenager-menu');
+    await toucher('[data-testid=fermer-demenager]');
     await attendre('fin', 10);
     await lire();
     await capture('fin');
-    await continuer();
-    await attendre('fini', 5);
+    await continuer('fini');
     if (await page.$('[data-testid=tuto]')) erreurs.push('[tuto] la boîte du Parrain reste affichée après la fin');
     await capture('apres-le-tutoriel');
 

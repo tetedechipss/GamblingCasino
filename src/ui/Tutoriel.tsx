@@ -11,6 +11,9 @@ import { useStore } from './hooks.ts';
 const BASE = import.meta.env.BASE_URL;
 /** Lettres écrites par seconde. */
 const VITESSE_TEXTE = 45;
+/** Temps de lecture d'une réplique écrite, avant la suivante : tant de secondes, plus tant par lettre. */
+const PAUSE_BASE = 1.2;
+const PAUSE_PAR_LETTRE = 0.03;
 /** Le bouton « Fermer » du menu ouvert (volet ou plein écran). */
 const FERMER = '[aria-label=Fermer]';
 
@@ -55,8 +58,10 @@ function ciblesMenus(session: Session, id: EtapeTuto): string[] {
     case 'etoiles':
       return enAmenagement() ?? ailleurs(false) ?? [sel('etoiles')];
     case 'bricoleur':
+      if (panel === 'employes') return [sel(`hire-${k.bricoleur}`), FERMER];
       return enAmenagement() ?? ailleurs(false) ?? [sel('btn-employes')];
     case 'demenager':
+      if (panel === 'demenager') return [sel('fermer-demenager')];
       return enAmenagement() ?? ailleurs(false) ?? [sel('btn-demenager')];
     default:
       // étapes dans la salle (marcher, distribuer, chasser le tricheur…) : d'abord revenir au jeu
@@ -187,7 +192,11 @@ function Fleches({ session, sombre, boite }: { session: Session; sombre: boolean
   );
 }
 
-/** Boîte de dialogue du Parrain + flèches. Rien quand il n'y a pas de tutoriel. */
+/**
+ * Boîte de dialogue du Parrain + flèches. Rien quand il n'y a pas de tutoriel.
+ * Les répliques défilent toutes seules (on ne peut pas les passer) ; l'étape se termine quand le joueur fait ce qui est
+ * demandé, ou, pour une simple explication, quand tout a été dit.
+ */
 export function Tutoriel({ session }: { session: Session }) {
   useStore(session.version);
   const panel = useStore(session.panel);
@@ -209,33 +218,62 @@ export function Tutoriel({ session }: { session: Session }) {
     if (ligne !== 0) setLigne(0);
     if (lettres !== 0) setLettres(0);
   }
-  const texte = vue?.repliques[Math.min(ligne, vue.repliques.length - 1)] ?? '';
-  // le texte s'écrit progressivement
-  useEffect(() => {
-    if (lettres >= texte.length) return;
-    const id = setTimeout(() => setLettres((n) => Math.min(texte.length, n + 2)), 2000 / VITESSE_TEXTE);
-    return () => clearTimeout(id);
-  }, [lettres, texte]);
-  if (!vue) return null;
   const visible = panel === 'none' && build.mode === 'off' && !popup && !absence && !nouveautes && !redemarrage;
+  const nbLignes = vue?.repliques.length ?? 0;
+  const texte = vue?.repliques[Math.min(ligne, nbLignes - 1)] ?? '';
   const fini = lettres >= texte.length;
-  const derniereLigne = ligne >= vue.repliques.length - 1;
-  // un appui affiche tout le texte, un second passe à la suite (à la dernière réplique : « Continuer », s'il le faut)
-  const appui = () => {
-    if (!fini) setLettres(texte.length);
-    else if (!derniereLigne) {
-      setLigne(ligne + 1);
-      setLettres(0);
-    } else if (vue.appui) session.tutoContinuer();
-  };
-  const bouton = !fini || !derniereLigne ? '▶' : vue.appui ? (vue.id === 'fin' ? 'Terminer' : 'Continuer') : null;
-  // ombre : quand l'action est expliquée (dernière réplique lue), ou quand on est dans un menu (la boîte est cachée)
+  const derniereLigne = ligne >= nbLignes - 1;
+  const lecture = vue?.suite === 'lecture' && vue.appui;
+  // le texte s'écrit progressivement (seulement quand on voit la boîte), puis la réplique suivante vient d'elle-même ;
+  // après la dernière, une simple explication se termine toute seule
+  useEffect(() => {
+    if (!visible || confirmer) return;
+    if (!fini) {
+      const id = setTimeout(() => setLettres((n) => Math.min(texte.length, n + 2)), 2000 / VITESSE_TEXTE);
+      return () => clearTimeout(id);
+    }
+    if (derniereLigne && !lecture) return;
+    const id = setTimeout(
+      () => {
+        if (!derniereLigne) {
+          setLigne((l) => l + 1);
+          setLettres(0);
+        } else session.tutoGeste('lecture');
+      },
+      (PAUSE_BASE + PAUSE_PAR_LETTRE * texte.length) * 1000,
+    );
+    return () => clearTimeout(id);
+  }, [visible, confirmer, fini, derniereLigne, lecture, texte, lettres, session]);
+  // « ouvre ce menu, puis referme-le » (bricoleur : Employés ; déménager : Déménager)
+  const ouvert = useRef(false);
+  const menu = vue?.suite === 'employes' || vue?.suite === 'demenager' ? vue.suite : null;
+  useEffect(() => {
+    if (!menu) {
+      ouvert.current = false;
+      return;
+    }
+    if (panel === menu) ouvert.current = true;
+    else if (panel === 'none' && ouvert.current) {
+      ouvert.current = false;
+      session.tutoGeste(menu);
+    }
+  }, [menu, panel, session]);
+  if (!vue) return null;
+  // ombre : quand l'action est expliquée (dernière réplique écrite), ou quand on est dans un menu (la boîte est cachée)
   const sombre = vue.action && ((derniereLigne && fini) || !visible);
   const notes = [vue.aparte].filter((n): n is string => !!n);
   return (
     <>
       {visible && (
-        <section class="tuto-boite" ref={setBoite} role="dialog" aria-label={`${vue.nom} te parle`} data-testid="tuto" data-etape={vue.id}>
+        <section
+          class="tuto-boite"
+          ref={setBoite}
+          role="dialog"
+          aria-label={`${vue.nom} te parle`}
+          data-testid="tuto"
+          data-etape={vue.id}
+          data-lu={derniereLigne && fini ? '1' : '0'}
+        >
           <div class="tuto-portrait" style={{ backgroundImage: `url(${BASE}assets/characters/parrain.png)` }} aria-hidden="true" />
           {confirmer ? (
             <div class="tuto-texte">
@@ -251,7 +289,7 @@ export function Tutoriel({ session }: { session: Session }) {
             </div>
           ) : (
             <>
-              <div class="tuto-texte" onClick={tactile() ? undefined : appui}>
+              <div class="tuto-texte">
                 <b class="tuto-nom">
                   {vue.nom} <span class="tuto-num">{vue.numero}/{vue.total}</span>
                 </b>
@@ -279,11 +317,6 @@ export function Tutoriel({ session }: { session: Session }) {
                 <button class="tuto-passer" onClick={() => setConfirmer(true)} data-testid="tuto-passer">
                   Passer
                 </button>
-                {bouton && (
-                  <button class={`tuto-suite ${bouton !== '▶' ? 'primary' : ''}`} onClick={appui} data-testid="tuto-suite" aria-label={bouton === '▶' ? 'Suite' : bouton}>
-                    {bouton}
-                  </button>
-                )}
               </div>
             </>
           )}

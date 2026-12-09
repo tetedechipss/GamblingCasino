@@ -1,8 +1,8 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
 import { CODES_EFFETS } from './mods.ts';
-import { ETAPES_TUTO } from './types.ts';
-import type { CarteDef, EtapeTutoDef, TutorielDef, ComportementDef, SerieCarteDef, RareteCarte, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
+import { ETAPES_TUTO, SUITES_TUTO } from './types.ts';
+import type { CarteDef, EtapeTutoDef, SuiteTuto, TutorielDef, ComportementDef, SerieCarteDef, RareteCarte, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -436,6 +436,10 @@ function tutorielOf(raw: unknown, c: Content, warnings: string[]): TutorielDef |
     const d: EtapeTutoDef = { repliques: isObj(e) ? liste(e['repliques']) : [] };
     if (isObj(e) && Array.isArray(e['repliquesTactile'])) d.repliquesTactile = liste(e['repliquesTactile']);
     if (isObj(e) && typeof e['attente'] === 'string') d.attente = e['attente'];
+    if (isObj(e) && e['suite'] !== undefined) {
+      if ((SUITES_TUTO as readonly unknown[]).includes(e['suite'])) d.suite = e['suite'] as SuiteTuto;
+      else warnings.push(`${where}, étape « ${id} » : « suite » inconnue (${String(e['suite'])}) ; choix : ${SUITES_TUTO.join(', ')}.`);
+    }
     for (const r of [...d.repliques, ...(d.repliquesTactile ?? []), ...(d.attente ? [d.attente] : [])])
       if (r.length > REPLIQUE_MAX) warnings.push(`${where}, étape « ${id} » : réplique trop longue pour un téléphone (${r.length} > ${REPLIQUE_MAX}) : « ${r} »`);
     etapes[id] = d;
@@ -461,6 +465,7 @@ function tutorielOf(raw: unknown, c: Content, warnings: string[]): TutorielDef |
     clientRare: String(t.clientRare),
     clientMachine: String(t.clientMachine),
     avance: typeof t.avance === 'string' ? t.avance : '',
+    maxClients: typeof t.maxClients === 'number' && t.maxClients >= 1 ? Math.floor(t.maxClients) : 3,
     passer: { table: point(passer['table'], [6, 1]), boissons: point(passer['boissons'], [10, 10]) },
     etapes,
   };

@@ -63,13 +63,20 @@ function Hud({ session }: { session: Session }) {
   const c = session.content;
   const q = G.quality(s, c);
   const [showStars, setShowStars] = useState(false);
+  // pendant le tutoriel, la bulle des étoiles se referme toute seule (elle cacherait les étapes suivantes)
+  const enTuto = !!s.tuto;
+  useEffect(() => {
+    if (!showStars || !enTuto) return;
+    const id = setTimeout(() => setShowStars(false), 6000);
+    return () => clearTimeout(id);
+  }, [showStars, enTuto]);
   return (
     <div class="hud">
       <div class="hud-block">
         <div class="hud-money" data-testid="money">{formatMoney(s.money)}</div>
         <div class="hud-rate">+{formatNumber(s.stats.incomeRate)} $/s</div>
       </div>
-      <button class="hud-stars" onClick={() => setShowStars(!showStars)} aria-label="Qualité de la clientèle" data-testid="etoiles">
+      <button class="hud-stars" onClick={() => (setShowStars(!showStars), session.tutoGeste('etoiles'))} aria-label="Qualité de la clientèle" data-testid="etoiles">
         <Stars n={q.stars} />
         {showStars && (
           <div class="stars-pop">

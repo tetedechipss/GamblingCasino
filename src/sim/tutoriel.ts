@@ -29,12 +29,12 @@ import {
 } from './game.ts';
 import { canPlace, findPlacement, type Candidate } from './grid.ts';
 import { nextVenue } from './progression.ts';
-import { ETAPES_TUTO, type Content, type EtapeTuto, type GameState, type PlacedEquipment, type SimEvent, type TutoState } from './types.ts';
+import { ETAPES_TUTO, type Content, type EtapeTuto, type GameState, type PlacedEquipment, type SimEvent, type SuiteTuto, type TutoState } from './types.ts';
 
 const indice = (id: EtapeTuto) => ETAPES_TUTO.indexOf(id);
 
-/** Étapes où le joueur appuie sur « Continuer » (les autres avancent quand l'action est faite). */
-const APPUI: readonly EtapeTuto[] = ['gros-gain', 'etoiles', 'jackpot', 'bricoleur', 'demenager', 'fin'];
+/** Ce qui termine une étape sans achat ni déplacement (tutoriel.json → « suite ») ; null : l'action demandée. */
+const suiteDe = (c: Content, id: EtapeTuto): SuiteTuto | null => c.tutoriel?.etapes[id]?.suite ?? null;
 /** Étapes avec un événement forcé : on attend qu'il ait eu lieu avant d'expliquer. */
 const FORCE: readonly EtapeTuto[] = ['gros-gain', 'tricheur', 'client-rare', 'jackpot', 'panne', 'cartes'];
 /** Ce qu'il faut avoir dans la salle pour faire l'étape (sinon le Parrain fait d'abord racheter l'objet). */
@@ -48,7 +48,7 @@ const BESOIN: Partial<Record<EtapeTuto, 'table' | 'machine'>> = {
   panne: 'machine',
 };
 /** Le tricheur attend une place libre, mais pas plus de tant de secondes (ensuite il entre et se balade). */
-const ATTENTE_TRICHEUR = 15;
+const ATTENTE_TRICHEUR = 60;
 /** Sans client à la bonne place pendant tant de secondes, le Parrain en fait venir un. */
 const RELANCE_CLIENT = 20;
 
@@ -334,11 +334,25 @@ export function tutoPeutContinuer(s: GameState, c: Content): boolean {
   const t = s.tuto;
   if (!t) return false;
   const id = etapeTuto(t);
-  if (!APPUI.includes(id) || manque(s, c, id)) return false;
+  if (!suiteDe(c, id) || manque(s, c, id)) return false;
   return !FORCE.includes(id) || t.fait;
 }
 
-/** Appui sur « Continuer » (étapes d'explication) ; à la dernière étape, le tutoriel se termine. */
+/**
+ * Geste du joueur qui termine l'étape en cours (« lecture » : l'interface a fini de faire défiler les répliques ;
+ * « etoiles » : il a touché les étoiles ; « employes », « demenager » : il a ouvert puis refermé ce menu).
+ */
+export function tutoGeste(s: GameState, c: Content, quoi: SuiteTuto, ev: SimEvent[] = []): boolean {
+  if (!s.tuto || suiteDe(c, etapeTuto(s.tuto)) !== quoi) return false;
+  return tutoSuivant(s, c, ev);
+}
+
+/** Clients dans la salle au plus (Infinity : pas de limite). Jusqu'au tricheur compris, il doit rester une place pour lui. */
+export function tutoMaxClients(s: GameState, c: Content): number {
+  return s.tuto && c.tutoriel && s.tuto.etape <= indice('tricheur') ? c.tutoriel.maxClients : Infinity;
+}
+
+/** Passe à l'étape suivante si elle est terminée par un geste (voir tutoGeste) ; à la dernière étape, le tutoriel se termine. */
 export function tutoSuivant(s: GameState, c: Content, ev: SimEvent[] = []): boolean {
   if (!tutoPeutContinuer(s, c)) return false;
   suivante(s, c, ev);
@@ -395,7 +409,9 @@ export interface VueTuto {
   /** Ce que dit le Parrain, chiffres remplacés. */
   repliques: string[];
   aparte: string | null;
-  /** « Continuer » possible. */
+  /** Ce qui termine l'étape (null : l'action demandée). */
+  suite: SuiteTuto | null;
+  /** L'étape peut se terminer maintenant (par son geste). */
   appui: boolean;
   /** Une action précise est attendue (le reste de l'écran est un peu assombri). */
   action: boolean;
@@ -454,6 +470,11 @@ export function vueTuto(s: GameState, c: Content, tactile: boolean): VueTuto | n
     case 'tricheur':
       if (cl && t.fait) monde.push({ x: cl.x, y: cl.y - 0.3, r: 0.8 });
       break;
+    case 'patience': {
+      const e = s.equipment.find((q) => q.defId === k.boissons);
+      if (e) monde.push(centre(e, 1.1));
+      break;
+    }
     case 'jackpot':
     case 'panne': {
       const e = (t.cible != null ? s.equipment.find((q) => q.uid === t.cible) : undefined) ?? machines(s, c)[0];
@@ -484,7 +505,8 @@ export function vueTuto(s: GameState, c: Content, tactile: boolean): VueTuto | n
     repliques,
     aparte: t.aparte,
     appui,
-    action: !APPUI.includes(id) && !attend,
+    suite: suiteDe(c, id),
+    action: suiteDe(c, id) !== 'lecture' && !attend,
     jauges,
     monde,
   };

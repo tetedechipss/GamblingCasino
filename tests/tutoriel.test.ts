@@ -28,12 +28,13 @@ import {
   etapeTuto,
   passerTutoriel,
   startTutorial,
+  tutoGeste,
   tutoPeutContinuer,
   tutoSignal,
   tutoSuivant,
   vueTuto,
 } from '../src/sim/tutoriel.ts';
-import { ETAPES_TUTO, type Content, type GameState } from '../src/sim/types.ts';
+import { ETAPES_TUTO, SUITES_TUTO, type Content, type GameState } from '../src/sim/types.ts';
 import { REPLIQUE_MAX } from '../src/sim/content.ts';
 import { vraiContenu as c } from './helpers.ts';
 
@@ -270,6 +271,67 @@ describe('Tutoriel de la cave', () => {
     delete brut.state.tuto;
     const r = deserialize(JSON.stringify(brut), c);
     expect(r.ok && r.state.tuto).toBe(null);
+  });
+
+  it('une sauvegarde v24 en plein tutoriel reprend à la même étape (l’étape « patience » a été ajoutée)', () => {
+    const s = nouvellePartie(9);
+    const brut = JSON.parse(serialize(s, Date.now()));
+    brut.state.version = 24;
+    brut.state.tuto.etape = 7; // « etoiles » dans l'ancienne liste
+    const r = deserialize(JSON.stringify(brut), c);
+    expect(r.ok && r.state.tuto && etapeTuto(r.state.tuto)).toBe('etoiles');
+    brut.state.tuto.etape = 6; // « boissons » ne bouge pas
+    const r2 = deserialize(JSON.stringify(brut), c);
+    expect(r2.ok && r2.state.tuto && etapeTuto(r2.state.tuto)).toBe('boissons');
+  });
+
+  it('on ne passe pas les répliques : une étape se termine par l’action demandée, ou toute seule si ce n’est qu’une explication', () => {
+    const s = nouvellePartie(6);
+    // une étape d'action (marcher) : aucun geste ne la termine
+    for (const g of SUITES_TUTO) expect(tutoGeste(s, c, g)).toBe(false);
+    expect(etapeTuto(s.tuto!)).toBe('marcher');
+    // les étapes sans action ont chacune ce qui les termine
+    for (const id of ETAPES_TUTO) {
+      const sans = ['gros-gain', 'patience', 'etoiles', 'jackpot', 'bricoleur', 'demenager', 'fin'].includes(id);
+      expect(!!k.etapes[id].suite, id).toBe(sans);
+    }
+    expect(k.etapes.etoiles.suite).toBe('etoiles');
+    expect(k.etapes.bricoleur.suite).toBe('employes');
+    expect(k.etapes.demenager.suite).toBe('demenager');
+    // étoiles : seul le toucher des étoiles la termine
+    s.tuto!.etape = ETAPES_TUTO.indexOf('etoiles');
+    expect(tutoGeste(s, c, 'lecture')).toBe(false);
+    expect(tutoGeste(s, c, 'employes')).toBe(false);
+    expect(tutoGeste(s, c, 'etoiles')).toBe(true);
+    expect(etapeTuto(s.tuto!)).toBe('client-rare');
+  });
+
+  it('la table à boissons achetée, le Parrain explique la patience (les clients restent plus longtemps à table)', () => {
+    const texte = k.etapes.patience.repliques.join(' ');
+    expect(texte).toMatch(/patience/i);
+    expect(texte).toMatch(/table/);
+    expect(ETAPES_TUTO.indexOf('patience')).toBe(ETAPES_TUTO.indexOf('boissons') + 1);
+    // pas de phrase pour rassurer sur le coût d'un jackpot
+    expect(k.etapes.jackpot.repliques.join(' ')).not.toMatch(/Respire|secondes de revenus/);
+  });
+
+  it('jusqu’au tricheur, 3 clients au plus : il reste toujours une place à la table pour qu’il s’assoie et triche', () => {
+    for (const graine of [1, 2, 3, 4]) {
+      const s = nouvellePartie(graine);
+      const journal: string[] = [];
+      let max = 0;
+      let assis = false;
+      for (let t = 0; t < 1200 && s.tuto && s.tuto.etape <= ETAPES_TUTO.indexOf('tricheur'); t++) {
+        const triche = s.clients.find((q) => q.id === s.tuto?.cible && q.triche);
+        if (triche?.phase === 'joue') assis = true;
+        max = Math.max(max, s.clients.filter((q) => q.id !== s.tuto?.cible || etapeTuto(s.tuto!) !== 'tricheur').length);
+        // on attend que le tricheur se soit assis avant de le chasser
+        if (etapeTuto(s.tuto) !== 'tricheur' || assis) jouerEtape(s, journal);
+        advance(s, c, 0.5);
+      }
+      expect(max, `graine ${graine}`).toBeLessThanOrEqual(k.maxClients);
+      expect(assis, `graine ${graine}`).toBe(true);
+    }
   });
 
   it('« Passer le tutoriel » pose la table de poker et la table à boissons, puis plus rien', () => {

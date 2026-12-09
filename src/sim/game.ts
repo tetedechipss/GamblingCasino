@@ -30,10 +30,10 @@ import { modsOf, modsSig, type Mods } from './mods.ts';
 import { pick, pickWeighted, random, randRange } from './rng.ts';
 import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientContent } from './mecaniques.ts';
 import { updateScene } from './scene.ts';
-import { tutoBloqueExpulsion, tutoBloqueRamassage, tutoBouge, tutoRevendu, tableOfferte, updateTuto } from './tutoriel.ts';
+import { tutoBloqueExpulsion, tutoBloqueRamassage, tutoBouge, tutoMaxClients, tutoRevendu, tableOfferte, updateTuto } from './tutoriel.ts';
 import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, ServiceDef, TenueDef, VenueDef, ZoneDef, Verre } from './types.ts';
 
-export const STATE_VERSION = 24;
+export const STATE_VERSION = 25;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -2478,12 +2478,14 @@ function updateDealer(s: GameState, c: Content, m: StaffMember, dt: number): voi
   let table = m.targetUid !== null ? s.equipment.find((e) => e.uid === m.targetUid) : undefined;
   if (!table || (!voulue && taken.has(table.uid))) {
     standUp(s, c, m);
-    table = tables(s, c)
+    // la table sans dealer la plus proche où il peut aller à pied (sinon la plus proche quand même)
+    const libres = tables(s, c)
       .filter((e) => !taken.has(e.uid))
-      .sort((a, b) => dist(dealerSpot(c, a)!, m) - dist(dealerSpot(c, b)!, m))[0];
+      .sort((a, b) => dist(dealerSpot(c, a)!, m) - dist(dealerSpot(c, b)!, m));
+    let chemin: Cell[] | null = null;
+    table = libres.find((e) => (chemin = pathFor(s, c, m, approachesOf(c, e, dealerPointOf(c, e)))) !== null) ?? libres[0];
     m.targetUid = table?.uid ?? null;
-    m.path = [];
-    if (table) m.path = pathFor(s, c, m, approachesOf(c, table, dealerPointOf(c, table))) ?? [];
+    m.path = chemin ?? [];
   }
   if (m.path.length) {
     walk(m, staffSpeed(s, c, m.id), dt);
@@ -2500,7 +2502,9 @@ function updateDealer(s: GameState, c: Content, m: StaffMember, dt: number): voi
   const spot = dealerSpot(c, table)!;
   if (m.sit < 1) {
     // Arrivé à côté de sa place ? Il s'y installe (petite animation). Sinon il réessaie de temps en temps.
-    const near = m.sit > 0 || approachesOf(c, table, dealerPointOf(c, table)).some((cell) => dist(center(cell), m) < 0.05);
+    // (sur la bonne petite case suffit : arrêté en chemin par un changement d'agencement, il n'est pas toujours au centre)
+    const [mx, my] = cellAt(m.x, m.y);
+    const near = m.sit > 0 || approachesOf(c, table, dealerPointOf(c, table)).some((cell) => (cell[0] === mx && cell[1] === my) || dist(center(cell), m) < 0.05);
     if (near) {
       const remaining = (1 - m.sit) * SIT_TIME;
       m.sit = Math.min(1, m.sit + dt / SIT_TIME);
@@ -2509,7 +2513,10 @@ function updateDealer(s: GameState, c: Content, m: StaffMember, dt: number): voi
       m.timer -= dt;
       if (m.timer <= 0) {
         m.timer = 1;
-        m.path = pathFor(s, c, m, approachesOf(c, table, dealerPointOf(c, table))) ?? [];
+        const p = pathFor(s, c, m, approachesOf(c, table, dealerPointOf(c, table)));
+        // sa table est devenue inaccessible : il en cherchera une autre sans dealer
+        if (p === null && !voulue) m.targetUid = null;
+        m.path = p ?? [];
       }
       return;
     }
@@ -2643,7 +2650,7 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
     s.spawnTimer = (1 / rate) * randRange(s, 0.6, 1.4);
     // ceux qui font une pause avant de partir ne prennent la place de personne
     const presents = s.clients.reduce((a, q) => a + (q.pause?.retour === 'depart' ? 0 : 1), 0);
-    if (presents < seats + v.arrivees.maxEnSalleEnPlus) spawnClient(s, c, ev);
+    if (presents < Math.min(seats + v.arrivees.maxEnSalleEnPlus, tutoMaxClients(s, c))) spawnClient(s, c, ev);
   }
 
   updateVisits(s, c, dt, ev);
@@ -2708,7 +2715,8 @@ function updateVisits(s: GameState, c: Content, dt: number, ev: SimEvent[]): voi
     for (let i = 0; i < vis.nombre; i++) s.fileArrivees.push(vis.client);
   }
   const q = (s.visites['_file'] ?? 0) - dt;
-  if (q <= 0 && s.fileArrivees.length) {
+  // (tutoriel : pas plus de clients que permis, pour qu'il reste une place au tricheur)
+  if (q <= 0 && s.fileArrivees.length && s.clients.length < tutoMaxClients(s, c)) {
     spawnClient(s, c, ev, s.fileArrivees.shift());
     s.visites['_file'] = 0.6;
   } else s.visites['_file'] = Math.max(0, q);

@@ -30,6 +30,7 @@
   "tricheur": "tricheur-a-fausse-moustache",
   "clientRare": "chevalier-anachronique",
   "clientMachine": "mamie-jackpot",
+  "maxClients": 3,
   "avance": "Je t'avance ça. Tu me rendras… un jour.",
   "passer": { "table": [6, 1], "boissons": [10, 10] },
   "etapes": {
@@ -59,6 +60,7 @@
       ]
     },
     "gros-gain": {
+      "suite": "lecture",
       "attente": "Continue de distribuer… J'ai le nez pour ces choses-là.",
       "repliques": [
         "Tu as vu ? Ce client a tout misé d'un coup… et tout perdu !",
@@ -84,14 +86,23 @@
     "boissons": {
       "repliques": [
         "Bien joué ! Maintenant, un peu de confort : achète la table à boissons.",
-        "Les clients s'y servent un verre et ⏳ ils restent plus longtemps.",
         "Les autres décorations donnent d'autres bonus. Touche un symbole pour son nom."
       ]
     },
+    "patience": {
+      "suite": "lecture",
+      "repliques": [
+        "Parfait ! Chaque client a sa patience ⏳. Quand elle est vide, il s'en va.",
+        "Avec la table à boissons, ⏳ la patience de tous tes clients dure plus longtemps.",
+        "Plus ils sont patients, plus ils restent assis à ta table… et plus ils jouent !"
+      ]
+    },
     "etoiles": {
+      "suite": "etoiles",
       "repliques": [
         "Tu vois les étoiles, en haut ? C'est la qualité de ta clientèle.",
-        "Plus il y en a, plus les clients sont riches. Ici, une étoile, c'est déjà beau."
+        "Plus il y en a, plus les clients sont riches. Ici, une étoile, c'est déjà beau.",
+        "Touche les étoiles pour voir ce qui les fait monter."
       ]
     },
     "client-rare": {
@@ -117,10 +128,10 @@
       ]
     },
     "jackpot": {
+      "suite": "lecture",
       "attente": "Laisse la machine tourner un peu…",
       "repliques": [
-        "Aïe ! Un jackpot. Ça arrive, mais en moyenne la machine rapporte.",
-        "Et un jackpot ne coûte jamais plus de quelques secondes de revenus. Respire."
+        "Aïe ! Un jackpot. Ça arrive, mais en moyenne la machine rapporte."
       ]
     },
     "panne": {
@@ -130,9 +141,11 @@
       ]
     },
     "bricoleur": {
+      "suite": "employes",
       "repliques": [
         "Le bricoleur répare les pannes à ta place. Il est dans le menu Employés.",
-        "Le videur chasse les tricheurs, le ramasseur ramasse l'argent. Une famille !"
+        "Le videur chasse les tricheurs, le ramasseur ramasse l'argent. Une famille !",
+        "Ouvre le menu Employés pour les voir, puis referme-le."
       ]
     },
     "cartes": {
@@ -143,13 +156,15 @@
       ]
     },
     "demenager": {
+      "suite": "demenager",
       "repliques": [
         "Un jour, on quittera cette cave. Pour déménager, il faut deux choses.",
         "Le bail du prochain lieu, {bail}, et une salle remplie à {remplissage}.",
-        "Le bouton Déménager clignotera quand tu seras prêt. Le voilà."
+        "Le bouton Déménager clignotera quand tu seras prêt. Ouvre-le pour voir, puis ferme."
       ]
     },
     "fin": {
+      "suite": "lecture",
       "repliques": [
         "À toi de jouer, patron ! Moi, j'ai une sauce tomate sur le feu.",
         "Je repasserai quand tu déménageras. Fais-moi honneur !"

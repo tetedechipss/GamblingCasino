@@ -710,6 +710,7 @@ export const ETAPES_TUTO = [
   'ramasser',
   'tricheur',
   'boissons',
+  'patience',
   'etoiles',
   'client-rare',
   'embaucher',
@@ -731,7 +732,16 @@ export interface EtapeTutoDef {
   repliquesTactile?: string[];
   /** Affichée tant que l'événement attendu n'a pas eu lieu (le tricheur n'est pas encore entré, la table est vide…). */
   attente?: string;
+  /**
+   * Étape sans achat ni déplacement : ce qui la termine. « lecture » : les répliques lues (elles défilent toutes seules) ;
+   * « etoiles » : toucher les étoiles ; « employes », « demenager » : ouvrir ce menu puis le refermer.
+   * Sans « suite », l'étape se termine quand l'action demandée est faite.
+   */
+  suite?: SuiteTuto;
 }
+
+export const SUITES_TUTO = ['lecture', 'etoiles', 'employes', 'demenager'] as const;
+export type SuiteTuto = (typeof SUITES_TUTO)[number];
 
 /** Tutoriel de la cave (tutoriel.json). */
 export interface TutorielDef {
@@ -754,6 +764,8 @@ export interface TutorielDef {
   clientMachine: string;
   /** Ce que dit le Parrain quand il avance l'argent qui manque. */
   avance: string;
+  /** Clients dans la salle au plus, jusqu'au tricheur compris (pour qu'il trouve une place à la table). */
+  maxClients: number;
   /** « Passer le tutoriel » : où poser la table et la table à boissons (petites cases, coin haut-gauche). */
   passer: { table: [number, number]; boissons: [number, number] };
   etapes: Record<EtapeTuto, EtapeTutoDef>;

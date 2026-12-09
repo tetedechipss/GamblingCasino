@@ -8,8 +8,8 @@ import { buyNode, demenager, moveStatus, nextVenue, traitOffer } from '../sim/pr
 import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
 import { answerDemande } from '../sim/mecaniques.ts';
 import { lancerMariage, lancerSpectacle } from '../sim/scene.ts';
-import { passerTutoriel, startTutorial, tutoSignal, tutoSuivant } from '../sim/tutoriel.ts';
-import type { Content, GameState, Rot, SimEvent } from '../sim/types.ts';
+import { passerTutoriel, startTutorial, tutoGeste, tutoSignal } from '../sim/tutoriel.ts';
+import type { Content, GameState, Rot, SimEvent, SuiteTuto } from '../sim/types.ts';
 import { Store } from './store.ts';
 import { sfx } from '../game/sfx.ts';
 
@@ -128,6 +128,12 @@ export class Session {
     const a = absenceGain(this.state, this.content, secondes, arrierePlan);
     if (a.secondes <= 0) return;
     applyAbsence(this.state, a);
+    // (pas de fenêtre pendant le tutoriel)
+    if (this.state.tuto) {
+      this.saveNow();
+      this.notify();
+      return;
+    }
     if (a.secondes >= 60 && (a.gain > 0 || a.secondes >= 300)) this.absence.set(a);
     else if (a.gain > 0) this.toast(`+${formatMoney(a.gain)} pendant que tu étais ailleurs.`, 'succes');
     this.saveNow();
@@ -166,21 +172,25 @@ export class Session {
   }
 
   private emit(ev: SimEvent[]): void {
+    // les annonces de la partie (nouveau client, jackpot…) se taisent pendant le tutoriel
+    const annonce = (text: string, kind: Toast['kind']) => {
+      if (!this.state.tuto) this.toast(text, kind);
+    };
     for (const e of ev) {
       if (e.type === 'nouveau-client') {
         const npc = this.content.npcs[e.npcId];
-        if (npc) this.toast(`Nouveau client : ${npc.nom} ! Il rejoint ta collection (menu Clients).`, 'succes');
+        if (npc) annonce(`Nouveau client : ${npc.nom} ! Il rejoint ta collection (menu Clients).`, 'succes');
         this.discovered.update((l) => (l.includes(e.npcId) ? l : [...l, e.npcId]));
       } else if (e.type === 'carte-offre') {
-        this.toast('Paquet de cartes gagné ! Ouvre-le (menu Cartes).', 'succes');      } else if (e.type === 'jackpot') {
+        annonce('Paquet de cartes gagné ! Ouvre-le (menu Cartes).', 'succes');      } else if (e.type === 'jackpot') {
         const cl = this.state.clients.find((q) => q.id === e.clientId);
         const nom = (cl && this.content.npcs[cl.npcId]?.nom) ?? 'Un client';
         const jeu = this.content.equipment[this.state.equipment.find((q) => q.uid === e.uid)?.defId ?? '']?.nom ?? 'un jeu';
-        this.toast(`JACKPOT ! ${nom} gagne à « ${jeu} » : le casino paie ${formatMoney(e.amount)}.`, 'erreur');
+        annonce(`JACKPOT ! ${nom} gagne à « ${jeu} » : le casino paie ${formatMoney(e.amount)}.`, 'erreur');
       } else if (e.type === 'grosse-mise') {
         const cl = this.state.clients.find((q) => q.id === e.clientId);
         const nom = (cl && this.content.npcs[cl.npcId]?.nom) ?? 'Un client';
-        this.toast(`Grosse mise ! ${nom} a tout misé… et tout perdu : +${formatMoney(e.amount)} pour le casino.`, 'succes');
+        annonce(`Grosse mise ! ${nom} a tout misé… et tout perdu : +${formatMoney(e.amount)} pour le casino.`, 'succes');
       } else if (e.type === 'meca') {
         this.toast(e.texte, e.quoi === 'fin' ? 'info' : 'succes');
         if (e.quoi === 'debut') sfx.fete();
@@ -254,6 +264,8 @@ export class Session {
   }
 
   toast(text: string, kind: Toast['kind'] = 'info'): void {
+    // pendant le tutoriel, pas de messages : c'est le Parrain qui parle (seules restent les erreurs, « Pas assez d'argent »…)
+    if (this.state?.tuto && kind !== 'erreur') return;
     const t = { id: ++this.toastId, text, kind };
     this.toasts.update((l) => [...l.slice(-3), t]);
     setTimeout(() => this.toasts.update((l) => l.filter((q) => q.id !== t.id)), 2600 + text.length * 45);
@@ -647,9 +659,10 @@ export class Session {
   // ---------- Tutoriel de la cave ----------
 
   /** Appui sur « Continuer » dans la boîte du Parrain. */
-  tutoContinuer(): void {
+  tutoGeste(quoi: SuiteTuto): void {
+    if (!this.state.tuto) return;
     const ev: SimEvent[] = [];
-    if (tutoSuivant(this.state, this.content, ev)) {
+    if (tutoGeste(this.state, this.content, quoi, ev)) {
       this.emit(ev);
       this.saveNow();
     }

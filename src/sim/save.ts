@@ -485,6 +485,12 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   22: versDealers,
   // le tutoriel de la cave n'existait pas : une partie déjà commencée n'en a pas
   23: (s) => ({ ...s, tuto: null }),
+  // nouvelle étape « patience » (après la table à boissons) : les étapes suivantes sont décalées d'un cran
+  24: (s) => {
+    const t = s['tuto'] as { etape?: unknown } | null | undefined;
+    if (t && typeof t === 'object' && typeof t.etape === 'number' && t.etape >= 7) return { ...s, tuto: { ...t, etape: t.etape + 1 } };
+    return s;
+  },
 };
 
 export function serialize(s: GameState, now: number): string {

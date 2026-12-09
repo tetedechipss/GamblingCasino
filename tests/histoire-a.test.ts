@@ -1,7 +1,7 @@
 // Lot « Histoire », partie A : dealer, tricheur qui vole, jackpots et gros gains, cave vide, prix.
 import { describe, expect, it } from 'vitest';
 import { advance, assignDealer, buy, createGame, dealers, dealtBy, hire, roomOf, sell, spawnClient, step, tables } from '../src/sim/game.ts';
-import { findPlacement } from '../src/sim/grid.ts';
+import { cellAt, cellCenter, findPlacement } from '../src/sim/grid.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
 import type { Content, GameState, SimEvent } from '../src/sim/types.ts';
 import { content as c, newGame, vraiContenu as vrai } from './helpers.ts';
@@ -114,6 +114,35 @@ describe('le dealer', () => {
     expect(a!.affecte).toBeUndefined();
     expect(a!.targetUid).toBe(t1!.uid);
     expect(assignDealer(s, c, a!.uid, t2!.uid).ok).toBe(false);
+  });
+
+  it('un dealer arrêté juste à côté de sa place (le joueur achète quelque chose à ce moment-là) s’assoit quand même', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = createGame(vrai, seed);
+      s.money = 1e6;
+      const poser = (id: string, pres: [number, number]) => {
+        const p = findPlacement(vrai, roomOf(s, vrai), s.equipment, id, pres);
+        return !!p && buy(s, vrai, p).ok;
+      };
+      expect(poser('poker-cave', [4, 1])).toBe(true);
+      expect(poser('poker-cave', [4 + seed, 10])).toBe(true);
+      hire(s, vrai, 'croupier');
+      advance(s, vrai, 30);
+      hire(s, vrai, 'croupier');
+      const m = dealers(s, vrai)[1]!;
+      // il arrive sur la case d'où il s'assoit, pas encore au centre : un achat change l'agencement et l'arrête là
+      let arrete = false;
+      for (let i = 0; i < 2000 && !arrete; i++) {
+        advance(s, vrai, 0.05);
+        const fin = m.path.length === 1 ? m.path[0]! : null;
+        const [cx, cy] = cellAt(m.x, m.y);
+        const ctr = fin && cellCenter(fin);
+        if (fin && ctr && cx === fin[0] && cy === fin[1] && Math.hypot(ctr.x - m.x, ctr.y - m.y) > 0.06) arrete = poser('machine-pourrie', [20, 14]);
+      }
+      expect(arrete).toBe(true);
+      advance(s, vrai, 60);
+      for (const t of tables(s, vrai)) expect(dealers(s, vrai).some((q) => q.targetUid === t.uid && q.sit >= 1), `graine ${seed}`).toBe(true);
+    }
   });
 
   it('une partie en cours avec un ramasseur reçoit un dealer gratuit par table sans dealer', () => {

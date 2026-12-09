@@ -387,7 +387,7 @@ const ECRANS: Ecran[] = [
     go: async (page) => {
       await etapeTutoriel(page, 'tricheur', 20);
       await page.waitForTimeout(1500);
-      await page.click('[data-testid=tuto-suite]', { force: true }).catch(() => undefined);
+      await page.waitForTimeout(1500); // la première réplique a le temps de s'écrire
       await page.waitForTimeout(400);
     },
   },
