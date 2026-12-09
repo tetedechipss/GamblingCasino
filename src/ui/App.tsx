@@ -153,10 +153,11 @@ function MenuBar({ session }: { session: Session }) {
   );
 }
 
-function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: preact.ComponentChildren }) {
+/** `grand` : volet large, avec les objets en grille de tuiles (boutique, employés), comme dans une boutique de jeu mobile. */
+function Panel({ title, onClose, grand = false, children }: { title: string; onClose: () => void; grand?: boolean; children: preact.ComponentChildren }) {
   return (
     <div class="panel-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <section class="panel" role="dialog" aria-label={title}>
+      <section class={`panel ${grand ? 'grand' : ''}`} role="dialog" aria-label={title}>
         <header>
           <h2>{title}</h2>
           <button class="close" onClick={onClose} aria-label="Fermer">
@@ -364,7 +365,7 @@ function Shop({ session }: { session: Session }) {
         );
   };
   return (
-    <Panel title="Boutique" onClose={() => session.panel.set('none')}>
+    <Panel title="Boutique" grand onClose={() => session.panel.set('none')}>
       <div class="tabs shop-tabs" role="tablist">
         {tabs.map((o) => (
           <button role="tab" key={o.id} aria-selected={tab === o.id} class={tab === o.id ? 'on' : ''} onClick={() => setTab(o.id)} data-testid={`onglet-${o.id}`}>
@@ -430,7 +431,7 @@ function Staff({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
   return (
-    <Panel title="Employés" onClose={() => session.panel.set('none')}>
+    <Panel title="Employés" grand onClose={() => session.panel.set('none')}>
       {Object.values(c.staff).map((d) => {
         const count = G.staffCount(s, d.id);
         const max = G.staffMax(s, c, d);

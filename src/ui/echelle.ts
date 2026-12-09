@@ -1,8 +1,8 @@
 // Téléphone à l'horizontale dans un navigateur (barres de Safari visibles) : il ne reste parfois que 290 px de haut.
-// Les menus sont dessinés pour environ 400 px : on réduit tout ce qui est en HTML (menus, boutons, cartes) pour qu'il tienne en entier.
-// Le jeu (canevas) et le joystick ne sont pas touchés. Au-dessus de 400 px de haut, rien ne change.
-const HAUTEUR_DE_REFERENCE = 400;
-const ECHELLE_MIN = 0.55;
+// Les menus sont dessinés pour environ 460 px : on réduit tout ce qui est en HTML (menus, boutons, cartes) pour qu'il tienne en entier.
+// Le jeu (canevas) et le joystick ne sont pas touchés. Au-dessus de 460 px de haut, rien ne change.
+const HAUTEUR_DE_REFERENCE = 460;
+const ECHELLE_MIN = 0.5;
 
 export function echelleInterface(hauteur: number): number {
   if (!(hauteur > 0)) return 1;
