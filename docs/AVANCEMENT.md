@@ -231,7 +231,7 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 | 3 | Lieux 3, 4 et 5 | fait |
 | 4 | Boissons et serveurs | fait |
 | 5 | Spectacles et mariage | fait |
-| 6 | Cartes, collection et atelier | en cours (étape 1 sur 4 faite) |
+| 6 | Cartes, collection et atelier | en cours (étapes 1 et 2 sur 4 faites) |
 | 7 | Équilibrage final | à faire |
 
 ## Lot 1 — Nettoyage, lieux et caméra
@@ -379,3 +379,12 @@ Quatre étapes, un commit chacune : (1) cartes en 4 raretés, (2) look des carte
 - [x] **Sauvegardes** : version 22. Chaque ancienne carte devient la version de sa rareté d'avant (Cousin électricien commun → `cousin-electricien:commun`, Temple du bouton → sa seule version…). Un paquet pas encore ouvert est converti de même ; s'il ne reste aucune carte valide, d'autres sont tirées. Rien ne plante sur une carte inconnue.
 - [x] **Vérifié** (`tests/lot6.test.ts`, 29 tests) : structure des 35 cartes, chaque rareté plus forte que la précédente, 5 × 5000 tirages sans deux versions d'une même carte, aucune carte de serveurs avant le lieu 4 ni de scène ou de bar avant le lieu 3, cumul des versions, conversion d'une sauvegarde v21 (25 anciennes cartes, paquet ouvert, carte inconnue), effets des nouvelles cartes.
 - Équilibrage des 4 raretés (surtout plusieurs légendaires cumulées) : lot 7. `npm run balance` mesure maintenant 122 cartes : sa partie cartes sera plus longue (à alléger au lot 7).
+
+### Étape 2 — Le look des cartes
+
+- [x] **Une carte à jouer, façon valet, dame ou roi** (`src/ui/Carte.tsx`, utilisé par le jeu et l'atelier) : un cadre de la couleur de la rareté, une **illustration à l'endroit puis à l'envers** sur un fond coupé en deux par une diagonale, l'indice (lettre de rareté + symbole de la catégorie) dans deux coins, puis le texte sur un cadre sombre uni.
+- [x] **Une illustration par type de carte** (`illustration` dans `cards.json` : un à trois dessins, par exemple `jeu:machine-sept jeu:machine-flamant`) : des images du jeu (objets, employés, clients, patron, effets). Les mêmes codes que les traits de patron : `jeu:`, `perso:`, `client:`, `patron:`, `fx:`. Un test vérifie que chaque dessin existe.
+- [x] **Rareté lisible de quatre façons** : couleur du cadre, lettre dans le coin (C, R, É, L), pastilles ♦ (1 à 4) et nom écrit dans une étiquette. Textes clairs sur fond sombre (contrastes de 7 à 17 pour 1, la règle d'accessibilité demande 4,5). Le reflet des légendaires ne passe que sur l'illustration, jamais sur le texte.
+- [x] La phrase drôle n'est montrée que si elle tient en entier (jamais coupée à mi-ligne) ; le « % » ne passe plus à la ligne tout seul (espace insécable).
+- [x] Dans « Tes cartes » et au déménagement, les cartes sont triées par catégorie, puis rareté, puis nom.
+- [x] **Vérifié dans Chromium** (`test-results/lot6/verifier-cartes.mjs`) : les 122 cartes en grand et en petit, sur PC (1280 × 720) et téléphone à l'horizontale (844 × 390) : texte entièrement dans le cadre, contraste ≥ 4,5, taille ≥ 10 px, rareté écrite, aucune carte hors de l'écran. Captures `test-results/lot6/verif-*.png`.

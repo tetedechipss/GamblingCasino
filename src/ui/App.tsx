@@ -6,8 +6,9 @@ import * as G from '../sim/game.ts';
 import { decoReach, decoStats } from '../sim/bonus.ts';
 import { nextMilestone } from '../sim/cards.ts';
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
-import type { CarteDef, Content, EquipmentDef, FamilleCarte, NoeudDef, NpcDef, Rarete, RareteCarte, StatId, TraitDef, ZoneDef } from '../sim/types.ts';
+import type { CarteDef, Content, EquipmentDef, NoeudDef, NpcDef, Rarete, StatId, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
+import { CarteVisuelle, RARETE_CARTE, trierCartes } from './Carte.tsx';
 import { FinScreen } from './Fin.tsx';
 import { DemandeCard, ScenePanel, StatusColumn } from './Lieux.tsx';
 
@@ -503,7 +504,6 @@ function Staff({ session }: { session: Session }) {
 }
 
 const RARETE: Record<Rarete, string> = { commun: 'Commun', rare: 'Rare', legendaire: 'Légendaire' };
-const RARETE_CARTE: Record<RareteCarte, string> = { commun: 'Commune', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire' };
 const RARETE_ORDRE: Record<Rarete, number> = { commun: 0, rare: 1, legendaire: 2 };
 
 /** Où et quand ce client peut venir (pour les clients encore jamais vus). */
@@ -585,40 +585,6 @@ function Collection({ session }: { session: Session }) {
   );
 }
 
-const FAMILLE: Record<FamilleCarte, string> = { machines: '🎰 Machines', tables: '🃏 Tables', foule: '👥 Foule', luxe: '💎 Luxe', patron: '😎 Patron', bar: '🍸 Bars et serveurs', scene: '🎭 Scènes et spectacles' };
-const FAMILLE_ICONE: Record<FamilleCarte, string> = { machines: '🎰', tables: '🃏', foule: '👥', luxe: '💎', patron: '😎', bar: '🍸', scene: '🎭' };
-const RARETE_LETTRE: Record<RareteCarte, string> = { commun: 'C', rare: 'R', epique: 'É', legendaire: 'L' };
-
-/** Carte bonus au format carte de poker : lettre de rareté et symbole de la famille dans deux coins. */
-function CardTile({ card, onPick }: { card: CarteDef; onPick?: () => void }) {
-  const corner = (cls: string) => (
-    <span class={`poker-corner ${cls}`} aria-hidden="true">
-      <b>{RARETE_LETTRE[card.rarete]}</b>
-      <i>{FAMILLE_ICONE[card.famille]}</i>
-    </span>
-  );
-  const body = (
-    <>
-      {corner('tl')}
-      {corner('br')}
-      <span class="poker-face">
-        <span class="card-family">{FAMILLE[card.famille]}</span>
-        <b class="card-name">{card.nom}</b>
-        <span class="card-effect">{card.effet}</span>
-        <span class="card-flavor">{card.description}</span>
-        <span class={`rarete ${card.rarete}`}>{RARETE_CARTE[card.rarete]}</span>
-      </span>
-    </>
-  );
-  return onPick ? (
-    <button class={`poker rarete-${card.rarete}`} onClick={onPick} data-testid={`carte-${card.id}`}>
-      {body}
-    </button>
-  ) : (
-    <div class={`poker small rarete-${card.rarete}`}>{body}</div>
-  );
-}
-
 /** Paquet de cartes de casino (boîte rouge, rabat, emblème). */
 function PackBox() {
   return (
@@ -656,7 +622,7 @@ function Cards({ session }: { session: Session }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const packs = packsToOpen(session);
   const next = nextMilestone(s, c);
-  const owned = s.cartes.map((id) => c.cartes[id]).filter((k): k is CarteDef => !!k);
+  const owned = trierCartes(s.cartes.map((id) => c.cartes[id]).filter((k): k is CarteDef => !!k));
   const traits = s.meta.traits.map((id) => c.traits[id]).filter((t): t is TraitDef => !!t);
   const arbre = Object.entries(s.meta.arbre)
     .map(([id, n]) => ({ def: c.arbre[id], n }))
@@ -718,7 +684,7 @@ function Cards({ session }: { session: Session }) {
                     const cls = stage === 'choisi' ? (id === chosen ? 'chosen' : 'gone') : '';
                     return (
                       <div class={`flip ${cls}`} style={{ animationDelay: `${i * 0.18}s` }} key={id}>
-                        <CardTile card={k} onPick={() => pick(id)} />
+                        <CarteVisuelle card={k} content={c} onPick={() => pick(id)} />
                       </div>
                     );
                   })}
@@ -745,7 +711,7 @@ function Cards({ session }: { session: Session }) {
         {owned.length ? (
           <div class="card-grid">
             {owned.map((k) => (
-              <CardTile key={k.id} card={k} />
+              <CarteVisuelle key={k.id} card={k} content={c} petite />
             ))}
           </div>
         ) : (
@@ -891,7 +857,7 @@ function Move({ session }: { session: Session }) {
   const offer = s.meta.offreTraits ?? [];
   const needTrait = offer.length > 0;
   const traits = s.meta.traits.map((id) => c.traits[id]).filter((t): t is TraitDef => !!t);
-  const owned = s.cartes.map((id) => c.cartes[id]).filter((k): k is CarteDef => !!k);
+  const owned = trierCartes(s.cartes.map((id) => c.cartes[id]).filter((k): k is CarteDef => !!k));
   const hired = s.staff.length;
   return (
     <div class="fullscreen move" role="dialog" aria-label="Déménager">
@@ -977,7 +943,7 @@ function Move({ session }: { session: Session }) {
         {owned.length ? (
           <div class="card-grid">
             {owned.map((k) => (
-              <CardTile key={k.id} card={k} />
+              <CarteVisuelle key={k.id} card={k} content={c} petite />
             ))}
           </div>
         ) : (

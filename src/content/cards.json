@@ -6,10 +6,10 @@
     "illustration": "jeu:machine-pourrie perso:bricoleur",
     "description": "Il a « optimisé » le compteur. Ne posez pas de questions.",
     "versions": {
-      "commun": {"effet": "Machines à sous +10 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.1}]},
-      "rare": {"effet": "Machines à sous +20 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.2}]},
-      "epique": {"effet": "Machines à sous +30 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.3}]},
-      "legendaire": {"effet": "Machines à sous +50 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.5}]}
+      "commun": {"effet": "Machines à sous +10 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.1}]},
+      "rare": {"effet": "Machines à sous +20 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.2}]},
+      "epique": {"effet": "Machines à sous +30 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.3}]},
+      "legendaire": {"effet": "Machines à sous +50 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 1.5}]}
     }
   },
   {
@@ -19,10 +19,10 @@
     "illustration": "jeu:machine-sept jeu:machine-flamant jeu:machine-dolce",
     "description": "Une machine qui clignote, c'est joli. Vingt, c'est hypnotique.",
     "versions": {
-      "commun": {"effet": "Machines à sous +2 % pour chaque machine qui en touche une autre", "effets": [{"code": "revenu-voisins", "cible": "machine", "parVoisin": 0.02}]},
-      "rare": {"effet": "Machines à sous +3 % pour chaque machine qui en touche une autre", "effets": [{"code": "revenu-voisins", "cible": "machine", "parVoisin": 0.03}]},
-      "epique": {"effet": "Machines à sous +5 % pour chaque machine qui en touche une autre", "effets": [{"code": "revenu-voisins", "cible": "machine", "parVoisin": 0.05}]},
-      "legendaire": {"effet": "Machines à sous +8 % pour chaque machine qui en touche une autre", "effets": [{"code": "revenu-voisins", "cible": "machine", "parVoisin": 0.08}]}
+      "commun": {"effet": "Machines +2 % par machine collée à une autre", "effets": [{"code": "revenu-voisins", "cible": "machine", "parVoisin": 0.02}]},
+      "rare": {"effet": "Machines +3 % par machine collée à une autre", "effets": [{"code": "revenu-voisins", "cible": "machine", "parVoisin": 0.03}]},
+      "epique": {"effet": "Machines +5 % par machine collée à une autre", "effets": [{"code": "revenu-voisins", "cible": "machine", "parVoisin": 0.05}]},
+      "legendaire": {"effet": "Machines +8 % par machine collée à une autre", "effets": [{"code": "revenu-voisins", "cible": "machine", "parVoisin": 0.08}]}
     }
   },
   {
@@ -32,10 +32,10 @@
     "illustration": "jeu:machine-borsalino jeu:machine-coffre jeu:machine-dolce",
     "description": "Le bourdonnement attire les joueurs comme des papillons.",
     "versions": {
-      "commun": {"effet": "Dès 6 machines à sous : toutes +15 %", "effets": [{"code": "revenu-seuil", "cible": "machine", "min": 6, "mult": 1.15}]},
-      "rare": {"effet": "Dès 6 machines à sous : toutes +30 %", "effets": [{"code": "revenu-seuil", "cible": "machine", "min": 6, "mult": 1.3}]},
-      "epique": {"effet": "Dès 6 machines à sous : toutes +60 %", "effets": [{"code": "revenu-seuil", "cible": "machine", "min": 6, "mult": 1.6}]},
-      "legendaire": {"effet": "Dès 6 machines à sous : toutes +100 %", "effets": [{"code": "revenu-seuil", "cible": "machine", "min": 6, "mult": 2}]}
+      "commun": {"effet": "Dès 6 machines à sous : toutes +15 %", "effets": [{"code": "revenu-seuil", "cible": "machine", "min": 6, "mult": 1.15}]},
+      "rare": {"effet": "Dès 6 machines à sous : toutes +30 %", "effets": [{"code": "revenu-seuil", "cible": "machine", "min": 6, "mult": 1.3}]},
+      "epique": {"effet": "Dès 6 machines à sous : toutes +60 %", "effets": [{"code": "revenu-seuil", "cible": "machine", "min": 6, "mult": 1.6}]},
+      "legendaire": {"effet": "Dès 6 machines à sous : toutes +100 %", "effets": [{"code": "revenu-seuil", "cible": "machine", "min": 6, "mult": 2}]}
     }
   },
   {
@@ -55,7 +55,7 @@
     "illustration": "jeu:machine-pharaon",
     "description": "Ici, on appuie. On ne réfléchit pas.",
     "versions": {
-      "legendaire": {"effet": "Machines à sous ×3, tables −50 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 3},{"code": "revenu", "cible": "table", "mult": 0.5}]}
+      "legendaire": {"effet": "Machines à sous ×3, tables −50 %", "effets": [{"code": "revenu", "cible": "machine", "mult": 3},{"code": "revenu", "cible": "table", "mult": 0.5}]}
     }
   },
   {
@@ -65,10 +65,10 @@
     "illustration": "jeu:poker-vegas",
     "description": "Elle a été lavée. Une fois. Ça se voit.",
     "versions": {
-      "commun": {"effet": "Tables +10 %", "effets": [{"code": "revenu", "cible": "table", "mult": 1.1}]},
-      "rare": {"effet": "Tables +20 %", "effets": [{"code": "revenu", "cible": "table", "mult": 1.2}]},
-      "epique": {"effet": "Tables +30 %", "effets": [{"code": "revenu", "cible": "table", "mult": 1.3}]},
-      "legendaire": {"effet": "Tables +50 %", "effets": [{"code": "revenu", "cible": "table", "mult": 1.5}]}
+      "commun": {"effet": "Tables +10 %", "effets": [{"code": "revenu", "cible": "table", "mult": 1.1}]},
+      "rare": {"effet": "Tables +20 %", "effets": [{"code": "revenu", "cible": "table", "mult": 1.2}]},
+      "epique": {"effet": "Tables +30 %", "effets": [{"code": "revenu", "cible": "table", "mult": 1.3}]},
+      "legendaire": {"effet": "Tables +50 %", "effets": [{"code": "revenu", "cible": "table", "mult": 1.5}]}
     }
   },
   {
@@ -78,10 +78,10 @@
     "illustration": "jeu:blackjack-vegas",
     "description": "Personne ne veut être celui qui se lève le premier.",
     "versions": {
-      "commun": {"effet": "+20 % pour une table dont toutes les places sont prises", "effets": [{"code": "table-complete", "mult": 1.2}]},
-      "rare": {"effet": "+35 % pour une table dont toutes les places sont prises", "effets": [{"code": "table-complete", "mult": 1.35}]},
-      "epique": {"effet": "+50 % pour une table dont toutes les places sont prises", "effets": [{"code": "table-complete", "mult": 1.5}]},
-      "legendaire": {"effet": "+80 % pour une table dont toutes les places sont prises", "effets": [{"code": "table-complete", "mult": 1.8}]}
+      "commun": {"effet": "+20 % pour une table dont toutes les places sont prises", "effets": [{"code": "table-complete", "mult": 1.2}]},
+      "rare": {"effet": "+35 % pour une table dont toutes les places sont prises", "effets": [{"code": "table-complete", "mult": 1.35}]},
+      "epique": {"effet": "+50 % pour une table dont toutes les places sont prises", "effets": [{"code": "table-complete", "mult": 1.5}]},
+      "legendaire": {"effet": "+80 % pour une table dont toutes les places sont prises", "effets": [{"code": "table-complete", "mult": 1.8}]}
     }
   },
   {
@@ -101,10 +101,10 @@
     "illustration": "perso:croupier jeu:roulette-vegas",
     "description": "Il sait ce que vous allez jouer. Vous aussi, du coup.",
     "versions": {
-      "commun": {"effet": "+1 % par minute sans place vide, jusqu'à +20 %", "effets": [{"code": "telepathe", "parMinute": 0.01, "max": 0.2}]},
-      "rare": {"effet": "+1,5 % par minute sans place vide, jusqu'à +35 %", "effets": [{"code": "telepathe", "parMinute": 0.015, "max": 0.35}]},
-      "epique": {"effet": "+2 % par minute sans place vide, jusqu'à +50 %", "effets": [{"code": "telepathe", "parMinute": 0.02, "max": 0.5}]},
-      "legendaire": {"effet": "+3 % par minute sans place vide, jusqu'à +80 %", "effets": [{"code": "telepathe", "parMinute": 0.03, "max": 0.8}]}
+      "commun": {"effet": "+1 % par minute sans place vide, jusqu'à +20 %", "effets": [{"code": "telepathe", "parMinute": 0.01, "max": 0.2}]},
+      "rare": {"effet": "+1,5 % par minute sans place vide, jusqu'à +35 %", "effets": [{"code": "telepathe", "parMinute": 0.015, "max": 0.35}]},
+      "epique": {"effet": "+2 % par minute sans place vide, jusqu'à +50 %", "effets": [{"code": "telepathe", "parMinute": 0.02, "max": 0.5}]},
+      "legendaire": {"effet": "+3 % par minute sans place vide, jusqu'à +80 %", "effets": [{"code": "telepathe", "parMinute": 0.03, "max": 0.8}]}
     }
   },
   {
@@ -114,10 +114,10 @@
     "illustration": "jeu:baccara",
     "description": "Sur invitation seulement. L'invitation, c'est 20 $.",
     "versions": {
-      "commun": {"effet": "Moins de 6 tables : chacune +20 %", "effets": [{"code": "revenu-peu", "cible": "table", "max": 6, "mult": 1.2}]},
-      "rare": {"effet": "Moins de 6 tables : chacune +40 %", "effets": [{"code": "revenu-peu", "cible": "table", "max": 6, "mult": 1.4}]},
-      "epique": {"effet": "Moins de 6 tables : chacune +80 %", "effets": [{"code": "revenu-peu", "cible": "table", "max": 6, "mult": 1.8}]},
-      "legendaire": {"effet": "Moins de 6 tables : chacune +150 %", "effets": [{"code": "revenu-peu", "cible": "table", "max": 6, "mult": 2.5}]}
+      "commun": {"effet": "Moins de 6 tables : chacune +20 %", "effets": [{"code": "revenu-peu", "cible": "table", "max": 6, "mult": 1.2}]},
+      "rare": {"effet": "Moins de 6 tables : chacune +40 %", "effets": [{"code": "revenu-peu", "cible": "table", "max": 6, "mult": 1.4}]},
+      "epique": {"effet": "Moins de 6 tables : chacune +80 %", "effets": [{"code": "revenu-peu", "cible": "table", "max": 6, "mult": 1.8}]},
+      "legendaire": {"effet": "Moins de 6 tables : chacune +150 %", "effets": [{"code": "revenu-peu", "cible": "table", "max": 6, "mult": 2.5}]}
     }
   },
   {
@@ -127,10 +127,10 @@
     "illustration": "client:papy-turbo client:mamie-jackpot client:gege-le-pigeon",
     "description": "« Venné jouer au cazino ». Ça marche quand même.",
     "versions": {
-      "commun": {"effet": "Arrivées de clients +10 %", "effets": [{"code": "arrivees", "mult": 1.1}]},
-      "rare": {"effet": "Arrivées de clients +20 %", "effets": [{"code": "arrivees", "mult": 1.2}]},
-      "epique": {"effet": "Arrivées de clients +30 %", "effets": [{"code": "arrivees", "mult": 1.3}]},
-      "legendaire": {"effet": "Arrivées de clients +50 %", "effets": [{"code": "arrivees", "mult": 1.5}]}
+      "commun": {"effet": "Arrivées de clients +10 %", "effets": [{"code": "arrivees", "mult": 1.1}]},
+      "rare": {"effet": "Arrivées de clients +20 %", "effets": [{"code": "arrivees", "mult": 1.2}]},
+      "epique": {"effet": "Arrivées de clients +30 %", "effets": [{"code": "arrivees", "mult": 1.3}]},
+      "legendaire": {"effet": "Arrivées de clients +50 %", "effets": [{"code": "arrivees", "mult": 1.5}]}
     }
   },
   {
@@ -140,10 +140,10 @@
     "illustration": "client:la-bande-du-samedi-soir",
     "description": "« Tu connais la cave ? Non ? Viens. »",
     "versions": {
-      "commun": {"effet": "Un client content amène un ami (10 % des fois)", "effets": [{"code": "bouche-a-oreille", "chance": 0.1}]},
-      "rare": {"effet": "Un client content amène un ami (20 % des fois)", "effets": [{"code": "bouche-a-oreille", "chance": 0.2}]},
-      "epique": {"effet": "Un client content amène un ami (30 % des fois)", "effets": [{"code": "bouche-a-oreille", "chance": 0.3}]},
-      "legendaire": {"effet": "Un client content amène un ami (50 % des fois)", "effets": [{"code": "bouche-a-oreille", "chance": 0.5}]}
+      "commun": {"effet": "Un client content amène un ami (10 % des fois)", "effets": [{"code": "bouche-a-oreille", "chance": 0.1}]},
+      "rare": {"effet": "Un client content amène un ami (20 % des fois)", "effets": [{"code": "bouche-a-oreille", "chance": 0.2}]},
+      "epique": {"effet": "Un client content amène un ami (30 % des fois)", "effets": [{"code": "bouche-a-oreille", "chance": 0.3}]},
+      "legendaire": {"effet": "Un client content amène un ami (50 % des fois)", "effets": [{"code": "bouche-a-oreille", "chance": 0.5}]}
     }
   },
   {
@@ -153,7 +153,7 @@
     "illustration": "client:les-etudiants-fauches client:ras-tonton",
     "description": "Les chaises, c'est surfait.",
     "versions": {
-      "rare": {"effet": "Quand tout est pris, on joue debout près des tables, à 50 %", "effets": [{"code": "debout", "part": 0.5}]}
+      "rare": {"effet": "Quand tout est pris, on joue debout près des tables, à 50 %", "effets": [{"code": "debout", "part": 0.5}]}
     }
   },
   {
@@ -163,7 +163,7 @@
     "illustration": "fx:verre_cocktail client:la-bande-du-samedi-soir",
     "description": "Il est toujours 18 h quelque part. Surtout ici.",
     "versions": {
-      "epique": {"effet": "Arrivées ×2, générosité −30 %", "effets": [{"code": "arrivees", "mult": 2},{"code": "generosite", "mult": 0.7}]}
+      "epique": {"effet": "Arrivées ×2, générosité −30 %", "effets": [{"code": "arrivees", "mult": 2},{"code": "generosite", "mult": 0.7}]}
     }
   },
   {
@@ -199,10 +199,10 @@
     "illustration": "jeu:tapis-rouge",
     "description": "Il était rouge. Il est « bordeaux vintage ».",
     "versions": {
-      "commun": {"effet": "Clients rares et légendaires +20 %", "effets": [{"code": "rares", "mult": 1.2}]},
-      "rare": {"effet": "Clients rares et légendaires +40 %", "effets": [{"code": "rares", "mult": 1.4}]},
-      "epique": {"effet": "Clients rares et légendaires +70 %", "effets": [{"code": "rares", "mult": 1.7}]},
-      "legendaire": {"effet": "Clients rares et légendaires +150 %", "effets": [{"code": "rares", "mult": 2.5}]}
+      "commun": {"effet": "Clients rares et légendaires +20 %", "effets": [{"code": "rares", "mult": 1.2}]},
+      "rare": {"effet": "Clients rares et légendaires +40 %", "effets": [{"code": "rares", "mult": 1.4}]},
+      "epique": {"effet": "Clients rares et légendaires +70 %", "effets": [{"code": "rares", "mult": 1.7}]},
+      "legendaire": {"effet": "Clients rares et légendaires +150 %", "effets": [{"code": "rares", "mult": 2.5}]}
     }
   },
   {
@@ -212,10 +212,10 @@
     "illustration": "fx:plateau fx:verre_champagne",
     "description": "Ils sont rassis, mais gratuits.",
     "versions": {
-      "commun": {"effet": "Patience des clients +10 %", "effets": [{"code": "patience", "mult": 1.1}]},
-      "rare": {"effet": "Patience des clients +20 %", "effets": [{"code": "patience", "mult": 1.2}]},
-      "epique": {"effet": "Patience des clients +30 %", "effets": [{"code": "patience", "mult": 1.3}]},
-      "legendaire": {"effet": "Patience des clients +50 %", "effets": [{"code": "patience", "mult": 1.5}]}
+      "commun": {"effet": "Patience des clients +10 %", "effets": [{"code": "patience", "mult": 1.1}]},
+      "rare": {"effet": "Patience des clients +20 %", "effets": [{"code": "patience", "mult": 1.2}]},
+      "epique": {"effet": "Patience des clients +30 %", "effets": [{"code": "patience", "mult": 1.3}]},
+      "legendaire": {"effet": "Patience des clients +50 %", "effets": [{"code": "patience", "mult": 1.5}]}
     }
   },
   {
@@ -238,10 +238,10 @@
     "illustration": "client:diva-paillettes",
     "description": "Il ressemble vaguement à quelqu'un de connu. Ça suffit.",
     "versions": {
-      "commun": {"effet": "Effets de la décoration +25 %", "effets": [{"code": "deco", "mult": 1.25}]},
-      "rare": {"effet": "Effets de la décoration +50 %", "effets": [{"code": "deco", "mult": 1.5}]},
-      "epique": {"effet": "Effets de la décoration +100 %", "effets": [{"code": "deco", "mult": 2}]},
-      "legendaire": {"effet": "Effets de la décoration +200 %", "effets": [{"code": "deco", "mult": 3}]}
+      "commun": {"effet": "Effets de la décoration +25 %", "effets": [{"code": "deco", "mult": 1.25}]},
+      "rare": {"effet": "Effets de la décoration +50 %", "effets": [{"code": "deco", "mult": 1.5}]},
+      "epique": {"effet": "Effets de la décoration +100 %", "effets": [{"code": "deco", "mult": 2}]},
+      "legendaire": {"effet": "Effets de la décoration +200 %", "effets": [{"code": "deco", "mult": 3}]}
     }
   },
   {
@@ -251,10 +251,10 @@
     "illustration": "perso:caissier",
     "description": "Le cadre est en carton, mais la fierté est réelle.",
     "versions": {
-      "commun": {"effet": "Employés +15 % de vitesse", "effets": [{"code": "vitesse-employes", "mult": 1.15}]},
-      "rare": {"effet": "Employés +30 % de vitesse", "effets": [{"code": "vitesse-employes", "mult": 1.3}]},
-      "epique": {"effet": "Employés +50 % de vitesse", "effets": [{"code": "vitesse-employes", "mult": 1.5}]},
-      "legendaire": {"effet": "Employés +100 % de vitesse", "effets": [{"code": "vitesse-employes", "mult": 2}]}
+      "commun": {"effet": "Employés +15 % de vitesse", "effets": [{"code": "vitesse-employes", "mult": 1.15}]},
+      "rare": {"effet": "Employés +30 % de vitesse", "effets": [{"code": "vitesse-employes", "mult": 1.3}]},
+      "epique": {"effet": "Employés +50 % de vitesse", "effets": [{"code": "vitesse-employes", "mult": 1.5}]},
+      "legendaire": {"effet": "Employés +100 % de vitesse", "effets": [{"code": "vitesse-employes", "mult": 2}]}
     }
   },
   {
@@ -264,10 +264,10 @@
     "illustration": "patron:vegas fx:pile_3",
     "description": "Rien ne vaut le contact du billet.",
     "versions": {
-      "commun": {"effet": "Ramasser à la main rapporte +50 %", "effets": [{"code": "ramassage-main", "mult": 1.5}]},
-      "rare": {"effet": "Ramasser à la main rapporte +100 %", "effets": [{"code": "ramassage-main", "mult": 2}]},
-      "epique": {"effet": "Ramasser à la main rapporte +200 %", "effets": [{"code": "ramassage-main", "mult": 3}]},
-      "legendaire": {"effet": "Ramasser à la main rapporte +400 %", "effets": [{"code": "ramassage-main", "mult": 5}]}
+      "commun": {"effet": "Ramasser à la main rapporte +50 %", "effets": [{"code": "ramassage-main", "mult": 1.5}]},
+      "rare": {"effet": "Ramasser à la main rapporte +100 %", "effets": [{"code": "ramassage-main", "mult": 2}]},
+      "epique": {"effet": "Ramasser à la main rapporte +200 %", "effets": [{"code": "ramassage-main", "mult": 3}]},
+      "legendaire": {"effet": "Ramasser à la main rapporte +400 %", "effets": [{"code": "ramassage-main", "mult": 5}]}
     }
   },
   {
@@ -290,10 +290,10 @@
     "illustration": "jeu:vieux-canape",
     "description": "Dormir, c'est déjà travailler un peu.",
     "versions": {
-      "commun": {"effet": "Gains hors ligne +15 %", "effets": [{"code": "hors-ligne", "mult": 1.15}]},
-      "rare": {"effet": "Gains hors ligne +30 %", "effets": [{"code": "hors-ligne", "mult": 1.3}]},
-      "epique": {"effet": "Gains hors ligne +50 %", "effets": [{"code": "hors-ligne", "mult": 1.5}]},
-      "legendaire": {"effet": "Gains hors ligne +100 %", "effets": [{"code": "hors-ligne", "mult": 2}]}
+      "commun": {"effet": "Gains hors ligne +15 %", "effets": [{"code": "hors-ligne", "mult": 1.15}]},
+      "rare": {"effet": "Gains hors ligne +30 %", "effets": [{"code": "hors-ligne", "mult": 1.3}]},
+      "epique": {"effet": "Gains hors ligne +50 %", "effets": [{"code": "hors-ligne", "mult": 1.5}]},
+      "legendaire": {"effet": "Gains hors ligne +100 %", "effets": [{"code": "hors-ligne", "mult": 2}]}
     }
   },
   {
@@ -303,10 +303,10 @@
     "illustration": "fx:coin patron:feutre",
     "description": "Trouvé dans une fissure de la cave. Il en manque une, mais personne n'a compté.",
     "versions": {
-      "commun": {"effet": "Cartes et traits rares, épiques et légendaires +25 %", "effets": [{"code": "chance", "mult": 1.25}]},
-      "rare": {"effet": "Cartes et traits rares, épiques et légendaires +50 %", "effets": [{"code": "chance", "mult": 1.5}]},
-      "epique": {"effet": "Cartes et traits rares, épiques et légendaires +100 %", "effets": [{"code": "chance", "mult": 2}]},
-      "legendaire": {"effet": "Cartes et traits rares, épiques et légendaires +200 %", "effets": [{"code": "chance", "mult": 3}]}
+      "commun": {"effet": "Cartes et traits rares, épiques et légendaires +25 %", "effets": [{"code": "chance", "mult": 1.25}]},
+      "rare": {"effet": "Cartes et traits rares, épiques et légendaires +50 %", "effets": [{"code": "chance", "mult": 1.5}]},
+      "epique": {"effet": "Cartes et traits rares, épiques et légendaires +100 %", "effets": [{"code": "chance", "mult": 2}]},
+      "legendaire": {"effet": "Cartes et traits rares, épiques et légendaires +200 %", "effets": [{"code": "chance", "mult": 3}]}
     }
   },
   {
@@ -316,10 +316,10 @@
     "illustration": "fx:verre_whisky fx:verre_biere fx:verre_vin",
     "description": "Le premier est offert. Le deuxième aussi. Après, on ne compte plus.",
     "versions": {
-      "commun": {"effet": "Un client qui boit un verre reste 10 % plus longtemps", "effets": [{"code": "verre-patience", "plus": 0.1}]},
-      "rare": {"effet": "Un client qui boit un verre reste 20 % plus longtemps", "effets": [{"code": "verre-patience", "plus": 0.2}]},
-      "epique": {"effet": "Un client qui boit un verre reste 30 % plus longtemps", "effets": [{"code": "verre-patience", "plus": 0.3}]},
-      "legendaire": {"effet": "Un client qui boit un verre reste 50 % plus longtemps", "effets": [{"code": "verre-patience", "plus": 0.5}]}
+      "commun": {"effet": "Un client qui boit un verre reste 10 % plus longtemps", "effets": [{"code": "verre-patience", "plus": 0.1}]},
+      "rare": {"effet": "Un client qui boit un verre reste 20 % plus longtemps", "effets": [{"code": "verre-patience", "plus": 0.2}]},
+      "epique": {"effet": "Un client qui boit un verre reste 30 % plus longtemps", "effets": [{"code": "verre-patience", "plus": 0.3}]},
+      "legendaire": {"effet": "Un client qui boit un verre reste 50 % plus longtemps", "effets": [{"code": "verre-patience", "plus": 0.5}]}
     }
   },
   {
@@ -330,10 +330,10 @@
     "description": "Le patron a (enfin) rempli les étagères. Même celle du haut.",
     "lieuMin": 3,
     "versions": {
-      "commun": {"effet": "Effets du bar sur les clients et la qualité +25 %", "effets": [{"code": "bar", "mult": 1.25}]},
-      "rare": {"effet": "Effets du bar sur les clients et la qualité +50 %", "effets": [{"code": "bar", "mult": 1.5}]},
-      "epique": {"effet": "Effets du bar sur les clients et la qualité +100 %", "effets": [{"code": "bar", "mult": 2}]},
-      "legendaire": {"effet": "Effets du bar sur les clients et la qualité +200 %", "effets": [{"code": "bar", "mult": 3}]}
+      "commun": {"effet": "Effets du bar sur les clients et la qualité +25 %", "effets": [{"code": "bar", "mult": 1.25}]},
+      "rare": {"effet": "Effets du bar sur les clients et la qualité +50 %", "effets": [{"code": "bar", "mult": 1.5}]},
+      "epique": {"effet": "Effets du bar sur les clients et la qualité +100 %", "effets": [{"code": "bar", "mult": 2}]},
+      "legendaire": {"effet": "Effets du bar sur les clients et la qualité +200 %", "effets": [{"code": "bar", "mult": 3}]}
     }
   },
   {
@@ -358,10 +358,10 @@
     "description": "Les virages se prennent à la corde. Les verres, un peu moins.",
     "lieuMin": 4,
     "versions": {
-      "commun": {"effet": "Serveurs +20 % de vitesse", "effets": [{"code": "vitesse-serveurs", "mult": 1.2}]},
-      "rare": {"effet": "Serveurs +40 % de vitesse", "effets": [{"code": "vitesse-serveurs", "mult": 1.4}]},
-      "epique": {"effet": "Serveurs +70 % de vitesse", "effets": [{"code": "vitesse-serveurs", "mult": 1.7}]},
-      "legendaire": {"effet": "Serveurs +120 % de vitesse", "effets": [{"code": "vitesse-serveurs", "mult": 2.2}]}
+      "commun": {"effet": "Serveurs +20 % de vitesse", "effets": [{"code": "vitesse-serveurs", "mult": 1.2}]},
+      "rare": {"effet": "Serveurs +40 % de vitesse", "effets": [{"code": "vitesse-serveurs", "mult": 1.4}]},
+      "epique": {"effet": "Serveurs +70 % de vitesse", "effets": [{"code": "vitesse-serveurs", "mult": 1.7}]},
+      "legendaire": {"effet": "Serveurs +120 % de vitesse", "effets": [{"code": "vitesse-serveurs", "mult": 2.2}]}
     }
   },
   {
@@ -372,10 +372,10 @@
     "description": "Serviette sur le bras, sourire commercial. Le client se sent important.",
     "lieuMin": 4,
     "versions": {
-      "commun": {"effet": "Un client servi par un serveur reste 5 % plus longtemps en plus", "effets": [{"code": "service-patience", "plus": 0.05}]},
-      "rare": {"effet": "Un client servi par un serveur reste 10 % plus longtemps en plus", "effets": [{"code": "service-patience", "plus": 0.1}]},
-      "epique": {"effet": "Un client servi par un serveur reste 15 % plus longtemps en plus", "effets": [{"code": "service-patience", "plus": 0.15}]},
-      "legendaire": {"effet": "Un client servi par un serveur reste 25 % plus longtemps en plus", "effets": [{"code": "service-patience", "plus": 0.25}]}
+      "commun": {"effet": "Un client servi par un serveur reste 5 % plus longtemps en plus", "effets": [{"code": "service-patience", "plus": 0.05}]},
+      "rare": {"effet": "Un client servi par un serveur reste 10 % plus longtemps en plus", "effets": [{"code": "service-patience", "plus": 0.1}]},
+      "epique": {"effet": "Un client servi par un serveur reste 15 % plus longtemps en plus", "effets": [{"code": "service-patience", "plus": 0.15}]},
+      "legendaire": {"effet": "Un client servi par un serveur reste 25 % plus longtemps en plus", "effets": [{"code": "service-patience", "plus": 0.25}]}
     }
   },
   {
@@ -386,10 +386,10 @@
     "description": "L'artiste a accepté de passer « pour la visibilité ». Il ne reviendra pas.",
     "lieuMin": 3,
     "versions": {
-      "commun": {"effet": "Cachets des spectacles −10 %", "effets": [{"code": "spectacle-prix", "mult": 0.9}]},
-      "rare": {"effet": "Cachets des spectacles −20 %", "effets": [{"code": "spectacle-prix", "mult": 0.8}]},
-      "epique": {"effet": "Cachets des spectacles −30 %", "effets": [{"code": "spectacle-prix", "mult": 0.7}]},
-      "legendaire": {"effet": "Cachets des spectacles −50 %", "effets": [{"code": "spectacle-prix", "mult": 0.5}]}
+      "commun": {"effet": "Cachets des spectacles −10 %", "effets": [{"code": "spectacle-prix", "mult": 0.9}]},
+      "rare": {"effet": "Cachets des spectacles −20 %", "effets": [{"code": "spectacle-prix", "mult": 0.8}]},
+      "epique": {"effet": "Cachets des spectacles −30 %", "effets": [{"code": "spectacle-prix", "mult": 0.7}]},
+      "legendaire": {"effet": "Cachets des spectacles −50 %", "effets": [{"code": "spectacle-prix", "mult": 0.5}]}
     }
   },
   {
@@ -400,10 +400,10 @@
     "description": "Le public tape du pied. La troupe, elle, voudrait bien s'asseoir.",
     "lieuMin": 3,
     "versions": {
-      "commun": {"effet": "Repos de la troupe entre deux spectacles −15 %", "effets": [{"code": "spectacle-repos", "mult": 0.85}]},
-      "rare": {"effet": "Repos de la troupe entre deux spectacles −25 %", "effets": [{"code": "spectacle-repos", "mult": 0.75}]},
-      "epique": {"effet": "Repos de la troupe entre deux spectacles −40 %", "effets": [{"code": "spectacle-repos", "mult": 0.6}]},
-      "legendaire": {"effet": "Repos de la troupe entre deux spectacles −60 %", "effets": [{"code": "spectacle-repos", "mult": 0.4}]}
+      "commun": {"effet": "Repos de la troupe entre deux spectacles −15 %", "effets": [{"code": "spectacle-repos", "mult": 0.85}]},
+      "rare": {"effet": "Repos de la troupe entre deux spectacles −25 %", "effets": [{"code": "spectacle-repos", "mult": 0.75}]},
+      "epique": {"effet": "Repos de la troupe entre deux spectacles −40 %", "effets": [{"code": "spectacle-repos", "mult": 0.6}]},
+      "legendaire": {"effet": "Repos de la troupe entre deux spectacles −60 %", "effets": [{"code": "spectacle-repos", "mult": 0.4}]}
     }
   },
   {
@@ -414,10 +414,10 @@
     "description": "On y voit moins clair, mais tout brille. C'est l'essentiel.",
     "lieuMin": 3,
     "versions": {
-      "commun": {"effet": "Bonus des spectacles +15 %", "effets": [{"code": "spectacle-bonus", "mult": 1.15}]},
-      "rare": {"effet": "Bonus des spectacles +30 %", "effets": [{"code": "spectacle-bonus", "mult": 1.3}]},
-      "epique": {"effet": "Bonus des spectacles +50 %", "effets": [{"code": "spectacle-bonus", "mult": 1.5}]},
-      "legendaire": {"effet": "Bonus des spectacles +100 %", "effets": [{"code": "spectacle-bonus", "mult": 2}]}
+      "commun": {"effet": "Bonus des spectacles +15 %", "effets": [{"code": "spectacle-bonus", "mult": 1.15}]},
+      "rare": {"effet": "Bonus des spectacles +30 %", "effets": [{"code": "spectacle-bonus", "mult": 1.3}]},
+      "epique": {"effet": "Bonus des spectacles +50 %", "effets": [{"code": "spectacle-bonus", "mult": 1.5}]},
+      "legendaire": {"effet": "Bonus des spectacles +100 %", "effets": [{"code": "spectacle-bonus", "mult": 2}]}
     }
   },
   {
@@ -428,10 +428,10 @@
     "description": "Le chanteur a retrouvé une chanson. Une de plus.",
     "lieuMin": 3,
     "versions": {
-      "commun": {"effet": "Spectacles +15 % plus longs", "effets": [{"code": "spectacle-duree", "mult": 1.15}]},
-      "rare": {"effet": "Spectacles +30 % plus longs", "effets": [{"code": "spectacle-duree", "mult": 1.3}]},
-      "epique": {"effet": "Spectacles +50 % plus longs", "effets": [{"code": "spectacle-duree", "mult": 1.5}]},
-      "legendaire": {"effet": "Spectacles +100 % plus longs", "effets": [{"code": "spectacle-duree", "mult": 2}]}
+      "commun": {"effet": "Spectacles +15 % plus longs", "effets": [{"code": "spectacle-duree", "mult": 1.15}]},
+      "rare": {"effet": "Spectacles +30 % plus longs", "effets": [{"code": "spectacle-duree", "mult": 1.3}]},
+      "epique": {"effet": "Spectacles +50 % plus longs", "effets": [{"code": "spectacle-duree", "mult": 1.5}]},
+      "legendaire": {"effet": "Spectacles +100 % plus longs", "effets": [{"code": "spectacle-duree", "mult": 2}]}
     }
   },
   {

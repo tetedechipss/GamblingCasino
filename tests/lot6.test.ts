@@ -1,4 +1,5 @@
 // Retouches, lot 6 : cartes en 4 raretés, look des cartes, page Clients, atelier.
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cardPool, drawCards, rarityChance } from '../src/sim/cards.ts';
 import { advance, buy, createGame, hire, layoutOf, serviceEffectif, servir, spawnClient, staffSpeed, staffWorkSpeed, step, WALK } from '../src/sim/game.ts';
@@ -110,6 +111,26 @@ describe('les cartes en 4 raretés : le contenu', () => {
       const codes = k.effets.map((e) => e.code as string);
       if (codes.some((q) => SERVEURS.includes(q))) expect(k.lieuMin, k.id).toBeGreaterThanOrEqual(4);
       if (codes.some((q) => SPECTACLES.includes(q) || q === 'bar')) expect(k.lieuMin, k.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('chaque dessin de carte (jeu, perso, client, patron, fx) existe vraiment', () => {
+    const assets = (p: string) => existsSync(`public/assets/${p}`);
+    for (const k of cartes) {
+      const codes = k.illustration.split(' ').filter(Boolean);
+      expect(codes.length, k.id).toBeGreaterThan(0);
+      expect(codes.length, k.id).toBeLessThanOrEqual(3);
+      for (const code of codes) {
+        const [type, id = ''] = code.split(':');
+        if (type === 'jeu') {
+          const d = c.equipment[id];
+          expect(d, `${k.id} : ${code}`).toBeDefined();
+          expect(assets(`equipment/${d!.vignette ?? d!.imagesParRotation?.[0] ?? d!.image}`), `${k.id} : image de ${code}`).toBe(true);
+        } else if (type === 'perso') expect(c.staff[id] && assets(`characters/${c.staff[id]!.image}`), `${k.id} : ${code}`).toBeTruthy();
+        else if (type === 'client') expect(c.npcs[id], `${k.id} : ${code}`).toBeDefined();
+        else if (type === 'patron') expect(assets(`characters/patron/${id}.png`), `${k.id} : ${code}`).toBe(true);
+        else if (type === 'fx') expect(assets(`fx/${id}.png`), `${k.id} : ${code}`).toBe(true);
+        else expect.fail(`${k.id} : dessin « ${code} » inconnu`);
+      }
     }
   });
   it('les traits ont une catégorie', () => {

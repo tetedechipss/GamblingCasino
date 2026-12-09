@@ -1354,10 +1354,28 @@ button.bonus-card:focus-visible {
     font-size: 28px;
   }
   .poker:not(.small) {
-    width: 150px;
+    width: 156px;
   }
-  .poker:not(.small) .card-flavor {
-    font-size: 11px;
+  .poker:not(.small) .carte-art {
+    height: 62px;
+  }
+  .poker:not(.small) .carte-demi {
+    padding: 3px 3px 3px 24px;
+  }
+  .poker:not(.small) .poker-corner {
+    min-width: 18px;
+  }
+  .poker:not(.small) .poker-corner b {
+    font-size: 13px;
+  }
+  .poker:not(.small) .card-name {
+    font-size: 13px;
+  }
+  .poker:not(.small) .card-effect {
+    font-size: 12px;
+  }
+  .poker:not(.small) .card-family {
+    display: none;
   }
   .tarot:not(.small) {
     width: 170px;
@@ -1431,9 +1449,11 @@ button.bonus-card:focus-visible {
 .poker {
   position: relative;
   display: flex;
+  flex-direction: column;
+  gap: 6px;
   width: 176px;
   aspect-ratio: 5 / 7;
-  padding: 8px;
+  padding: 6px;
   border-radius: 12px;
   border: 2px solid #f4ecdf;
   background: linear-gradient(155deg, var(--c1), var(--c2));
@@ -1453,43 +1473,100 @@ button.poker:focus-visible {
   transform: translateY(-4px) rotate(-1deg);
 }
 
-.poker-face {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 22px 8px 18px;
+/* l'illustration : comme un valet, une dame ou un roi, le même dessin à l'endroit puis à l'envers,
+   sur un fond coupé en deux par une diagonale */
+.carte-art {
+  position: relative;
+  flex: none;
+  height: 86px;
+  overflow: hidden;
   border-radius: 7px;
-  background: radial-gradient(ellipse at 50% 30%, #2e2240, #17111f 80%);
   border: 2px solid var(--c1);
+  background: linear-gradient(to top right, color-mix(in srgb, var(--c2) 55%, #1a1224) 50%, color-mix(in srgb, var(--c1) 22%, #261a34) 50%);
+}
+
+.carte-rayons {
+  position: absolute;
+  inset: -50%;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 255, 255, 0.06) 0 8deg, transparent 8deg 16deg);
+}
+
+.carte-demi {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 5px 5px 5px 28px;
+}
+
+.carte-demi.envers {
+  transform: rotate(180deg);
+}
+
+.carte-figures {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.carte-figures img {
+  display: block;
+  max-width: none;
+  max-height: none;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
+}
+
+.carte-crop {
+  position: relative;
+  display: block;
   overflow: hidden;
 }
 
+.carte-emoji {
+  font-size: 34px;
+}
+
+/* légendaire : un reflet passe sur l'illustration (jamais sur le texte) */
+.poker.rarete-legendaire .carte-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%) no-repeat;
+  background-size: 250% 100%;
+  animation: shine 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* l'indice de la carte, comme sur une vraie carte : lettre de rareté et symbole de la catégorie, dans deux coins */
 .poker-corner {
   position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 1px;
+  min-width: 22px;
+  padding: 2px 3px;
   line-height: 1;
+  border-radius: 5px;
+  background: rgba(14, 9, 20, 0.82);
   color: var(--c1);
   z-index: 1;
 }
 
 .poker-corner.tl {
-  top: 14px;
-  left: 14px;
+  top: 4px;
+  left: 4px;
 }
 
 .poker-corner.br {
-  bottom: 14px;
-  right: 14px;
+  bottom: 4px;
+  right: 4px;
   transform: rotate(180deg);
 }
 
 .poker-corner b {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .poker-corner i {
@@ -1497,66 +1574,150 @@ button.poker:focus-visible {
   font-size: 11px;
 }
 
+/* le texte : toujours sur un fond sombre uni, loin des illustrations */
+.poker-face {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 6px 6px 5px;
+  border-radius: 7px;
+  background: #130e1b;
+  border: 2px solid var(--c1);
+  overflow: hidden;
+}
+
+.poker .card-family {
+  font-size: 10px;
+  line-height: 1.1;
+  color: #c9bdd6;
+}
+
 .poker .card-name {
-  font-size: 15px;
+  font-size: 14px;
+  line-height: 1.15;
+  color: #fff6c8;
 }
 
 .poker .card-effect {
   font-size: 13px;
+  line-height: 1.2;
+  color: #52e888;
 }
 
 .poker .card-flavor {
-  flex: 0 1 auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #cdc2da;
 }
 
-.poker.small {
-  width: 132px;
-  padding: 6px;
-}
-
-.poker.small .poker-face {
-  padding: 18px 5px 14px;
+/* la rareté, écrite : pastilles ♦ (1 à 4) et nom, sur un fond de la couleur de la rareté */
+.rarete-etiquette {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
+  padding: 1px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 1.3;
+  color: #eef1f5;
+  background: #3b424c;
+  border: 1px solid #b8bec8;
+}
+
+.rarete-etiquette.rare {
+  color: #cfe8ff;
+  background: #123a78;
+  border-color: #5aa8ff;
+}
+
+.rarete-etiquette.epique {
+  color: #f1deff;
+  background: #4a1c80;
+  border-color: #c07aff;
+}
+
+.rarete-etiquette.legendaire {
+  color: #fff3b8;
+  background: #6a4608;
+  border-color: #ffd75e;
+}
+
+.carte-pastilles {
+  letter-spacing: -1px;
+  font-size: 10px;
+}
+
+/* petit format : collection et atelier (le texte du bas se resserre, la phrase drôle disparaît) */
+.poker.small {
+  width: 146px;
+  padding: 5px;
+  gap: 5px;
+}
+
+.poker.small .carte-art {
+  height: 66px;
+}
+
+.poker.small .carte-demi {
+  padding: 3px 3px 3px 24px;
+}
+
+.poker.small .poker-corner {
+  min-width: 18px;
 }
 
 .poker.small .poker-corner.tl {
-  top: 10px;
-  left: 10px;
+  top: 3px;
+  left: 3px;
 }
 
 .poker.small .poker-corner.br {
-  bottom: 10px;
-  right: 10px;
+  bottom: 3px;
+  right: 3px;
 }
 
 .poker.small .poker-corner b {
   font-size: 13px;
 }
 
+.poker.small .poker-corner i {
+  font-size: 10px;
+}
+
+.poker.small .poker-face {
+  padding: 4px 4px 4px;
+  gap: 2px;
+}
+
 .poker.small .card-name {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .poker.small .card-effect {
   font-size: 11px;
 }
 
-.poker.small .card-flavor,
 .poker.small .card-family {
   display: none;
 }
 
-/* légendaire : un reflet passe sur la carte */
-.poker.rarete-legendaire::after,
-.tarot.rarete-legendaire::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%) no-repeat;
-  background-size: 250% 100%;
-  animation: shine 2.6s ease-in-out infinite;
-  pointer-events: none;
+.poker.small .card-flavor {
+  font-size: 11px;
+}
+
+.poker.small .rarete-etiquette {
+  margin-top: auto;
+  font-size: 10px;
+  padding: 0 6px;
 }
 
 @keyframes shine {
@@ -1566,6 +1727,18 @@ button.poker:focus-visible {
   to {
     background-position: -130% 0;
   }
+}
+
+/* légendaire : un reflet passe aussi sur les cartes d'héritage */
+.tarot.rarete-legendaire::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%) no-repeat;
+  background-size: 250% 100%;
+  animation: shine 2.6s ease-in-out infinite;
+  pointer-events: none;
 }
 
 /* ---------- Traits de patron : cartes d'héritage au format tarot, avec un dessin ---------- */
