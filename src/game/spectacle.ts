@@ -63,7 +63,9 @@ export interface Hote {
   session: Session;
   place(uid: number): ScenePlace | null;
   /** Une bulle de dialogue (même style que celles des clients), pointe en (0, 0). */
-  bulle(text: string): { c: Phaser.GameObjects.Container; w: number };
+  bulle(text: string): { c: Phaser.GameObjects.Container; w: number; h: number };
+  /** Hauteur où poser la pointe d'une bulle (h : sa hauteur) pour qu'elle reste visible sous la barre du haut. */
+  bulleY(y: number, h: number): number;
   fireworks(x: number, y: number): void;
   /** Où est affiché ce client (pieds), s'il est à l'écran. */
   perso(clientId: number): { x: number; y: number } | null;
@@ -90,7 +92,7 @@ export class SpectacleView {
   private particules = new Set<Phaser.GameObjects.GameObject>();
   private faisceaux: Phaser.GameObjects.Graphics;
   private flaque: Phaser.GameObjects.Image;
-  private bulle: { c: Phaser.GameObjects.Container; until: number; qui: number } | null = null;
+  private bulle: { c: Phaser.GameObjects.Container; until: number; qui: number; h: number } | null = null;
   private cle = '';
   private dernierT = 0;
   private tourIdx = -1;
@@ -163,7 +165,7 @@ export class SpectacleView {
     if (Math.floor(sc.t / tous) === Math.floor(this.dernierT / tous)) return;
     const x = (a.x + b.x) / 2;
     const y = Math.min(a.y, b.y) - 30;
-    const img = this.scene.add.image(x + (Math.random() - 0.5) * 14, y, 'coeur').setDepth(10002);
+    const img = this.scene.add.image(x + (Math.random() - 0.5) * 14, y, 'coeur').setDepth(9995);
     this.particules.add(img);
     this.scene.tweens.add({
       targets: img,
@@ -229,7 +231,7 @@ export class SpectacleView {
     this.bulle?.c.destroy();
     const b = this.h.bulle(text);
     b.c.setDepth(10000);
-    this.bulle = { c: b.c, until: this.scene.time.now + 2600 + text.length * 30, qui: this.artistes.length > 1 ? 1 : 0 };
+    this.bulle = { c: b.c, until: this.scene.time.now + 2600 + text.length * 30, qui: this.artistes.length > 1 ? 1 : 0, h: b.h };
     this.suivreBulle();
   }
 
@@ -242,7 +244,7 @@ export class SpectacleView {
       return;
     }
     // un peu plus haut que pour un client : on voit le tour de magie sous la bulle
-    this.bulle.c.setPosition(Math.round(p.x), Math.round(p.y - 46));
+    this.bulle.c.setPosition(Math.round(p.x), Math.round(this.h.bulleY(p.y - 46, this.bulle.h)));
   }
 
   // ---------- Mise en place ----------
@@ -372,7 +374,8 @@ export class SpectacleView {
     y: number,
     o: { dx?: number; dy?: number; ms?: number; tint?: number; scale?: [number, number]; gravite?: number; vague?: number; rot?: number; depth?: number; fondu?: boolean } = {},
   ): void {
-    const img = this.scene.add.sprite(x, y, 'sp:fx', frame).setDepth(o.depth ?? 10003);
+    // sous les bulles (9995 < 10000) : on lit toujours ce que dit l'artiste
+    const img = this.scene.add.sprite(x, y, 'sp:fx', frame).setDepth(o.depth ?? 9995);
     if (o.tint !== undefined) img.setTint(o.tint);
     const [s0, s1] = o.scale ?? [1, 1];
     img.setScale(s0);
@@ -613,7 +616,7 @@ export class SpectacleView {
               .setFlipX((i - 1) * this.vers(p, 1) < 0)
               .setPosition(x0 + (i - 1) * 34 * e + Math.sin(k * 6 + i) * 2, y0 - 46 * e)
               .setAlpha(1 - clamp((k - 2) / 0.6))
-              .setDepth(10002);
+              .setDepth(9995);
             continue;
           }
           // raté : elles battent des ailes… puis tombent comme des cailloux, et restent sonnées
@@ -708,7 +711,7 @@ export class SpectacleView {
             .setAngle(f < 1 ? k * 720 * (hash(i + 7) - 0.5) : hash(i + 11) * 80 - 40)
             .setScale(0.7)
             .setVisible(l < 10.5)
-            .setDepth(f < 1 ? 10002 : this.profondeur(p, cible.y) + 0.02);
+            .setDepth(f < 1 ? 9995 : this.profondeur(p, cible.y) + 0.02);
         }
         break;
       }

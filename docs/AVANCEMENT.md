@@ -298,7 +298,7 @@ Un commit par lieu. Chiffres de départ : l'équilibrage fin viendra au lot 7.
 - [x] **Billard** plus petit (4 × 3 petites cases au lieu de 6 × 4).
 - [x] La chapelle est remplacée par la **zone de mariage** : pupitre, deux carrés de 4 chaises, allée au milieu où l'on marche (lettre `A` dans `forme`). La cérémonie elle-même reste au lot 5.
 - [x] Sauvegardes : version 16, les objets retirés (et la chapelle) sont remboursés en entier.
-- À revoir avant le lot 5 : RETOUCHES.md prévoit des danseuses de cabaret sur la scène, alors que le créateur juge une danseuse trop difficile à bien dessiner.
+- ~~À revoir avant le lot 5 : danseuses de cabaret~~ → le créateur a demandé au lot 5 des danseuses qui dansent ensemble : faites (voir Lot 5).
 
 ## Lot 4 — Boissons et serveurs
 
@@ -323,3 +323,28 @@ L'ancien bar, la soif des clients et l'icône « soif » n'existent plus.
 - [x] **Rythme** (joueur automatique, 8 parties) : sans les bonus de patience de l'ancien bar et des anciens serveurs, la salle des fêtes passait de 108 à 165 min, et Las Vegas allait plus vite. Compensé comme aux lots 2 et 3 : bail de la ville mafieuse 45 M → **30 M$**, fin du voyage à **4,5 milliards** gagnés à Las Vegas (3 avant). Mesure après : cave 20 min, arrière-salle 90 min, salle des fêtes 126 min, ville mafieuse 138 min, fin du voyage 9 h 09 (8 h 57 avant).
 - À régler au lot 7 : la ville mafieuse a un creux de 71 s sans rien à acheter (52 s avant), et les lieux 3 et 4 restent un peu plus longs qu'avant.
 - Le test du premier achat tolère maintenant 31 s au lieu de 30 (une partie d'essai tombait à 30,05 s).
+
+## Lot 5 — Scènes, spectacles et mariage
+
+L'ancien bouton des spectacles de Las Vegas (mécanique du lieu) n'existe plus : les spectacles se donnent sur une scène à acheter.
+
+| Lieu | Scène (Décoration, une par lieu, dos à un mur) | Prix | Spectacles |
+|---|---|---|---|
+| 3 Salle des fêtes | Estrade (8 × 3 + public devant) | 108 000 $ | 🎤 Johnny Paillettes, chanteur de charme |
+| 4 Ville mafieuse | Scène à rideau rouge (10 × 3) | 1,68 M$ | 🎤 le même chanteur, 🎩 Ploufini (rate une fois sur deux, en commençant par un raté) |
+| 5 Las Vegas | Grande scène (12 × 4) | 48 M$ | 🎸 rock star, 🪄 Ploufini le Magnifique (réussit toujours), 💃 4 danseuses |
+
+- [x] **Lancer** : toucher la scène ou la pastille « Lancer un spectacle ! » (à gauche). Le menu montre pour chaque spectacle le bonus (réussi / raté), la durée ⏱️, le repos 😴 et le cachet (= revenu de 25 à 30 s). Un seul spectacle à la fois ; pendant le spectacle, la pastille montre le temps restant et le bonus.
+- [x] **Bonus** pour tout le casino, seulement pendant le spectacle : chanteur 👥 +60 % ⭐ +0,5 (+3 clients), rock star 👥 +100 % ⭐ +0,5 (+5), magicien ⏳ +60 % (raté : +25 %), grand magicien ⏳ +80 %, danseuses 👥 +140 % (+6). Raté = bonus plus faible, jamais un malus. Tout est réglable dans `src/content/spectacles.json`.
+- [x] **Public** : des clients qui se baladent, puis quelques joueurs (au plus la moitié), viennent regarder devant la scène ; ils gardent leur place et y retournent à la fin. Leur patience ne baisse pas pendant le spectacle.
+- [x] **Animations** (`src/game/spectacle.ts`, images `tools/art/spectacles.ts` → `public/assets/spectacles/`) : entrée et sortie de la troupe, projecteurs (colorés à Las Vegas), bulles de l'artiste. Chanteur : micro, se balade, notes de musique. Rock star : guitare, sauts avec flammes au bord de la scène, solo à genoux. Magicien : lapin du chapeau, colombes, disparition dans la fumée, pluie de cartes (+ lévitation pour le grand magicien) ; ratés : le lapin s'enfuit et il lui court après, les colombes tombent sonnées, il reste noirci et tousse, les cartes s'éparpillent partout. Danseuses : jambes levées ensemble, puis en vague, plumes, salut final. Petits sons pour un tour réussi ou raté.
+- [x] **Mariage (Las Vegas)** : toucher la zone de mariage ou sa pastille → « Marier ! » (grisé avec moins de 2 clients, pendant un spectacle ou si le patron est occupé). Deux clients présents au hasard rejoignent le pupitre, le patron célèbre avec leurs vrais noms (4 questions, 6 « oui », 4 conclusions dans `spectacles.json`), confettis, cœurs, feux d'artifice, puis 💰 +30 % 👥 +30 % pendant 1 min. Les invités se tiennent autour. Les mariés reprennent leur apparence à la fin. Un marié qui devait partir reste jusqu'au bout ; si l'un disparaît, le mariage est annulé (rien de bloqué). Repos : 2 min.
+- [x] **Habits de mariage** (`src/game/habits.ts`) : robe + voile + couronne de fleurs, ou costume + nœud papillon + rose, dessinés par-dessus n'importe quelle image de client (composée ou importée) à partir de sa silhouette. Vérifié sur les 45 clients et sur une image importée. Réglage si besoin dans l'atelier : « Hauteur du cou » (enregistré dans `npc.json` → `mariage.cou`), avec aperçu.
+- [x] **Verrous** : pendant un spectacle ou un mariage, ni la scène ni la zone de mariage ne se déplacent ou ne se vendent ; pas de mariage pendant un spectacle ni l'inverse.
+- [x] **Fermer le jeu ou déménager** en plein spectacle ou mariage : au retour, plus rien en cours, aucun bonus restant, public et mariés libérés, le patron peut bouger.
+- [x] **Sauvegardes** : version 19. Ancien spectacle en cours (Las Vegas) et son bonus retirés ; aucun objet supprimé, donc rien à rembourser. Message d'annonce dans les lieux 3 à 5.
+- [x] Aucune carte ni aucun trait n'était lié à l'ancien système de spectacles : rien retiré de ce côté.
+- [x] **Menu de test** (🧪, adresse avec `?test=1`) → section « Scène » : « Poser la scène (gratuit) », un bouton par spectacle (lance tout de suite, sans attendre le repos ni payer), « Mariage tout de suite ».
+- [x] **Vérifié** (`tests/lot5.test.ts`, 25 tests) : chaque scène tient dans la salle de départ et dans chaque espace achetable sans couper le passage ; bonus pendant / fin ; 20 min de spectacles sans spectateur coincé ; raté une fois sur deux ; verrous ; sauvegarde, déménagement et ancienne sauvegarde ; mariage complet, annulé, sans mariés, fermé en cours. Navigateur (PC + téléphone) : captures `*-40` à `*-47`, scène tournée `*-43`, habits `atelier-2b-habits-mariage.png`.
+- [x] **Rythme** (`npm run balance -- --rapide`, 4 parties) : cave 23 min, arrière-salle 90, salle des fêtes 117, ville mafieuse 126 (creux max 57 s), arrivée à Las Vegas 6 h 01, fin du voyage 8 h 57 (9 h 09 au lot 4). Rien à compenser.
+- Le joueur automatique achète la scène et lance des spectacles ; il ne célèbre pas de mariages.

@@ -55,6 +55,8 @@ interface CharView {
   y: number;
   bubble: Phaser.GameObjects.Container | null;
   bubbleW: number;
+  /** Hauteur de la bulle (pointe comprise), pour qu'elle ne passe pas sous la barre du haut. */
+  bubbleH?: number;
   bubbleUntil: number;
   phase: number;
   cropped: boolean;
@@ -222,6 +224,7 @@ export class RoomScene extends Phaser.Scene {
         return { L: this.ox + b.x * S, T: this.oy + b.y * S, W: b.w * S, H: b.h * S, rot: e.rot, depth: v.sprite.depth };
       },
       bulle: (text) => this.buildBubble(text, false),
+      bulleY: (y, h) => this.bulleY(y, h),
       fireworks: (x, y) => this.fireworks(x, y),
       perso: (id) => {
         const v = this.chars.get(`c${id}`);
@@ -1029,7 +1032,7 @@ export class RoomScene extends Phaser.Scene {
       if (this.time.now > v.bubbleUntil) {
         v.bubble.destroy();
         v.bubble = null;
-      } else v.bubble.setPosition(Math.round(w.x), Math.round(feetY - lift - 34));
+      } else v.bubble.setPosition(Math.round(w.x), Math.round(this.bulleY(feetY - lift - 34, v.bubbleH ?? 0)));
     }
   }
 
@@ -1190,7 +1193,7 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** Une bulle de dialogue, pointe en (0, 0). */
-  private buildBubble(text: string, angry: boolean): { c: Phaser.GameObjects.Container; w: number } {
+  private buildBubble(text: string, angry: boolean): { c: Phaser.GameObjects.Container; w: number; h: number } {
     const k = this.cssToWorld;
     const label = this.add
       .text(0, 0, text, {
@@ -1212,7 +1215,7 @@ export class RoomScene extends Phaser.Scene {
     g.strokeRoundedRect(-bw / 2, -bh - 5 * k, bw, bh, 6 * k);
     g.fillTriangle(-4 * k, -5.5 * k, 4 * k, -5.5 * k, 0, 0);
     label.setPosition(0, -5 * k - pad);
-    return { c: this.add.container(0, 0, [g, label]).setDepth(10000), w: bw };
+    return { c: this.add.container(0, 0, [g, label]).setDepth(10000), w: bw, h: bh + 5 * k };
   }
 
   private showBubble(v: CharView, text: string, angry: boolean): void {
@@ -1244,6 +1247,7 @@ export class RoomScene extends Phaser.Scene {
     }
     v.bubble?.destroy();
     v.bubbleW = bw;
+    v.bubbleH = bh + 5 * k;
     const g = this.add.graphics();
     g.fillStyle(angry ? 0xffe0e0 : 0xfffbea, 1);
     g.lineStyle(Math.max(1, 2 * k), angry ? 0xc0303a : 0x1a1020, 1);
@@ -1253,6 +1257,12 @@ export class RoomScene extends Phaser.Scene {
     label.setPosition(0, -5 * k - pad);
     v.bubble = this.add.container(0, 0, [g, label]).setDepth(10000);
     v.bubbleUntil = this.time.now + 2600 + text.length * 30;
+  }
+
+  /** Pointe d'une bulle : au-dessus de la tête, mais jamais cachée sous la barre du haut de l'écran (téléphone). */
+  private bulleY(y: number, h: number): number {
+    const haut = this.cameras.main.worldView.y + 72 * this.cssToWorld;
+    return Math.max(y, haut + h);
   }
 
   private floatText(text: string, x: number, y: number, color: string): void {
