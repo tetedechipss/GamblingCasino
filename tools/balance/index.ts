@@ -153,14 +153,14 @@ if (ETUDE_CARTES) {
   }
   lignes.sort((a, b) => b.effet - a.effet);
   console.log(`\nCARTES — argent gagné en 15 min avec la carte dès le départ, comparé à sans carte (${GRAINES.length} parties chacune)\n`);
-  const nonMesurable = new Set(['sieste-rentable']);
+  const nonMesurable = new Set(['sieste-rentable', 'verre-de-bienvenue', 'serveurs-a-rollers']);
   // une légendaire doit être forte : le seuil « trop forte » dépend de la rareté
   const TROP_FORTE = { commun: 0.5, rare: 0.8, epique: 1.1, legendaire: 1.5 } as const;
   const RARETE = { commun: 'commune', rare: 'rare', epique: 'épique', legendaire: 'légendaire' } as const;
   for (const l of lignes) {
     const pct = `${l.effet >= 0 ? '+' : ''}${Math.round(l.effet * 100)} %`;
     const rarete = c.cartes[l.id]!.rarete;
-    const note = nonMesurable.has(l.id)
+    const note = nonMesurable.has(c.cartes[l.id]!.serie)
       ? '(hors ligne : non mesurable ici)'
       : l.effet > TROP_FORTE[rarete]
         ? `⚠ trop forte pour une carte ${RARETE[rarete]} ?`

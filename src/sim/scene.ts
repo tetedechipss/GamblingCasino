@@ -5,6 +5,7 @@
 import { addEffet, applyActions, revenuRef } from './mecaniques.ts';
 import { equipmentCenter, goToScene, layoutOf, leaveScene, pathTo, reachMap, STANDING } from './game.ts';
 import { cellCenter, publicCells, rotateCell } from './grid.ts';
+import { modsOf, type Mods } from './mods.ts';
 import { pick, random } from './rng.ts';
 import type { Cell, Client, Content, Effet, GameState, PlacedEquipment, SceneEnCours, SimEvent, SpectacleDef, TourDef } from './types.ts';
 
@@ -58,7 +59,17 @@ export function texteEffets(c: Content, effets: readonly Effet[]): string {
 
 /** Cachet de l'artiste : le revenu de tant de secondes (jamais ridicule en début de lieu). */
 export function prixSpectacle(s: GameState, c: Content, sp: SpectacleDef): number {
-  return Math.round(revenuRef(s, c) * sp.prixSecondes);
+  return Math.round(revenuRef(s, c) * sp.prixSecondes * modsOf(s, c).spectaclePrix);
+}
+
+/** Durée d'un spectacle, cartes comprises (secondes). */
+export function dureeSpectacle(s: GameState, c: Content, sp: SpectacleDef): number {
+  return sp.duree * modsOf(s, c).spectacleDuree;
+}
+
+/** Repos de la troupe après un spectacle, cartes comprises (secondes). */
+export function reposSpectacle(s: GameState, c: Content, sp: SpectacleDef): number {
+  return sp.repos * modsOf(s, c).spectacleRepos;
 }
 
 /** Cette fois-ci, le numéro rate-t-il ? Toujours pour le débutant ; sinon une fois sur deux, en commençant par un raté (sans hasard). */
@@ -72,9 +83,24 @@ function patronOccupe(s: GameState): boolean {
   return s.patronEscorte != null || !!s.patronCourse || !!s.patronJackpot || !!s.patronKO;
 }
 
-/** Bonus de ce spectacle (réussi ou raté). */
-export function bonusSpectacle(sp: SpectacleDef, rate: boolean): { effets: Effet[]; actions?: SpectacleDef['actions'] } {
-  return rate && sp.rate ? sp.rate : sp;
+/** Force des bonus d'un spectacle : l'écart à 1 (ou à 0 pour les étoiles) est multiplié par `force` (cartes). */
+export function renforcer(effets: readonly Effet[], force: number): Effet[] {
+  if (force === 1) return [...effets];
+  return effets.map((e) => {
+    if (e.code === 'qualite') return { ...e, plus: e.plus * force };
+    if (e.code === 'arrivees' || e.code === 'patience' || e.code === 'generosite') return { ...e, mult: 1 + (e.mult - 1) * force };
+    return e;
+  });
+}
+
+/**
+ * Bonus de ce spectacle (réussi ou raté), avec les cartes : « Projecteurs d'or » le renforce,
+ * « Public bon enfant » donne le bonus complet même quand le tour rate.
+ */
+export function bonusSpectacle(sp: SpectacleDef, rate: boolean, m?: Mods): { effets: Effet[]; actions?: SpectacleDef['actions'] } {
+  const raye = rate && sp.rate && !m?.spectacleReussi;
+  const b = raye ? sp.rate! : sp;
+  return { effets: renforcer(b.effets, m?.spectacleBonus ?? 1), actions: b.actions };
 }
 
 /** Peut-on lancer un spectacle maintenant ? null = oui, sinon la raison. */
@@ -102,7 +128,7 @@ export function lancerSpectacle(s: GameState, c: Content, id: string, ev: SimEve
   const rate = rateCetteFois(s, sp);
   const numero = s.sceneCompte[sp.id] ?? 0;
   s.sceneCompte = { ...s.sceneCompte, [sp.id]: numero + 1 };
-  s.scene = { type: 'spectacle', id: sp.id, uid: e.uid, t: 0, duree: sp.duree, rate, numero, etape: 'arrivee', depuis: 0 };
+  s.scene = { type: 'spectacle', id: sp.id, uid: e.uid, t: 0, duree: dureeSpectacle(s, c, sp), rate, numero, etape: 'arrivee', depuis: 0 };
   s.stats.spectacles++;
   // le patron court se mettre au premier rang (le joueur ne le dirige plus jusqu'au début du spectacle)
   const devant = placesPublic(s, c, e)[0];
@@ -128,8 +154,8 @@ function commencerSpectacle(s: GameState, c: Content, sc: SceneEnCours, sp: Spec
     const fin = k.path[k.path.length - 1]!;
     s.player = cellCenter(fin);
   }
-  const b = bonusSpectacle(sp, sc.rate);
-  addEffet(s, { base: 'scene', nom: sp.nom, icone: sp.icone, effets: b.effets, duree: sp.duree, bon: true });
+  const b = bonusSpectacle(sp, sc.rate, modsOf(s, c));
+  addEffet(s, { base: 'scene', nom: sp.nom, icone: sp.icone, effets: b.effets, duree: sc.duree, bon: true });
   applyActions(s, c, b.actions, ev, sp.nom);
   ev.push({ type: 'scene', quoi: 'debut', texte: `${sp.icone} ${sp.nom} : que le spectacle commence !`, uid: e.uid });
 }
@@ -190,12 +216,13 @@ function finSpectacle(s: GameState, c: Content, ev: SimEvent[]): void {
   libererPublic(s, c);
   delete s.patronSpectacle;
   s.effets = s.effets.filter((q) => !q.id.startsWith('scene#'));
-  s.repos.spectacle = sp?.repos ?? 0;
+  const repos = sp ? reposSpectacle(s, c, sp) : 0;
+  s.repos.spectacle = repos;
   s.scene = null;
   ev.push({
     type: 'scene',
     quoi: 'fin',
-    texte: sp ? `${sp.icone} Fin du spectacle ! La troupe se repose ${Math.ceil(sp.repos)} s.` : 'Fin du spectacle !',
+    texte: sp ? `${sp.icone} Fin du spectacle ! La troupe se repose ${Math.ceil(repos)} s.` : 'Fin du spectacle !',
     uid: sc.uid,
   });
 }

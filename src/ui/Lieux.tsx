@@ -5,7 +5,8 @@ import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
 import { demandeDef } from '../sim/mecaniques.ts';
-import { bonusSpectacle, lieuAScene, mariageBloque, mariables, prixSpectacle, rateCetteFois, sceneOf, spectacleBloque, spectaclesDispo, texteEffets, zoneMariageOf } from '../sim/scene.ts';
+import { modsOf } from '../sim/mods.ts';
+import { bonusSpectacle, dureeSpectacle, lieuAScene, mariageBloque, mariables, prixSpectacle, rateCetteFois, reposSpectacle, sceneOf, spectacleBloque, spectaclesDispo, texteEffets, zoneMariageOf } from '../sim/scene.ts';
 import { useStore } from './hooks.ts';
 
 /** 75 → « 1:15 ». */
@@ -79,11 +80,11 @@ function SceneChip({ session }: { session: Session }) {
     etat = 'actif';
     chip = (
       <>
-        {sp.icone} Spectacle : {mmss(sc.duree - sc.t)} · {texteEffets(c, bonusSpectacle(sp, sc.rate).effets)}
+        {sp.icone} Spectacle : {mmss(sc.duree - sc.t)} · {texteEffets(c, bonusSpectacle(sp, sc.rate, modsOf(s, c)).effets)}
       </>
     );
   } else if (s.repos.spectacle > 0) {
-    const max = Math.max(1, ...spectaclesDispo(s, c).map((q) => q.repos));
+    const max = Math.max(1, ...spectaclesDispo(s, c).map((q) => reposSpectacle(s, c, q)));
     k = 1 - s.repos.spectacle / max;
     chip = <>🎤 Prochain spectacle dans {mmss(s.repos.spectacle)}</>;
   } else if (sc?.type === 'mariage') {
@@ -202,7 +203,7 @@ export function ScenePanel({ session }: { session: Session }) {
               <div class="meca-bar">
                 <span style={{ width: `${Math.round((1 - sc.t / sc.duree) * 100)}%` }} />
               </div>
-              <div class="scene-encours-bonus">Bonus pour tout le casino : {texteEffets(c, bonusSpectacle(enCours, sc.rate).effets)}</div>
+              <div class="scene-encours-bonus">Bonus pour tout le casino : {texteEffets(c, bonusSpectacle(enCours, sc.rate, modsOf(s, c)).effets)}</div>
             </div>
           )}
           {scene && bloque && !enCours && <p class="hint warn">{bloque}.</p>}
@@ -218,22 +219,22 @@ export function ScenePanel({ session }: { session: Session }) {
                   <p class="stats">
                     {sp.rateTout ? (
                       <>
-                        Bonus : {texteEffets(c, sp.effets)}
+                        Bonus : {texteEffets(c, bonusSpectacle(sp, false, modsOf(s, c)).effets)}
                         <br />
                         Il rate tous ses tours… et le public adore !
                       </>
                     ) : sp.rate ? (
                       <>
-                        Réussi : {texteEffets(c, sp.effets)} · Raté : {texteEffets(c, sp.rate.effets)}
+                        Réussi : {texteEffets(c, bonusSpectacle(sp, false, modsOf(s, c)).effets)} · Raté : {texteEffets(c, bonusSpectacle(sp, true, modsOf(s, c)).effets)}
                         <br />
                         {rateCetteFois(s, sp) ? 'Cette fois-ci… il va rater ! (une fois sur deux)' : 'Cette fois-ci, il va réussir !'}
                       </>
                     ) : (
-                      <>Bonus : {texteEffets(c, sp.effets)}</>
+                      <>Bonus : {texteEffets(c, bonusSpectacle(sp, false, modsOf(s, c)).effets)}</>
                     )}
                   </p>
                   <p class="stats">
-                    ⏱️ Dure {mmss(sp.duree)} · 😴 Repos ensuite {mmss(sp.repos)}
+                    ⏱️ Dure {mmss(dureeSpectacle(s, c, sp))} · 😴 Repos ensuite {mmss(reposSpectacle(s, c, sp))}
                   </p>
                 </div>
                 <button

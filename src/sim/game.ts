@@ -32,7 +32,7 @@ import { updateDemandes, updateEffets, updateMecanique, newMecaState, onClientCo
 import { updateScene } from './scene.ts';
 import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, ServiceDef, TenueDef, VenueDef, ZoneDef, Verre } from './types.ts';
 
-export const STATE_VERSION = 21;
+export const STATE_VERSION = 22;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
@@ -233,8 +233,8 @@ function cached(s: GameState, c: Content): Cached {
     b = {
       sig,
       map: layoutBonuses(c, s.equipment, mult),
-      quality: computeQuality(c, venueOf(s, c), s.equipment, { decoMult: mult, bonus: m.qualite, maxBonus: m.qualite }),
-      attract: 1 + decoTotals(c, s.equipment, mult).attractivite,
+      quality: computeQuality(c, venueOf(s, c), s.equipment, { decoMult: mult, barMult: m.bar, bonus: m.qualite, maxBonus: m.qualite }),
+      attract: 1 + decoTotals(c, s.equipment, mult, m.bar).attractivite,
       count,
       touching: near,
       reach,
@@ -341,13 +341,22 @@ export function staffMax(s: GameState, c: Content, def: StaffDef): number {
 export function staffWorkSpeed(s: GameState, c: Content, id: string): number {
   const def = c.staff[id];
   if (!def) return 1;
-  return (1 + def.bonusVitesseParNiveau * (staffLevel(s, id) - 1)) * modsOf(s, c).vitesseEmployes;
+  const m = modsOf(s, c);
+  return (1 + def.bonusVitesseParNiveau * (staffLevel(s, id) - 1)) * m.vitesseEmployes * (def.tache === 'servir' ? m.vitesseServeurs : 1);
+}
+
+/** Ce que gagne vraiment un client servi, cartes comprises (c'est ce que montre la fiche d'embauche du serveur). */
+export function serviceEffectif(s: GameState, c: Content, def: StaffDef): ServiceDef | undefined {
+  if (!def.service) return undefined;
+  const m = modsOf(s, c);
+  return { ...def.service, patience: def.service.patience + m.servicePatience + m.verrePatience, plateau: def.service.plateau + m.plateau };
 }
 
 export function staffSpeed(s: GameState, c: Content, id: string): number {
   const def = c.staff[id];
   if (!def) return WALK;
-  return WALK * def.vitesse * (1 + def.bonusVitesseParNiveau * (staffLevel(s, id) - 1)) * modsOf(s, c).vitesseEmployes;
+  const m = modsOf(s, c);
+  return WALK * def.vitesse * (1 + def.bonusVitesseParNiveau * (staffLevel(s, id) - 1)) * m.vitesseEmployes * (def.tache === 'servir' ? m.vitesseServeurs : 1);
 }
 
 export function staffUpgradePrice(s: GameState, c: Content, id: string): number {
@@ -1633,6 +1642,7 @@ function updateDrinker(s: GameState, c: Content, cl: Client, dt: number, ev: Sim
   k.reste -= dt;
   if (k.reste > 0) return;
   cl.verre = { type: pick(s, def.boisson.verres) ?? 'whisky', reste: c.regles.boisson.verre };
+  cl.patience += (c.npcs[cl.npcId]?.patience ?? 0) * modsOf(s, c).verrePatience; // carte « Verre de bienvenue »
   s.stats.boissons++;
   ev.push({ type: 'servi', clientId: cl.id, by: 'client' });
   backToSeat(s, c, cl);
@@ -2301,7 +2311,7 @@ export function servir(s: GameState, c: Content, cl: Client, service: ServiceDef
   if (cl.servi || cl.triche) return;
   const npc = c.npcs[cl.npcId];
   cl.servi = true;
-  cl.patience += (npc?.patience ?? 0) * service.patience;
+  cl.patience += (npc?.patience ?? 0) * service.patience; // service : déjà avec les cartes (serviceEffectif)
   // Chance d'un gros gain p, tirée à l'arrivée ; s'il n'a pas été tiré, un second tirage porte le total à p + bonus.
   const p = npc?.grosseMise ?? 0;
   if (p > 0 && p < 1 && cl.miseDans === undefined && random(s) < service.grosGains / (1 - p)) {
@@ -2320,7 +2330,7 @@ export function servir(s: GameState, c: Content, cl: Client, service: ServiceDef
 /** Remplir son plateau au bar, le porter aux joueurs les plus proches, revenir. Sans bar, il attend. */
 function updateWaiter(s: GameState, c: Content, m: StaffMember, dt: number, ev: SimEvent[]): void {
   const def = c.staff[m.id];
-  const service = def?.service;
+  const service = def && serviceEffectif(s, c, def);
   const bar = barAServeurs(s, c);
   const boisson = bar && c.equipment[bar.defId]?.boisson;
   if (!def || !service || !bar || !boisson) {

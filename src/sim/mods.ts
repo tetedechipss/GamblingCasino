@@ -56,6 +56,21 @@ export interface Mods {
   sansTricheur: boolean;
   /** Pourboires des clients. */
   pourboires: number;
+  /** Part de patience de départ gagnée par un client qui reçoit un verre. */
+  verrePatience: number;
+  /** Multiplicateur des effets (👥, ⭐) des bars. */
+  bar: number;
+  /** Verres en plus sur le plateau d'un serveur. */
+  plateau: number;
+  vitesseServeurs: number;
+  /** Part de patience de départ en plus quand un serveur sert un client. */
+  servicePatience: number;
+  spectaclePrix: number;
+  spectacleRepos: number;
+  spectacleBonus: number;
+  spectacleDuree: number;
+  /** Un tour raté donne le bonus complet. */
+  spectacleReussi: boolean;
 }
 
 export function emptyMods(): Mods {
@@ -90,6 +105,16 @@ export function emptyMods(): Mods {
     chance: 1,
     sansTricheur: false,
     pourboires: 1,
+    verrePatience: 0,
+    bar: 1,
+    plateau: 0,
+    vitesseServeurs: 1,
+    servicePatience: 0,
+    spectaclePrix: 1,
+    spectacleRepos: 1,
+    spectacleBonus: 1,
+    spectacleDuree: 1,
+    spectacleReussi: false,
   };
 }
 
@@ -129,7 +154,7 @@ export function applyEffet(m: Mods, e: Effet, source: string, n = 1): void {
         m.generosite *= e.mult;
         break;
       case 'bouche-a-oreille':
-        m.boucheAOreille = 1 - (1 - m.boucheAOreille) * (1 - e.chance);
+        m.boucheAOreille = Math.min(1, m.boucheAOreille + e.chance);
         break;
       case 'debout':
         m.debout = Math.max(m.debout, e.part);
@@ -188,6 +213,36 @@ export function applyEffet(m: Mods, e: Effet, source: string, n = 1): void {
       case 'pourboires':
         m.pourboires *= e.mult;
         break;
+      case 'verre-patience':
+        m.verrePatience += e.plus;
+        break;
+      case 'bar':
+        m.bar *= e.mult;
+        break;
+      case 'plateau':
+        m.plateau += e.plus;
+        break;
+      case 'vitesse-serveurs':
+        m.vitesseServeurs *= e.mult;
+        break;
+      case 'service-patience':
+        m.servicePatience += e.plus;
+        break;
+      case 'spectacle-prix':
+        m.spectaclePrix *= e.mult;
+        break;
+      case 'spectacle-repos':
+        m.spectacleRepos *= e.mult;
+        break;
+      case 'spectacle-bonus':
+        m.spectacleBonus *= e.mult;
+        break;
+      case 'spectacle-duree':
+        m.spectacleDuree *= e.mult;
+        break;
+      case 'spectacle-reussi':
+        m.spectacleReussi = true;
+        break;
     }
 }
 
@@ -223,7 +278,46 @@ export const CODES_EFFETS = [
   'chance',
   'sans-tricheur',
   'pourboires',
+  'verre-patience',
+  'bar',
+  'plateau',
+  'vitesse-serveurs',
+  'service-patience',
+  'spectacle-prix',
+  'spectacle-repos',
+  'spectacle-bonus',
+  'spectacle-duree',
+  'spectacle-reussi',
 ] as const;
+
+/**
+ * Les versions d'une même carte qu'on possède s'additionnent : « Tables +10 % » et « Tables +20 % » donnent +30 %
+ * (et non ×1,32). Les multiplicateurs de même nature d'UNE série sont donc fusionnés en additionnant leur écart à 1 ;
+ * les autres nombres (secondes, places, étoiles…) s'additionnent déjà dans applyEffet.
+ */
+export function fusionEffets(effets: readonly Effet[]): Effet[] {
+  const out: Effet[] = [];
+  const index = new Map<string, number>();
+  for (const e of effets) {
+    const champ = 'mult' in e ? 'mult' : 'parVoisin' in e ? 'parVoisin' : null;
+    if (!champ) {
+      out.push(e);
+      continue;
+    }
+    const { [champ]: valeur, ...reste } = e as unknown as Record<string, number | string>;
+    const cle = JSON.stringify(reste);
+    const base = champ === 'mult' ? 1 : 0;
+    const i = index.get(cle);
+    if (i === undefined) {
+      index.set(cle, out.length);
+      out.push({ ...e });
+    } else {
+      const deja = out[i] as unknown as Record<string, number>;
+      deja[champ] = deja[champ]! + ((valeur as number) - base);
+    }
+  }
+  return out;
+}
 
 // ---------- Effets actifs d'une partie ----------
 
@@ -284,7 +378,13 @@ export function modsOf(s: GameState, c: Content): Mods {
   const memo = memoOf(s);
   if (memo.mods) return memo.mods;
   const m = emptyMods();
-  for (const id of s.cartes) for (const e of c.cartes[id]?.effets ?? []) applyEffet(m, e, `carte:${id}`);
+  // les cartes : les versions d'une même série s'additionnent (voir fusionEffets)
+  const parSerie = new Map<string, Effet[]>();
+  for (const id of s.cartes) {
+    const k = c.cartes[id];
+    if (k) parSerie.set(k.serie, [...(parSerie.get(k.serie) ?? []), ...k.effets]);
+  }
+  for (const [serie, effets] of parSerie) fusionEffets(effets).forEach((e, i) => applyEffet(m, e, `carte:${serie}:${i}`));
   for (const id of s.meta.traits) for (const e of c.traits[id]?.effets ?? []) applyEffet(m, e, `trait:${id}`);
   for (const [id, n] of Object.entries(s.meta.arbre)) for (const e of c.arbre[id]?.effets ?? []) applyEffet(m, e, `arbre:${id}`, n);
   for (const t of s.effets ?? []) for (const e of t.effets) applyEffet(m, e, `temp:${t.id}`);

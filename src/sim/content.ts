@@ -1,7 +1,7 @@
 // Assemble et vérifie le contenu du jeu à partir des fichiers de données.
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
 import { CODES_EFFETS } from './mods.ts';
-import type { CarteDef, ComportementDef, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
+import type { CarteDef, ComportementDef, SerieCarteDef, RareteCarte, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -68,6 +68,46 @@ function mergeRegles(raw: unknown): Regles {
       out[k] = isObj(v) ? { ...(out[k] ?? {}), ...v } : (v as Record<string, unknown>);
     }
   return out as unknown as Regles;
+}
+
+export const RARETES_CARTES: readonly RareteCarte[] = ['commun', 'rare', 'epique', 'legendaire'];
+
+/**
+ * Cartes de cards.json : chaque série (une carte et ses versions) devient une carte par rareté, d'id « serie:rarete ».
+ * Une série qui n'a qu'une version est une carte « unique » (qui change les règles).
+ */
+export function cartesOf(raw: unknown, warnings: string[] = []): Record<string, CarteDef> {
+  if (!Array.isArray(raw)) throw new Error('Le fichier cards.json doit contenir une liste.');
+  const out: Record<string, CarteDef> = {};
+  for (const s of raw as SerieCarteDef[]) {
+    const what = `cards.json, « ${s?.id} »`;
+    if (!s || typeof s.id !== 'string' || !isObj(s.versions)) {
+      warnings.push(`${what} : il faut un id et des versions.`);
+      continue;
+    }
+    const raretes = RARETES_CARTES.filter((r) => s.versions[r]);
+    if (!raretes.length) warnings.push(`${what} : aucune version (commun, rare, epique, legendaire).`);
+    if (raretes.length !== 1 && raretes.length !== 4) warnings.push(`${what} : une carte a soit 4 versions, soit une seule (carte unique).`);
+    for (const r of raretes) {
+      const v = s.versions[r]!;
+      const id = `${s.id}:${r}`;
+      out[id] = {
+        id,
+        serie: s.id,
+        nom: s.nom,
+        famille: s.famille,
+        rarete: r,
+        unique: raretes.length === 1,
+        effet: v.effet,
+        description: s.description,
+        effets: v.effets ?? [],
+        illustration: s.illustration ?? '',
+        lieuMin: s.lieuMin ?? 1,
+        ...(s.actif === false ? { actif: false } : {}),
+      };
+    }
+  }
+  return out;
 }
 
 /** Tenues de patron.json, triées par salle. */
@@ -313,7 +353,7 @@ export function buildContent(raw: RawContent): Content {
       ...(raw.texts as Partial<Texts>),
     } as Texts,
     regles: mergeRegles(raw.regles),
-    cartes: byId<CarteDef>(raw.cartes ?? [], 'cards.json'),
+    cartes: cartesOf(raw.cartes ?? [], warnings),
     traits: byId<TraitDef>(raw.traits ?? [], 'traits.json'),
     arbre: byId<NoeudDef>(raw.arbre ?? [], 'reputation.json'),
     tenues: tenuesOf(raw.patron),

@@ -275,7 +275,7 @@ function Shop({ session }: { session: Session }) {
               {d.categorie === 'deco' ? (
                 <>
                   <div class="stat-row">
-                    {decoStats(d, mult).map((e) => (
+                    {decoStats(d, mult, G.mods(s, c).bar).map((e) => (
                       <Stat key={e.stat} c={c} id={e.stat} bon={e.bon}>
                         {e.valeur}
                       </Stat>
@@ -450,7 +450,7 @@ function Staff({ session }: { session: Session }) {
                 <>
                   {/* les chiffres viennent de staff.json, les mêmes que ceux appliqués par la simulation */}
                   <p class="stats gain" data-testid="bonus-serveur">
-                    Client servi : {c.statistiques.patience.emoji}{' '}+{Math.round(d.service.patience * 100)}{' '}%, gros gains{' '}+
+                    Client servi : {c.statistiques.patience.emoji}{' '}+{Math.round(G.serviceEffectif(s, c, d)!.patience * 100)}{' '}%, gros gains{' '}+
                     {Math.round(d.service.grosGains * 100)}{' '}%
                   </p>
                   <p class="stats dim">Gros gains : seulement pour les clients qui en font parfois.</p>
@@ -585,8 +585,8 @@ function Collection({ session }: { session: Session }) {
   );
 }
 
-const FAMILLE: Record<FamilleCarte, string> = { machines: '🎰 Machines', tables: '🃏 Tables', foule: '👥 Foule', luxe: '💎 Luxe', patron: '😎 Patron' };
-const FAMILLE_ICONE: Record<FamilleCarte, string> = { machines: '🎰', tables: '🃏', foule: '👥', luxe: '💎', patron: '😎' };
+const FAMILLE: Record<FamilleCarte, string> = { machines: '🎰 Machines', tables: '🃏 Tables', foule: '👥 Foule', luxe: '💎 Luxe', patron: '😎 Patron', bar: '🍸 Bars et serveurs', scene: '🎭 Scènes et spectacles' };
+const FAMILLE_ICONE: Record<FamilleCarte, string> = { machines: '🎰', tables: '🃏', foule: '👥', luxe: '💎', patron: '😎', bar: '🍸', scene: '🎭' };
 const RARETE_LETTRE: Record<RareteCarte, string> = { commun: 'C', rare: 'R', epique: 'É', legendaire: 'L' };
 
 /** Carte bonus au format carte de poker : lettre de rareté et symbole de la famille dans deux coins. */
@@ -1069,7 +1069,7 @@ function BuildBar({ session }: { session: Session }) {
               : b.movingUid === null
                 ? formatMoney(price)
                 : def.categorie === 'deco'
-                  ? decoStats(def, G.decoMult(s, c))
+                  ? decoStats(def, G.decoMult(s, c), G.mods(s, c).bar)
                       .map((e) => `${c.statistiques[e.stat].emoji} ${e.valeur}`)
                       .join(' · ')
                   : G.layoutBonus(s, c, b.movingUid).labels.map((l) => l.texte).join(' · ') || 'Fais-le glisser, puis Poser (gratuit)'}

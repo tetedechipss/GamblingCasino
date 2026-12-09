@@ -40,7 +40,7 @@ describe('gains hors ligne', () => {
   it('carte « Sieste rentable » et arbre « Rentier »', () => {
     const s = newGame();
     s.stats.ramassageCaissiers = 10;
-    s.cartes = ['sieste-rentable'];
+    s.cartes = ['sieste-rentable:epique'];
     expect(absenceGain(s, c, H).gain).toBe(Math.floor(10 * 0.5 * 1.5 * H));
     s.cartes = [];
     s.meta.arbre = { rentier: 1 };

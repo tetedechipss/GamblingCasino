@@ -13,9 +13,12 @@ export function rarityWeight(s: GameState, c: Content, r: RareteCarte): number {
   return w * Math.pow(modsOf(s, c).chance, puissance);
 }
 
-/** Tire `n` éléments différents selon le poids de leur rareté. */
-export function drawWeighted<T extends { rarete?: RareteCarte }>(s: GameState, c: Content, pool: T[], n: number): T[] {
-  const left = [...pool];
+/**
+ * Tire `n` éléments différents selon le poids de leur rareté.
+ * `groupe` : deux éléments du même groupe ne sortent jamais ensemble (les versions d'une même carte).
+ */
+export function drawWeighted<T extends { rarete?: RareteCarte }>(s: GameState, c: Content, pool: T[], n: number, groupe?: (t: T) => string): T[] {
+  let left = [...pool];
   const out: T[] = [];
   while (out.length < n && left.length) {
     const w = (k: T) => rarityWeight(s, c, k.rarete ?? 'commun');
@@ -26,8 +29,10 @@ export function drawWeighted<T extends { rarete?: RareteCarte }>(s: GameState, c
       r -= w(left[i]!);
       if (r < 0) break;
     }
-    out.push(left[i]!);
-    left.splice(i, 1);
+    const tire = left[i]!;
+    out.push(tire);
+    const g = groupe?.(tire);
+    left = g === undefined ? left.filter((_, j) => j !== i) : left.filter((k) => groupe!(k) !== g);
   }
   return out;
 }
@@ -40,14 +45,24 @@ export function rarityChance(s: GameState, c: Content, r: RareteCarte): number {
   return total > 0 ? mine / total : 0;
 }
 
-/** Cartes encore possibles (pas déjà prises, pas réservées pour plus tard). */
-export function cardPool(s: GameState, c: Content): CarteDef[] {
-  return Object.values(c.cartes).filter((k) => k.actif !== false && !s.cartes.includes(k.id));
+/** Numéro (1 à 5) du lieu où l'on joue. */
+function numeroLieu(s: GameState, c: Content): number {
+  return c.venues[s.venueId]?.numero ?? 1;
 }
 
-/** Tire `n` cartes différentes, selon les chances de chaque rareté. */
+/**
+ * Cartes qu'on peut encore proposer : pas déjà prises, pas réservées pour plus tard, et qui servent dans ce lieu
+ * (les cartes de serveurs ou de spectacles ne sortent pas là où il n'y a ni serveurs ni scène : `lieuMin`).
+ * Une version déjà prise ne revient pas, mais les autres versions de la même carte restent possibles.
+ */
+export function cardPool(s: GameState, c: Content): CarteDef[] {
+  const salle = numeroLieu(s, c);
+  return Object.values(c.cartes).filter((k) => k.actif !== false && k.lieuMin <= salle && !s.cartes.includes(k.id));
+}
+
+/** Tire `n` cartes différentes (jamais deux versions de la même carte), selon les chances de chaque rareté. */
 export function drawCards(s: GameState, c: Content, n: number): string[] {
-  return drawWeighted(s, c, cardPool(s, c), n).map((k) => k.id);
+  return drawWeighted(s, c, cardPool(s, c), n, (k) => k.serie).map((k) => k.id);
 }
 
 /** Nombre de cartes proposées à chaque choix. */

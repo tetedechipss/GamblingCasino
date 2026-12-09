@@ -436,12 +436,32 @@ export type Effet =
   /** Plus aucun tricheur n'entre. */
   | { code: 'sans-tricheur' }
   /** Pourboires et gros gains des clients (×mult). */
-  | { code: 'pourboires'; mult: number };
+  | { code: 'pourboires'; mult: number }
+  /** Un client qui reçoit un verre (libre-service ou serveur) gagne cette part de sa patience de départ en plus. */
+  | { code: 'verre-patience'; plus: number }
+  /** Les effets de chaque bar (👥, ⭐) sont multipliés. */
+  | { code: 'bar'; mult: number }
+  /** Verres en plus sur le plateau d'un serveur. */
+  | { code: 'plateau'; plus: number }
+  /** Vitesse des serveurs (marche et service). */
+  | { code: 'vitesse-serveurs'; mult: number }
+  /** Part de patience en plus (de la patience de départ du client) quand un serveur le sert. */
+  | { code: 'service-patience'; plus: number }
+  /** Cachet des spectacles. */
+  | { code: 'spectacle-prix'; mult: number }
+  /** Repos de la troupe entre deux spectacles. */
+  | { code: 'spectacle-repos'; mult: number }
+  /** Force du bonus des spectacles (👥, ⭐, ⏳, 💰). */
+  | { code: 'spectacle-bonus'; mult: number }
+  /** Durée des spectacles. */
+  | { code: 'spectacle-duree'; mult: number }
+  /** Un tour raté donne le bonus complet. */
+  | { code: 'spectacle-reussi' };
 
 /** Rareté des cartes bonus et des traits : gris, bleu, violet, or. */
 export type RareteCarte = 'commun' | 'rare' | 'epique' | 'legendaire';
 
-export type FamilleCarte = 'machines' | 'tables' | 'foule' | 'luxe' | 'patron';
+export type FamilleCarte = 'machines' | 'tables' | 'foule' | 'luxe' | 'patron' | 'bar' | 'scene';
 
 /** Trait de patron : un parmi trois à chaque déménagement, gardé pour toujours. */
 export interface TraitDef {
@@ -451,6 +471,8 @@ export interface TraitDef {
   description: string;
   effets: Effet[];
   rarete: RareteCarte;
+  /** Catégorie (comme les cartes), pour trier. */
+  famille?: FamilleCarte;
   /** Dessin de la carte (format tarot) : « jeu:<équipement> », « perso:<employé> », « client:<id> », « patron:<tenue> » ou « fx:<image> ». */
   illustration?: string;
 }
@@ -480,18 +502,42 @@ export interface NoeudDef {
   effets: Effet[];
 }
 
+/**
+ * Une carte bonus, dans une rareté précise. cards.json décrit des « séries » (une carte, ses versions) ;
+ * le chargement les transforme en une CarteDef par version (id « serie:rarete »).
+ */
 export interface CarteDef {
   id: string;
+  /** La série (la carte elle-même, quelle que soit sa rareté). */
+  serie: string;
   nom: string;
   famille: FamilleCarte;
   rarete: RareteCarte;
+  /** Carte qui change les règles : une seule rareté, pas de versions plus fortes. */
+  unique: boolean;
   /** L'effet en clair (« Machines à sous +40 % »). */
   effet: string;
   /** Petite phrase drôle. */
   description: string;
   effets: Effet[];
+  /** Dessin de fond de la carte (« jeu:machine-a-sous fx:coin » : voir src/ui/Carte.tsx). */
+  illustration: string;
+  /** Première salle (numéro de salles.json) où la carte peut être proposée : les serveurs n'existent qu'à partir de la 4, les scènes de la 3. */
+  lieuMin: number;
   /** false = pas encore proposée (effet prévu pour plus tard). */
   actif?: boolean;
+}
+
+/** Une carte et ses versions, telle qu'écrite dans cards.json. */
+export interface SerieCarteDef {
+  id: string;
+  nom: string;
+  famille: FamilleCarte;
+  description: string;
+  illustration: string;
+  lieuMin?: number;
+  actif?: boolean;
+  versions: Partial<Record<RareteCarte, { effet: string; effets: Effet[] }>>;
 }
 
 /** Comportement spécial d'un client (comportements.json). */

@@ -55,7 +55,7 @@ describe('déménagement', () => {
   });
   it('déménager : on perd argent, jeux, employés ; on garde collection, cartes, Réputation, traits', () => {
     const s = readyToMove();
-    s.cartes = ['tracts'];
+    s.cartes = ['tracts:commun'];
     s.seen = { 'mamie-jackpot': 3 };
     s.time = 1500;
     const gain = reputationGain(s, c);
@@ -70,7 +70,7 @@ describe('déménagement', () => {
     expect(n.money).toBe(c.venues['arriere-salle']!.argentDepart);
     expect(n.equipment.map((e) => e.defId)).toEqual(['blackjack-salon', 'table-bouteilles']);
     expect(n.staff).toEqual([]);
-    expect(n.cartes).toEqual(['tracts']);
+    expect(n.cartes).toEqual(['tracts:commun']);
     // le patron change de tenue avec la salle
     expect(tenueOf(s, c)?.id).toBe('debutant');
     expect(tenueOf(n, c)?.id).toBe('chemise');

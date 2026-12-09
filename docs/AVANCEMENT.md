@@ -230,8 +230,8 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 | 2 | Boutique en icônes, lieux 1 et 2 | fait |
 | 3 | Lieux 3, 4 et 5 | fait |
 | 4 | Boissons et serveurs | fait |
-| 5 | Spectacles et mariage | à faire |
-| 6 | Cartes, collection et atelier | à faire |
+| 5 | Spectacles et mariage | fait |
+| 6 | Cartes, collection et atelier | en cours (étape 1 sur 4 faite) |
 | 7 | Équilibrage final | à faire |
 
 ## Lot 1 — Nettoyage, lieux et caméra
@@ -359,3 +359,23 @@ L'ancien bouton des spectacles de Las Vegas (mécanique du lieu) n'existe plus :
 - [x] **Vignette de la boutique** : la zone de mariage montre l'autel seul, en grand (`mariage_vignette.png`, `equipment.json` → `vignette`).
 - [x] **Aperçu de placement** : en posant ou en déplaçant la zone de mariage, on voit ses 18 chaises et son allée (rouges si la place ne va pas).
 - [x] **Vérifié** (`tests/lot5.test.ts`, 33 tests) : artistes de chaque lieu, course du patron (vitesse, joueur bloqué puis libre, pas de bonus avant le début, délai maximum), 18 chaises 9 + 9 dans les 4 sens, invités assis une chaise chacun et tournés vers le pupitre, patron pile derrière le pupitre, fermeture du jeu invités assis, ancienne zone de mariage. Captures `*-42-spectacle-3-apprenti-magicien-N.png`, `*-46/47-mariage-*.png`.
+
+## Lot 6 — Cartes, collection et atelier
+
+Quatre étapes, un commit chacune : (1) cartes en 4 raretés, (2) look des cartes, (3) page Clients, (4) atelier.
+
+### Étape 1 — Les cartes en 4 raretés
+
+**Inventaire des 25 anciennes cartes** : aucune ne dépendait d'un gérant, d'un événement, de l'ancien lieu 5, d'un ancien objet ou d'un ancien spectacle. Aucune n'a donc été retirée. Retouches : « Ruche à néons » demande 6 machines (10 avant : presque jamais atteint), « Bouche-à-oreille » additionne ses chances au lieu de les composer.
+
+- [x] **Format** (`src/content/cards.json`) : une entrée = une carte (`nom`, `famille`, `illustration`, `description`, `lieuMin` facultatif) avec ses `versions` : **4 versions** (commun, rare, epique, legendaire, chacune avec son `effet` en clair et ses `effets`) ou **une seule** (carte unique, qui change les règles). Au chargement, chaque version devient une carte d'id `carte:rarete` (`cartesOf` dans `content.ts`).
+- [x] **35 cartes** : 29 à 4 versions + 6 uniques (Scotch miracle, Temple du bouton, Chaises en plus, Tout le monde debout, Happy hour éternelle, Public bon enfant) = **122 cartes**. 7 catégories : Machines (5), Tables (5), Foule (5), Luxe (5), Patron (5), **Bars et serveurs (5, nouveau)**, **Scènes et spectacles (5, nouveau)**.
+- [x] **Les versions possédées s'additionnent** : Nappe propre commune + rare = +10 % +20 % = +30 % (pas ×1,32). Cartes différentes ou traits : elles se multiplient entre elles (`fusionEffets` dans `mods.ts`).
+- [x] **Tirage** : jamais deux versions de la même carte dans un choix ; une version déjà prise ne revient pas mais les autres versions oui ; les cartes fortes restent plus rares (`regles.json` → `cartes`, inchangé). `lieuMin` : serveurs à partir du lieu 4, bars et scènes à partir du lieu 3.
+- [x] **Nouvelles cartes** (effets branchés dans la simulation, testés) :
+  - Bars : *Verre de bienvenue* (client qui boit, libre-service ou serveur : ⏳ en plus), *Comptoir bien garni* (👥 et ⭐ des bars, lieu 3+). Serveurs (lieu 4+) : *Plateau XXL* (verres en plus), *Serveurs à rollers* (vitesse), *Service en or* (⏳ du client servi). La fiche d'embauche du serveur montre les chiffres avec les cartes (`serviceEffectif`).
+  - Scènes (lieu 3+) : *Cachet négocié*, *Rappel !* (repos), *Projecteurs dorés* (bonus), *Prolongations* (durée), *Public bon enfant* (lieu 4+ : un tour raté donne le bonus complet). Les menus des spectacles affichent prix, durée, repos et bonus avec les cartes.
+- [x] **Traits de patron** : chacun a maintenant une catégorie (`famille` dans `traits.json`), pour le tri de l'atelier.
+- [x] **Sauvegardes** : version 22. Chaque ancienne carte devient la version de sa rareté d'avant (Cousin électricien commun → `cousin-electricien:commun`, Temple du bouton → sa seule version…). Un paquet pas encore ouvert est converti de même ; s'il ne reste aucune carte valide, d'autres sont tirées. Rien ne plante sur une carte inconnue.
+- [x] **Vérifié** (`tests/lot6.test.ts`, 29 tests) : structure des 35 cartes, chaque rareté plus forte que la précédente, 5 × 5000 tirages sans deux versions d'une même carte, aucune carte de serveurs avant le lieu 4 ni de scène ou de bar avant le lieu 3, cumul des versions, conversion d'une sauvegarde v21 (25 anciennes cartes, paquet ouvert, carte inconnue), effets des nouvelles cartes.
+- Équilibrage des 4 raretés (surtout plusieurs légendaires cumulées) : lot 7. `npm run balance` mesure maintenant 122 cartes : sa partie cartes sera plus longue (à alléger au lot 7).

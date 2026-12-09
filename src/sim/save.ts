@@ -1,5 +1,6 @@
 // Sauvegarde versionnée : une mise à jour du jeu ne doit jamais casser une partie.
 // Pur (pas de localStorage ici) : la couche app/ s'occupe du stockage.
+import { drawCards, choiceCount } from './cards.ts';
 import { formatMoney } from './format.ts';
 import { center, createGame, doorCell, newEquipment, newMeta, STATE_VERSION } from './game.ts';
 import { buildLayout, canPlace, cellAt, entranceCell, findPlacement, footprintCells, isPatronFree, rotatedSize, type Candidate, type Room } from './grid.ts';
@@ -399,6 +400,44 @@ function versSansDos(s: Raw, c: Content): Raw {
   };
 }
 
+/**
+ * Les cartes bonus existent maintenant en 4 raretés (id « carte:rarete »). Une ancienne carte est remplacée par la
+ * version de sa rareté d'avant ; une carte unique (qui change les règles) garde son unique version.
+ * Les cartes déjà proposées dans un paquet pas encore ouvert sont converties de la même façon.
+ */
+const ANCIENNES_CARTES: Record<string, string> = {
+  'cousin-electricien': 'commun', 'effet-domino': 'rare', 'ruche-a-neons': 'epique', 'scotch-miracle': 'commun', 'temple-du-bouton': 'legendaire',
+  'nappe-propre': 'commun', 'table-complete': 'commun', 'chaises-en-plus': 'epique', 'croupier-telepathe': 'rare', 'club-prive': 'legendaire',
+  'tracts': 'commun', 'bouche-a-oreille': 'rare', 'tout-le-monde-debout': 'rare', 'happy-hour': 'epique', 'car-de-retraites': 'legendaire',
+  'faux-marbre': 'commun', 'tapis-presque-rouge': 'rare', 'petits-fours': 'commun', 'baleine-apprivoisee': 'legendaire', 'sosie-de-star': 'legendaire',
+  'employe-du-mois': 'commun', 'patron-tactile': 'rare', 'tricheur-repenti': 'commun', 'sieste-rentable': 'commun', 'trefle-a-quatre-feuilles': 'rare',
+};
+
+/** Id d'une carte d'avant les raretés → id actuel (null : n'existe plus). Un id déjà à jour est gardé tel quel. */
+export function carteConvertie(id: unknown, c: Content): string | null {
+  if (typeof id !== 'string') return null;
+  if (c.cartes[id]) return id;
+  const versions = Object.values(c.cartes).filter((k) => k.serie === id);
+  if (!versions.length) return null;
+  const voulue = ANCIENNES_CARTES[id];
+  return (versions.find((k) => k.rarete === voulue) ?? versions[0]!).id;
+}
+
+function versRaretes(s: Raw, c: Content): Raw {
+  const convertir = (liste: unknown): string[] => {
+    const out: string[] = [];
+    for (const id of Array.isArray(liste) ? liste : []) {
+      const nouveau = carteConvertie(id, c);
+      if (nouveau && !out.includes(nouveau)) out.push(nouveau);
+    }
+    return out;
+  };
+  const offre = convertir(s['offreCartes']);
+  const avaitUnPaquet = Array.isArray(s['offreCartes']) && s['offreCartes'].length > 0;
+  // un paquet dont aucune carte n'existe plus est gardé « vide mais présent » : sanitize en tire d'autres
+  return { ...s, cartes: convertir(s['cartes']), offreCartes: offre.length ? offre : avaitUnPaquet ? ['?'] : null };
+}
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -413,6 +452,7 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   18: versScenes,
   19: versChaises,
   20: versSansDos,
+  21: versRaretes,
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -488,12 +528,17 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.patronAction = null;
   out.demenagementPropose = s.demenagementPropose === true;
   // Cartes : on oublie celles qui n'existent plus.
-  out.cartes = (Array.isArray(s.cartes) ? s.cartes : []).filter((id) => c.cartes[id]);
-  const offre = Array.isArray(s.offreCartes) ? s.offreCartes.filter((id) => c.cartes[id] && !out.cartes.includes(id)) : [];
+  out.cartes = [...new Set((Array.isArray(s.cartes) ? s.cartes : []).map((id) => carteConvertie(id, c)).filter((id): id is string => !!id))];
+  const offre = [...new Set((Array.isArray(s.offreCartes) ? s.offreCartes : []).map((id) => carteConvertie(id, c)).filter((id): id is string => !!id && !out.cartes.includes(id)))];
   out.offreCartes = offre.length ? offre : null;
   out.cartesEnAttente = Math.max(0, Math.floor(num(s.cartesEnAttente, 0)));
   out.paliersAtteints = Math.max(0, Math.floor(num(s.paliersAtteints, 0)));
   out.meta = sanitizeMeta(s.meta, c);
+  // un paquet dont toutes les cartes ont disparu ne se perd pas : on en tire d'autres
+  if (!out.offreCartes && Array.isArray(s.offreCartes) && s.offreCartes.length) {
+    const nouvelles = drawCards(out, c, choiceCount(out, c));
+    if (nouvelles.length) out.offreCartes = nouvelles;
+  }
   // sauvegarde d'avant les gains hors ligne : on estime le ramassage des caissiers par le revenu actuel
   if (typeof s.stats?.ramassageCaissiers !== 'number' && Array.isArray(s.staff) && s.staff.some((m) => m.id === 'caissier'))
     out.stats.ramassageCaissiers = Math.max(0, num(s.stats?.incomeRate, 0));

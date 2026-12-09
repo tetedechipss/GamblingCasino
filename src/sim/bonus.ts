@@ -136,8 +136,10 @@ export interface StatEffect {
 }
 
 /** Ce que fait une décoration, statistique par statistique (boutique, aménagement). */
-export function decoStats(def: EquipmentDef, decoMult = 1): StatEffect[] {
+export function decoStats(def: EquipmentDef, decoMult = 1, barMult = 1): StatEffect[] {
   const out: StatEffect[] = [];
+  // les cartes de bar renforcent aussi les effets des bars
+  if (def.boisson) decoMult *= barMult;
   const add = (stat: StatId, v: number | undefined, valeur: (v: number) => string) => {
     if (!v) return;
     const k = v > 0 ? v * decoMult : v;
@@ -167,13 +169,14 @@ export interface DecoTotals {
   lumiere: number;
 }
 
-export function decoTotals(c: Content, equipment: readonly PlacedEquipment[], decoMult = 1): DecoTotals {
+export function decoTotals(c: Content, equipment: readonly PlacedEquipment[], decoMult = 1, barMult = 1): DecoTotals {
   const t: DecoTotals = { qualite: 0, attractivite: 0, lumiere: 0 };
   for (const e of equipment) {
     const def = c.equipment[e.defId];
     if (!def) continue;
-    t.qualite += (def.qualite ?? 0) * decoMult;
-    t.attractivite += (def.attractivite ?? 0) * decoMult;
+    const k = def.boisson ? decoMult * barMult : decoMult;
+    t.qualite += (def.qualite ?? 0) * k;
+    t.attractivite += (def.attractivite ?? 0) * k;
     t.lumiere += def.lumiere ?? 0;
   }
   return t;
@@ -205,11 +208,11 @@ export function computeQuality(
   c: Content,
   venue: VenueDef,
   equipment: readonly PlacedEquipment[],
-  opts: { decoMult?: number; bonus?: number; maxBonus?: number } = {},
+  opts: { decoMult?: number; barMult?: number; bonus?: number; maxBonus?: number } = {},
 ): Quality {
   const games = equipment.map((e) => c.equipment[e.defId]).filter(isGame);
   const prestige = games.length ? games.reduce((a, d) => a + (d.prestige ?? 1), 0) / games.length : 1;
-  const deco = decoTotals(c, equipment, opts.decoMult ?? 1).qualite;
+  const deco = decoTotals(c, equipment, opts.decoMult ?? 1, opts.barMult ?? 1).qualite;
   const bonus = opts.bonus ?? 0;
   const raw = prestige + deco + bonus;
   const max = venue.qualiteMax + (opts.maxBonus ?? 0);
