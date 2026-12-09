@@ -1,16 +1,17 @@
 // Retouches, lot 6 : cartes en 4 raretés, look des cartes, page Clients, atelier.
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cardPool, drawCards, rarityChance } from '../src/sim/cards.ts';
 import { advance, buy, createGame, hire, layoutOf, serviceEffectif, servir, spawnClient, staffSpeed, staffWorkSpeed, step, WALK } from '../src/sim/game.ts';
 import { decoStats, decoTotals } from '../src/sim/bonus.ts';
+import { compteurParLieu, listerClients } from '../src/sim/clients.ts';
 import { carteConvertie, deserialize, serialize } from '../src/sim/save.ts';
 import { fusionEffets, modsOf } from '../src/sim/mods.ts';
 import { arriverDirectement } from '../src/sim/progression.ts';
 import { bonusSpectacle, dureeSpectacle, lancerSpectacle, prixSpectacle, reposSpectacle, sceneOf, spectaclesDispo } from '../src/sim/scene.ts';
 import { packedPlacement } from '../src/sim/packing.ts';
 import { roomOf } from '../src/sim/game.ts';
-import type { CarteDef, Effet, GameState, RareteCarte } from '../src/sim/types.ts';
+import type { CarteDef, Content, Effet, GameState, RareteCarte } from '../src/sim/types.ts';
 import { vraiContenu as c } from './helpers.ts';
 
 const RARETES: RareteCarte[] = ['commun', 'rare', 'epique', 'legendaire'];
@@ -424,6 +425,52 @@ describe('les nouvelles cartes : scènes et spectacles', () => {
     expect(raye).toEqual(sp.rate!.effets);
     expect(reussi).toEqual(sp.effets);
     expect(sceneOf(s, c)).toBeDefined();
+  });
+});
+
+describe('la page Clients', () => {
+  it('liste tous les clients du jeu : un par dossier de src/content/npcs (ceux de l’atelier compris)', () => {
+    const s = createGame(c, 1, 'cave');
+    const liste = listerClients(s, c);
+    const dossiers = readdirSync('src/content/npcs').filter((d) => existsSync(`src/content/npcs/${d}/npc.json`));
+    expect(c.warnings.filter((w) => w.startsWith('Client'))).toEqual([]);
+    expect(liste.map((l) => l.npc.id).sort()).toEqual(dossiers.sort());
+    expect(liste.length).toBeGreaterThan(40);
+  });
+  it('classés par lieu puis par rareté', () => {
+    const liste = listerClients(createGame(c, 1, 'cave'), c);
+    const ordreRarete = { commun: 0, rare: 1, legendaire: 2 } as const;
+    for (let i = 1; i < liste.length; i++) {
+      const a = liste[i - 1]!;
+      const b = liste[i]!;
+      expect(a.lieu < b.lieu || (a.lieu === b.lieu && ordreRarete[a.npc.rarete] <= ordreRarete[b.npc.rarete]), `${a.npc.id} avant ${b.npc.id}`).toBe(true);
+    }
+  });
+  it('un client jamais vu est une silhouette, un client vu est montré, avec un compteur par lieu', () => {
+    const s = createGame(c, 1, 'cave');
+    const vus = Object.values(c.npcs).slice(0, 5).map((n) => n.id);
+    for (const id of vus) s.seen[id] = 2;
+    const liste = listerClients(s, c);
+    expect(liste.filter((q) => q.vu).map((q) => q.npc.id).sort()).toEqual([...vus].sort());
+    expect(liste.filter((q) => !q.vu)).toHaveLength(liste.length - 5);
+    const compteurs = compteurParLieu(liste);
+    expect(compteurs.reduce((a, q) => a + q.total, 0)).toBe(liste.length);
+    expect(compteurs.reduce((a, q) => a + q.vus, 0)).toBe(5);
+    for (const q of compteurs) expect(q.vus).toBeLessThanOrEqual(q.total);
+    expect(compteurs.map((q) => q.lieu)).toEqual([...compteurs.map((q) => q.lieu)].sort((a, b) => a - b));
+  });
+  it('un client créé dans l’atelier apparaît tout de suite avec les autres, en silhouette', () => {
+    const s = createGame(c, 1, 'cave');
+    const neuf = { ...c.npcs['mamie-jackpot']!, id: 'client-de-l-atelier', nom: 'Client de l’atelier', lieux: [3], rarete: 'rare' as const };
+    const avec: Content = { ...c, npcs: { ...c.npcs, [neuf.id]: neuf } };
+    const liste = listerClients(s, avec);
+    const q = liste.find((x) => x.npc.id === neuf.id)!;
+    expect(q).toBeDefined();
+    expect(q.vu).toBe(false);
+    expect(q.lieu).toBe(3);
+    expect(liste.length).toBe(Object.keys(c.npcs).length + 1);
+    s.seen[neuf.id] = 1;
+    expect(listerClients(s, avec).find((x) => x.npc.id === neuf.id)!.vu).toBe(true);
   });
 });
 

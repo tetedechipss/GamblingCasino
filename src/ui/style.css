@@ -465,8 +465,8 @@ textarea {
 }
 
 .silhouette img {
-  filter: brightness(0);
-  opacity: 0.55;
+  filter: brightness(0) invert(0.3);
+  opacity: 0.8;
 }
 
 .card.npc.unknown h3 {
@@ -1065,6 +1065,63 @@ button.bonus-card:focus-visible {
 
 .hint.center {
   text-align: center;
+}
+
+/* ---------- Page Clients en plein écran ---------- */
+
+.fullscreen.clients .fullscreen-body {
+  padding-top: 0;
+}
+
+.lieu-titre {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 8px;
+  padding: 6px 2px;
+  background: #1a1124;
+  border-bottom: 2px solid #4a3a58;
+  color: #fff6c8;
+  font-size: 17px;
+}
+
+.lieu-compteur {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: #3a2c46;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.lieu-compteur.complet {
+  background: #1f5a34;
+  color: #b9ffd0;
+}
+
+.clients-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.clients-grille .card {
+  margin-bottom: 0;
+}
+
+@media (max-height: 500px) {
+  .clients-grille {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+  .lieu-titre {
+    margin-top: 8px;
+    font-size: 15px;
+  }
 }
 
 .card-grid {

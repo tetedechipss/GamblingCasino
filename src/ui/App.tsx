@@ -5,6 +5,7 @@ import { formatMoney, formatNumber } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
 import { decoReach, decoStats } from '../sim/bonus.ts';
 import { nextMilestone } from '../sim/cards.ts';
+import { compteurParLieu, listerClients, type LigneClient } from '../sim/clients.ts';
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
 import type { CarteDef, Content, EquipmentDef, NoeudDef, NpcDef, Rarete, StatId, TraitDef, ZoneDef } from '../sim/types.ts';
 import { useStore } from './hooks.ts';
@@ -504,7 +505,6 @@ function Staff({ session }: { session: Session }) {
 }
 
 const RARETE: Record<Rarete, string> = { commun: 'Commun', rare: 'Rare', legendaire: 'Légendaire' };
-const RARETE_ORDRE: Record<Rarete, number> = { commun: 0, rare: 1, legendaire: 2 };
 
 /** Où et quand ce client peut venir (pour les clients encore jamais vus). */
 function whereNpc(session: Session, n: NpcDef): string {
@@ -519,6 +519,65 @@ function whereNpc(session: Session, n: NpcDef): string {
   return 'Peut passer ici. Patience…';
 }
 
+/** « Lieu 2 », « Lieux 1 à 3 », « Lieux 1, 4 et 5 » : où ce client vient. */
+function lieuxTexte(lieux: readonly number[]): string {
+  if (lieux.length === 1) return `Lieu ${lieux[0]}`;
+  const suite = lieux.every((n, i) => i === 0 || n === lieux[i - 1]! + 1);
+  if (suite) return `Lieux ${lieux[0]} à ${lieux[lieux.length - 1]}`;
+  return `Lieux ${lieux.slice(0, -1).join(', ')} et ${lieux[lieux.length - 1]}`;
+}
+
+/** Une fiche de client : silhouette et « ??? » tant qu'on ne l'a pas rencontré. */
+function ClientCard({ session, ligne, nouveau }: { session: Session; ligne: LigneClient; nouveau: boolean }) {
+  const s = session.state;
+  const c = session.content;
+  const n = ligne.npc;
+  const seen = ligne.visites;
+  const special = c.comportements[n.comportement];
+  const gameName = (id: string) => c.equipment[id]?.nom.split(' ').slice(0, 3).join(' ') ?? id;
+  return (
+    <article class={`card npc ${ligne.vu ? '' : 'unknown'} rarete-${n.rarete}`} data-testid={`npc-${n.id}`} data-vu={ligne.vu ? '1' : '0'}>
+      <CharThumb src={n.sprite ?? `${BASE}assets/characters/fallback.png`} hidden={!ligne.vu} />
+      <div class="card-main">
+        <h3>
+          {ligne.vu ? n.nom : '???'} <span class={`rarete ${n.rarete}`}>{RARETE[n.rarete]}</span>
+          {nouveau && <span class="new-tag">Nouveau !</span>}
+        </h3>
+        {ligne.vu ? (
+          <>
+            <p class="desc">{n.description}</p>
+            <p class="stats">
+              Budget {formatMoney(n.budget * G.venueOf(s, c).multiplicateur)} · Générosité ×{formatNumber(n.generosite)} · {c.statistiques.patience.emoji} Patience{' '}
+              {Math.round(n.patience)} s · Vitesse ×{formatNumber(n.vitesse)}
+            </p>
+            {n.jeuxPreferes.length > 0 && (
+              <p class="stats dim">
+                {n.jeuxExclusifs ? 'Ne joue qu’à' : 'Adore'} : {n.jeuxPreferes.map(gameName).join(', ')}
+              </p>
+            )}
+            <p class={`stats ${n.grosseMise > 0 ? 'gain' : 'dim'}`}>
+              {n.grosseMise > 0 ? (
+                <>
+                  💰 Grosse mise : {pctText(n.grosseMise)} de ses visites · +{formatMoney(n.budget * G.venueOf(s, c).multiplicateur * c.regles.grosseMise.multBudget)} pour le casino
+                </>
+              ) : (
+                'Ne mise jamais gros.'
+              )}
+            </p>
+            {special?.actif && special.joueur && <p class="stats special">{special.joueur}</p>}
+            <p class="stats dim">
+              Venu {seen} fois · {lieuxTexte(n.lieux)}
+            </p>
+          </>
+        ) : (
+          <p class="desc">{whereNpc(session, n)}</p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** Page Clients, en plein écran : tous les clients du jeu, par lieu puis par rareté, avec un compteur par lieu. */
 function Collection({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
@@ -526,62 +585,44 @@ function Collection({ session }: { session: Session }) {
   // et la pastille du bouton s'éteint.
   const [discovered] = useState(() => session.discovered.get());
   useEffect(() => session.discovered.set([]), [session]);
-  const list = Object.values(c.npcs).sort(
-    (a, b) => (a.lieux[0] ?? 1) - (b.lieux[0] ?? 1) || RARETE_ORDRE[a.rarete] - RARETE_ORDRE[b.rarete] || a.qualiteMin - b.qualiteMin || a.nom.localeCompare(b.nom, 'fr'),
-  );
-  const seenCount = list.filter((n) => s.seen[n.id]).length;
-  const gameName = (id: string) => c.equipment[id]?.nom.split(' ').slice(0, 3).join(' ') ?? id;
+  const liste = listerClients(s, c);
+  const seenCount = liste.filter((l) => l.vu).length;
+  const lieux = compteurParLieu(liste);
+  const nomLieu = (n: number) => Object.values(c.venues).find((v) => v.numero === n)?.nom ?? `Lieu ${n}`;
+  const close = () => session.panel.set('none');
   return (
-    <Panel title="Clients" onClose={() => session.panel.set('none')}>
-      <p class="hint" data-testid="collection-count">
-        Collection : <b>{seenCount}</b> / {list.length} clients rencontrés.
-      </p>
-      {list.map((n) => {
-        const seen = s.seen[n.id] ?? 0;
-        const special = c.comportements[n.comportement];
-        return (
-          <article class={`card npc ${seen ? '' : 'unknown'} rarete-${n.rarete}`} key={n.id} data-testid={`npc-${n.id}`}>
-            <CharThumb src={n.sprite ?? `${BASE}assets/characters/fallback.png`} hidden={!seen} />
-            <div class="card-main">
-              <h3>
-                {seen ? n.nom : '???'} <span class={`rarete ${n.rarete}`}>{RARETE[n.rarete]}</span>
-                {discovered.includes(n.id) && <span class="new-tag">Nouveau !</span>}
-              </h3>
-              {seen ? (
-                <>
-                  <p class="desc">{n.description}</p>
-                  <p class="stats">
-                    Budget {formatMoney(n.budget * G.venueOf(s, c).multiplicateur)} · Générosité ×{formatNumber(n.generosite)} ·{' '}
-                    {c.statistiques.patience.emoji} Patience {Math.round(n.patience)} s · Vitesse ×{formatNumber(n.vitesse)}
-                  </p>
-                  {n.jeuxPreferes.length > 0 && (
-                    <p class="stats dim">
-                      {n.jeuxExclusifs ? 'Ne joue qu’à' : 'Adore'} : {n.jeuxPreferes.map(gameName).join(', ')}
-                    </p>
-                  )}
-                  <p class={`stats ${n.grosseMise > 0 ? 'gain' : 'dim'}`}>
-                    {n.grosseMise > 0 ? (
-                      <>
-                        💰 Grosse mise : {pctText(n.grosseMise)} de ses visites · +{formatMoney(n.budget * G.venueOf(s, c).multiplicateur * c.regles.grosseMise.multBudget)}{' '}
-                        pour le casino
-                      </>
-                    ) : (
-                      'Ne mise jamais gros.'
-                    )}
-                  </p>
-                  {special?.actif && special.joueur && <p class="stats special">{special.joueur}</p>}
-                  <p class="stats dim">
-                    Venu {seen} fois
-                  </p>
-                </>
-              ) : (
-                <p class="desc">{whereNpc(session, n)}</p>
-              )}
+    <div class="fullscreen clients" role="dialog" aria-label="Clients">
+      <header>
+        <h2>📖 Clients</h2>
+        <button class="close" onClick={close} aria-label="Fermer" data-testid="fermer-clients">
+          ✕
+        </button>
+      </header>
+      <div class="fullscreen-body">
+        <p class="hint center" data-testid="collection-count">
+          Collection : <b>{seenCount}</b> / {liste.length} clients rencontrés.
+        </p>
+        {lieux.map((k) => (
+          <section key={k.lieu} data-testid={`clients-lieu-${k.lieu}`}>
+            <h3 class="lieu-titre">
+              <span>
+                {k.lieu}. {nomLieu(k.lieu)}
+              </span>
+              <span class={`lieu-compteur ${k.vus === k.total ? 'complet' : ''}`} data-testid={`compteur-lieu-${k.lieu}`}>
+                {k.vus} / {k.total}
+              </span>
+            </h3>
+            <div class="clients-grille">
+              {liste
+                .filter((l) => l.lieu === k.lieu)
+                .map((l) => (
+                  <ClientCard key={l.npc.id} session={session} ligne={l} nouveau={discovered.includes(l.npc.id)} />
+                ))}
             </div>
-          </article>
-        );
-      })}
-    </Panel>
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }
 

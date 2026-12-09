@@ -231,7 +231,7 @@ Demandes du créateur : [RETOUCHES.md](RETOUCHES.md), en 7 lots faits un par un.
 | 3 | Lieux 3, 4 et 5 | fait |
 | 4 | Boissons et serveurs | fait |
 | 5 | Spectacles et mariage | fait |
-| 6 | Cartes, collection et atelier | en cours (étapes 1 et 2 sur 4 faites) |
+| 6 | Cartes, collection et atelier | en cours (étapes 1 à 3 sur 4 faites) |
 | 7 | Équilibrage final | à faire |
 
 ## Lot 1 — Nettoyage, lieux et caméra
@@ -388,3 +388,10 @@ Quatre étapes, un commit chacune : (1) cartes en 4 raretés, (2) look des carte
 - [x] La phrase drôle n'est montrée que si elle tient en entier (jamais coupée à mi-ligne) ; le « % » ne passe plus à la ligne tout seul (espace insécable).
 - [x] Dans « Tes cartes » et au déménagement, les cartes sont triées par catégorie, puis rareté, puis nom.
 - [x] **Vérifié dans Chromium** (`test-results/lot6/verifier-cartes.mjs`) : les 122 cartes en grand et en petit, sur PC (1280 × 720) et téléphone à l'horizontale (844 × 390) : texte entièrement dans le cadre, contraste ≥ 4,5, taille ≥ 10 px, rareté écrite, aucune carte hors de l'écran. Captures `test-results/lot6/verif-*.png`.
+
+### Étape 3 — La page Clients en plein écran
+
+- [x] **Plein écran** (comme l'onglet Cartes), avec le bouton ✕ ; **tous** les clients du jeu (`src/sim/clients.ts` → `listerClients`), **classés par lieu puis par rareté**, un titre par lieu avec son **compteur** (« 7 / 24 », vert quand le lieu est complet) et le compteur général en haut. Un client est rangé sous le premier lieu où il vient ; sa fiche dit où (« Lieux 1 à 3 »).
+- [x] **Silhouette** pour les clients pas encore rencontrés : image noire éclaircie, « ??? » à la place du nom, et où le rencontrer.
+- [x] **Les clients créés dans l'atelier sont là** : la page lit la même liste que le jeu (un dossier de `src/content/npcs` = un client). Vérifié en vrai : un client créé par l'API de l'atelier (puis supprimé) apparaît tout de suite, en silhouette, dans le bon lieu (`test-results/lot6/client-atelier.mjs`, capture `client-atelier.png`). Un test compare les dossiers du disque avec la liste de la page.
+- [x] Téléphone à l'horizontale : titres de lieu collés en haut pendant le défilement, cartes sur 2 colonnes.
