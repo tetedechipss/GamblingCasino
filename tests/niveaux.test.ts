@@ -11,6 +11,7 @@ import {
   typeUpgradePrice,
   upgradeType,
 } from '../src/sim/game.ts';
+import { niveauMaxJeu } from '../src/sim/game.ts';
 import { packedPlacement } from '../src/sim/packing.ts';
 import { content, newGame } from './helpers.ts';
 
@@ -61,7 +62,7 @@ describe('niveaux des jeux (Boutique, « Améliorer »)', () => {
 
   it('tous les exemplaires montent, les nouveaux arrivent au même niveau, jusqu’au maximum', () => {
     const s = avecMachines(2);
-    const max = c.regles.niveaux.niveauMax;
+    const max = niveauMaxJeu(c);
     for (let l = 1; l < max; l++) {
       s.money = typeUpgradePrice(s, c, machineId);
       expect(upgradeType(s, c, machineId).ok).toBe(true);
@@ -82,7 +83,7 @@ describe('niveaux des jeux (Boutique, « Améliorer »)', () => {
     s.money = typeUpgradePrice(s, c, machineId);
     upgradeType(s, c, machineId);
     const k = levelMult(c, 2);
-    expect(k).toBeCloseTo(1 + c.regles.niveaux.bonusParNiveau);
+    expect(k).toBeCloseTo(1 + c.paliers.jeux[0]!.bonus);
     expect(seatRate(s, c, e, npcId)).toBeCloseTo(rate1 * k);
     expect(takeMult(s, c, e)).toBeCloseTo(take1 * k);
     // budget dépensé par seconde = gains ÷ part gardée : inchangé

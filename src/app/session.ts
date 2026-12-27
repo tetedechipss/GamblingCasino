@@ -1,6 +1,6 @@
 // La partie en cours : relie la simulation, la sauvegarde, l'affichage Phaser et les menus.
 import * as G from '../sim/game.ts';
-import { canPlace, cellAt, findPlacement, footprintCells, rotatedSize, rotationSuivante, type Candidate, type PlacementCheck } from '../sim/grid.ts';
+import { canPlace, cellAt, findPlacement, footprintCells, peutPivoter, rotatedSize, rotationPermise, rotationSuivante, type Candidate, type PlacementCheck } from '../sim/grid.ts';
 import { formatMoney } from '../sim/format.ts';
 import { deserialize, exportCode, importCode, serialize } from '../sim/save.ts';
 import { chooseCard } from '../sim/cards.ts';
@@ -8,10 +8,13 @@ import { buyNode, demenager, moveStatus, nextVenue, traitOffer } from '../sim/pr
 import { absenceGain, applyAbsence, type Absence } from '../sim/offline.ts';
 import { answerDemande } from '../sim/mecaniques.ts';
 import { lancerMariage, lancerSpectacle } from '../sim/scene.ts';
-import { declencherIntro, marquerVuesJusqua, terminerArrivee as terminerArriveeSim, terminerCine } from '../sim/histoire.ts';
+import { arriveeEnCours, declencherIntro, marquerVuesJusqua, terminerArrivee as terminerArriveeSim, terminerCine } from '../sim/histoire.ts';
 import { passerTutoriel, startTutorial, tutoGeste, tutoSignal } from '../sim/tutoriel.ts';
 import type { Content, GameState, Rot, SimEvent, SuiteTuto } from '../sim/types.ts';
 import { Store } from './store.ts';
+import { acheterArticle, attentePub, dureeCourte, pubsRestantes, recompensePub, rerollCartes, rerollTraits, tickBoosts, vitesseBoost, type MoyenReroll } from '../sim/magasin.ts';
+import { majQuetes, prendreQuete } from '../sim/quetes.ts';
+import { PubSimulee, type EmplacementPub, type FournisseurPub } from './pubs.ts';
 import { sfx } from '../game/sfx.ts';
 
 const SAVE_KEY = 'cave-a-vegas/sauvegarde';
@@ -62,7 +65,7 @@ export type Ecran = 'jeu' | 'accueil' | 'cine';
 /** Combien d'anciennes parties (copies avant « Nouvelle partie ») on garde sur l'appareil. */
 const COPIES_GARDEES = 3;
 
-export type Panel = 'none' | 'boutique' | 'employes' | 'clients' | 'cartes' | 'demenager' | 'options' | 'scene' | 'test';
+export type Panel = 'none' | 'boutique' | 'magasin' | 'employes' | 'clients' | 'cartes' | 'demenager' | 'options' | 'scene' | 'test';
 
 export class Session {
   readonly content: Content;
@@ -86,6 +89,8 @@ export class Session {
   cineEnCours: { id: string; rejeu: boolean } | null = null;
   /** La cinématique est en pause (« Passer ? » demandé). */
   readonly cinePause = new Store(false);
+  /** Vitesse de la cinématique (bouton « Accélérer » en haut à gauche) : 1 normal, 2 deux fois plus vite. */
+  readonly cineVitesse = new Store(1);
   /** Demande de passer la cinématique (confirmée) : le moteur fait un fondu au noir puis la termine. */
   readonly cinePasser = new Store(0);
   /** Une vraie partie sauvegardée existe (bouton « Continuer » de l'accueil). */
@@ -118,6 +123,15 @@ export class Session {
     const v = this.speed;
     this.speed = v < 2 ? 2 : v < 4 ? 4 : 1;
   }
+
+  /**
+   * Qui montre les pubs. Aujourd'hui une fausse pub de 3 secondes ; pour une vraie régie, donner ici un autre
+   * `FournisseurPub` (voir src/app/pubs.ts) : le reste du jeu ne change pas.
+   */
+  fournisseurPub: FournisseurPub = new PubSimulee();
+  /** Une pub est à l'écran (on n'en lance pas deux). */
+  private pubEnCours = false;
+  private derniereQuete = 0;
 
   private acc = 0;
   private listeners = new Set<(ev: SimEvent[]) => void>();
@@ -165,7 +179,9 @@ export class Session {
   tick(realDt: number): { alpha: number; stepped: boolean } {
     // accueil et cinématiques : le jeu est gelé, le temps ne passe pas
     if (this.ecran.get() !== 'jeu') return { alpha: 0, stepped: false };
-    this.acc += Math.min(realDt, 0.25) * this.speed;
+    // bonus du magasin à gemmes : ils comptent en secondes réelles ; l'accélérateur impose sa vitesse
+    tickBoosts(this.state, Math.min(realDt, 0.25));
+    this.acc += Math.min(realDt, 0.25) * Math.max(this.speed, vitesseBoost(this.state));
     let stepped = false;
     let n = 0;
     const events: SimEvent[] = [];
@@ -179,10 +195,19 @@ export class Session {
     const now = performance.now();
     if (now - this.lastNotify > 200) {
       this.lastNotify = now;
+      this.checkQuetes(now);
       this.checkPopups();
       this.notify();
     }
     return { alpha: this.acc / G.DT, stepped };
+  }
+
+  /** Une fois par seconde : note les quêtes finies et prévient le joueur. */
+  private checkQuetes(maintenantMs: number): void {
+    if (maintenantMs - this.derniereQuete < 1000) return;
+    this.derniereQuete = maintenantMs;
+    if (this.state.tuto) return;
+    for (const q of majQuetes(this.state, this.content)) this.toast(`Quête finie : ${q.nom} ! Prends ta récompense dans le Magasin 💎.`, 'succes');
   }
 
   onEvents(fn: (ev: SimEvent[]) => void): () => void {
@@ -197,8 +222,6 @@ export class Session {
     };
     for (const e of ev) {
       if (e.type === 'nouveau-client') {
-        const npc = this.content.npcs[e.npcId];
-        if (npc) annonce(`Nouveau client : ${npc.nom} ! Il rejoint ta collection (menu Clients).`, 'succes');
         this.discovered.update((l) => (l.includes(e.npcId) ? l : [...l, e.npcId]));
       } else if (e.type === 'carte-offre') {
         annonce('Paquet de cartes gagné ! Ouvre-le (menu Cartes).', 'succes');      } else if (e.type === 'jackpot') {
@@ -318,7 +341,21 @@ export class Session {
     this.notify();
   }
 
+  /**
+   * Pendant le message d'arrivée du Parrain, ce qu'il montre (agrandir la salle, la scène, la salle de mariage) ne s'achète pas :
+   * il le montre seulement, pour que le joueur sache que c'est possible.
+   */
+  private parrainMontre(defId: string | null): boolean {
+    const m = arriveeEnCours(this.state, this.content)?.arrivee?.montre;
+    if (!m) return false;
+    return defId ? m.objet === defId : m.onglet === 'zones' && !m.objet;
+  }
+
   startPlacing(defId: string, fromShop = true): void {
+    if (fromShop && this.parrainMontre(defId)) {
+      this.toast('Le Parrain te le montre seulement : tu pourras l’acheter plus tard.', 'info');
+      return;
+    }
     const max = this.content.equipment[defId]?.max;
     if (max && G.countOwned(this.state, defId) >= max) {
       this.toast(`Pas plus de ${max} dans la salle`, 'erreur');
@@ -350,7 +387,10 @@ export class Session {
       sfx.error();
       return false;
     }
-    this.build.set({ mode: 'place', defId: e.defId, x: e.x, y: e.y, rot: e.rot, movingUid: uid, check: { ok: true }, fromShop: false });
+    // une table déjà posée de travers (ancienne partie) se remet de face dès qu'on la déplace
+    const def = this.content.equipment[e.defId]!;
+    const rot = rotationPermise(def, e.rot) ? e.rot : 0;
+    this.build.set({ mode: 'place', defId: e.defId, x: e.x, y: e.y, rot, movingUid: uid, check: { ok: true }, fromShop: false });
     return true;
   }
 
@@ -382,6 +422,7 @@ export class Session {
     const b = this.build.get();
     if (b.mode !== 'place') return;
     const def = this.content.equipment[b.defId]!;
+    if (!peutPivoter(def)) return;
     const [w0, h0] = rotatedSize(def, b.rot);
     const rot = rotationSuivante(def, b.rot);
     const [w1, h1] = rotatedSize(def, rot);
@@ -483,6 +524,7 @@ export class Session {
     const e = this.state.equipment.find((q) => q.uid === uid);
     if (!e) return;
     const def = this.content.equipment[e.defId]!;
+    if (!peutPivoter(def)) return;
     const [w0, h0] = rotatedSize(def, e.rot);
     const rot = rotationSuivante(def, e.rot);
     const [w1, h1] = rotatedSize(def, rot);
@@ -526,6 +568,10 @@ export class Session {
   // ---------- Caves voisines ----------
 
   buyZone(zoneId: string): void {
+    if (this.parrainMontre(null)) {
+      this.toast('Le Parrain te le montre seulement : tu pourras l’acheter plus tard.', 'info');
+      return;
+    }
     const ev: SimEvent[] = [];
     const r = G.buyZone(this.state, this.content, zoneId, ev);
     if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
@@ -555,6 +601,108 @@ export class Session {
       this.saveNow();
     }
     this.notify();
+  }
+
+  // ---------- Magasin à gemmes, pubs, quêtes ----------
+
+  /** Montre une pub (sans récompense ici) : true = regardée jusqu'au bout. */
+  private async montrerPub(emplacement: EmplacementPub): Promise<boolean> {
+    if (this.pubEnCours) return false;
+    if (!this.fournisseurPub.disponible()) {
+      this.toast('Pas de pub disponible pour le moment. Réessaie plus tard !', 'info');
+      return false;
+    }
+    this.pubEnCours = true;
+    try {
+      return await this.fournisseurPub.montrer(emplacement);
+    } catch {
+      return false;
+    } finally {
+      this.pubEnCours = false;
+    }
+  }
+
+  /** Secondes réelles (pour le délai entre deux pubs). */
+  private maintenant(): number {
+    return Date.now() / 1000;
+  }
+
+  /** Secondes à attendre avant la prochaine pub à gemmes. */
+  attentePub(): number {
+    return attentePub(this.state, this.content, this.maintenant());
+  }
+
+  /** Bouton « Regarder une pub » du magasin. */
+  async regarderPubGemmes(): Promise<void> {
+    const attente = this.attentePub();
+    if (attente > 0) {
+      this.toast(`Encore ${dureeCourte(attente)} avant la prochaine pub.`, 'info');
+      return;
+    }
+    if (!(await this.montrerPub('gemmes'))) return;
+    const r = recompensePub(this.state, this.content, this.maintenant());
+    if (r.ok) {
+      this.toast(`Merci ! ${r.message ?? ''}`, 'succes');
+      sfx.buy();
+      this.saveNow();
+    } else this.toast(r.reason, 'erreur');
+    this.notify();
+  }
+
+  acheterArticle(id: string): void {
+    const ev: SimEvent[] = [];
+    const r = acheterArticle(this.state, this.content, id, ev);
+    if (!r.ok) this.toast(r.reason, 'erreur');
+    else {
+      this.toast(r.message ?? 'Acheté !', 'succes');
+      sfx.buy();
+      this.emit(ev);
+      this.saveNow();
+    }
+    this.notify();
+  }
+
+  prendreQuete(id: string): void {
+    const r = prendreQuete(this.state, this.content, id);
+    if (!r.ok) this.toast(r.reason, 'erreur');
+    else {
+      this.toast(`+${r.gemmes} 💎`, 'succes');
+      sfx.buy();
+      this.saveNow();
+    }
+    this.notify();
+  }
+
+  /** Change les cartes du paquet ouvert, avec des gemmes ou une pub. */
+  async changerCartes(moyen: MoyenReroll): Promise<boolean> {
+    if (moyen === 'pub') {
+      if (pubsRestantes(this.state, this.content, 'cartes') <= 0) {
+        this.toast('Plus de pub pour ce paquet : utilise des gemmes.', 'info');
+        return false;
+      }
+      if (!(await this.montrerPub('reroll-cartes'))) return false;
+    }
+    const r = rerollCartes(this.state, this.content, moyen);
+    if (!r.ok) this.toast(r.reason, 'erreur');
+    else this.saveNow();
+    this.notify();
+    return r.ok;
+  }
+
+  /** Change les 3 traits de patron proposés, avec des gemmes ou une pub. */
+  async changerTraits(moyen: MoyenReroll): Promise<boolean> {
+    if (moyen === 'pub') {
+      if (pubsRestantes(this.state, this.content, 'traits') <= 0) {
+        this.toast('Plus de pub pour ces traits : utilise des gemmes.', 'info');
+        return false;
+      }
+      if (!(await this.montrerPub('reroll-traits'))) return false;
+    }
+    const r = rerollTraits(this.state, this.content, moyen);
+    if (!r.ok) this.toast(r.reason, 'erreur');
+    else this.saveNow();
+    this.notify();
+    return r.ok;
   }
 
   // ---------- Déménagement et Réputation ----------
@@ -675,8 +823,9 @@ export class Session {
     this.notify();
   }
 
-  upgradeStaff(id: string): void {
-    const r = G.upgradeStaff(this.state, this.content, id);
+  /** Améliore UN dealer (chacun a son niveau). */
+  upgradeStaff(uid: number): void {
+    const r = G.upgradeStaff(this.state, this.content, uid);
     if (!r.ok) this.toast(r.reason ?? 'Impossible', 'erreur');
     else this.saveNow();
     this.notify();
@@ -788,6 +937,7 @@ export class Session {
     this.build.set({ mode: 'off' });
     this.popup.set(null);
     this.cinePause.set(false);
+    this.cineVitesse.set(1);
     this.ecran.set('cine');
     this.notify();
   }

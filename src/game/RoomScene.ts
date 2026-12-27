@@ -4,14 +4,16 @@ import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { formatMoney } from '../sim/format.ts';
 import { layoutBonuses, rectOf, type LayoutBonus } from '../sim/bonus.ts';
-import { decoMult, dealtBy, isCheating, layoutBonusMap, patronDeals, pauseSpot, pileCap, seatPointsOf, tables, tenueOf } from '../sim/game.ts';
+import { decoMult, dealtBy, isCheating, layoutBonusMap, patronDeals, pauseSpot, pileCap, seatPointsOf, tables, tenueOf, venueOf } from '../sim/game.ts';
 import { bodyRect, dealerPoint, ownedMask, rotatedSize, seatPoints, shapeCells, SUB } from '../sim/grid.ts';
-import type { Cell, EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent, Client } from '../sim/types.ts';
+import type { Cell, EquipmentDef, PlacedEquipment, Pt, Rot, SimEvent, Client, PrioBulle } from '../sim/types.ts';
 import { placesMariage } from '../sim/scene.ts';
 import type { Controls } from './controls.ts';
 import { sfx, vibrate } from './sfx.ts';
 import { SPECTACLE_IMAGES, SpectacleView } from './spectacle.ts';
 import { habiller, type Tenue } from './habits.ts';
+import { echelleInterface, estTelephone } from '../ui/echelle.ts';
+import { accepterBulle, type BulleActive } from '../sim/dialogues.ts';
 
 /** Case du décor, en pixels. */
 const T = 32;
@@ -61,6 +63,8 @@ interface CharView {
   /** Hauteur de la bulle (pointe comprise), pour qu'elle ne passe pas sous la barre du haut. */
   bubbleH?: number;
   bubbleUntil: number;
+  /** Importance du message de la bulle (dialogues.ts) : sert à choisir laquelle retirer quand il y en a trop. */
+  bubblePrio?: PrioBulle;
   phase: number;
   cropped: boolean;
   /** Prochain petit effet propre au client (monnaie bizarre…), en ms. */
@@ -115,6 +119,8 @@ interface CharFx {
 }
 
 interface EqView {
+  /** L'objet dessiné (après un déménagement, un autre objet peut reprendre le même numéro). */
+  defId: string;
   sprite: Phaser.GameObjects.Image;
   pile: Phaser.GameObjects.Image;
   full: Phaser.GameObjects.Text;
@@ -203,7 +209,10 @@ export class RoomScene extends Phaser.Scene {
     this.load.image('char:patron', `${BASE}assets/characters/patron.png`);
     for (const t of c.tenues) this.load.image(`char:patron-${t.id}`, `${BASE}assets/characters/patron/${t.id}.png`);
     this.load.image('char:fallback', `${BASE}assets/characters/fallback.png`);
-    for (const s of Object.values(c.staff)) this.load.image(`char:${s.id}`, `${BASE}assets/characters/${s.image}`);
+    for (const s of Object.values(c.staff)) {
+      this.load.image(`char:${s.id}`, `${BASE}assets/characters/${s.image}`);
+      for (const t of s.tenues ?? []) this.load.image(`char:${s.id}@${t.salle}`, `${BASE}assets/characters/${t.image}`);
+    }
     const files = new Set<string>();
     for (const def of Object.values(c.equipment))
       for (const f of [...(def.imagesParRotation ?? []), ...(def.animation?.images ?? []), def.image, def.tabouret, def.fond, ...(def.imagesChaise ?? [])]) if (f) files.add(f);
@@ -263,7 +272,10 @@ export class RoomScene extends Phaser.Scene {
     const entries: [string, string, string][] = [
       ['patron', 'char:patron', 'Patron'],
       ...c.tenues.map((t) => [`patron:${t.id}`, `char:patron-${t.id}`, `Patron (tenue « ${t.nom} »)`] as [string, string, string]),
-      ...Object.values(c.staff).map((s) => [s.id, `char:${s.id}`, s.nom] as [string, string, string]),
+      ...Object.values(c.staff).flatMap((s) => [
+        [s.id, `char:${s.id}`, s.nom] as [string, string, string],
+        ...(s.tenues ?? []).map((t) => [`${s.id}@${t.salle}`, `char:${s.id}@${t.salle}`, `${s.nom} (tenue du lieu ${t.salle})`] as [string, string, string]),
+      ]),
       ...Object.values(c.npcs).map((n) => [n.id, `npc:${n.id}`, `Client « ${n.id} »`] as [string, string, string]),
     ];
     for (const [id, key, label] of entries) this.charTex.set(id, this.checkCharTexture(key, label));
@@ -375,6 +387,7 @@ export class RoomScene extends Phaser.Scene {
           y1 = Math.max(y1, y);
         }
     this.bounds = { minX: this.ox + (x0 - 1) * T, maxX: this.ox + (x1 + 2) * T, minY: this.oy + (y0 - 2) * T, maxY: this.oy + (y1 + 2) * T };
+    this.layoutCamera();
     const nearOwned = (x: number, y: number) => {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isOwned(x + dx, y + dy)) return true;
       return isOwned(x, y + 2);
@@ -671,9 +684,16 @@ export class RoomScene extends Phaser.Scene {
       const def = s.content.equipment[e.defId];
       if (!def) continue;
       let v = this.eqs.get(e.uid);
+      // après un déménagement, un nouvel objet peut avoir le numéro d'un ancien : on ne garde rien de l'ancien (son tapis vert restait au sol)
+      if (v && v.defId !== e.defId) {
+        this.detruireEq(v);
+        this.eqs.delete(e.uid);
+        v = undefined;
+      }
       const stool = def.tabouret && this.textures.exists(`eq:${def.tabouret}`) ? `eq:${def.tabouret}` : 'stool';
       if (!v) {
         v = {
+          defId: e.defId,
           sprite: this.add.image(0, 0, '__DEFAULT'),
           pile: this.add.image(0, 0, 'pile_1').setVisible(false),
           floor: def.fond ? this.add.image(0, 0, `eq:${def.fond}`).setDepth(DEPTH_RUG + 0.05) : null,
@@ -763,18 +783,22 @@ export class RoomScene extends Phaser.Scene {
     }
     for (const [uid, v] of this.eqs)
       if (!seen.has(uid)) {
-        v.sprite.destroy();
-        v.pile.destroy();
-        v.full.destroy();
-        v.noDealer.destroy();
-        v.broken.destroy();
-        v.floor?.destroy();
-        for (const ch of v.chaises) ch.destroy();
-        v.mat?.destroy();
-        v.dealerStool?.destroy();
-        for (const st of v.stools) st.destroy();
+        this.detruireEq(v);
         this.eqs.delete(uid);
       }
+  }
+
+  private detruireEq(v: EqView): void {
+    v.sprite.destroy();
+    v.pile.destroy();
+    v.full.destroy();
+    v.noDealer.destroy();
+    v.broken.destroy();
+    v.floor?.destroy();
+    for (const ch of v.chaises) ch.destroy();
+    v.mat?.destroy();
+    v.dealerStool?.destroy();
+    for (const st of v.stools) st.destroy();
   }
 
   private updatePile(v: EqView, e: PlacedEquipment, def: EquipmentDef): void {
@@ -982,7 +1006,10 @@ export class RoomScene extends Phaser.Scene {
       const ev = e && this.eqs.get(e.uid);
       const d = def && e && def.croupier ? dealerPoint(def, e.x, e.y, e.rot) : null;
       if (def && e && ev && d) extra = this.dealerPose(def, e, d, ev.sprite.depth);
-      update(`s${m.uid}`, m.id, m.x, m.y, m.facing, { moving: m.path.length > 0, sit: m.sit, ...extra });
+      // sa tenue change avec le lieu (tenues dans staff.json)
+      const lieu = venueOf(s.state, s.content).numero;
+      const tenueStaff = [...(s.content.staff[m.id]?.tenues ?? [])].reverse().find((t) => t.salle <= lieu);
+      update(`s${m.uid}`, tenueStaff ? `${m.id}@${tenueStaff.salle}` : m.id, m.x, m.y, m.facing, { moving: m.path.length > 0, sit: m.sit, ...extra });
       this.propFx(this.chars.get(`s${m.uid}`)!, m.plateau ? 'plateau' : null, m.facing);
     }
     for (const [k, v] of this.chars)
@@ -1115,7 +1142,9 @@ export class RoomScene extends Phaser.Scene {
     const moving = !!(dir.dx || dir.dy) || s.state.patronEscorte != null || !!pm?.path.length || !!s.state.patronMariage?.fin;
     const v = this.player;
     let facing = pm ? pm.facing : dir.dx < -0.1 ? -1 : dir.dx > 0.1 ? 1 : v.sprite.flipX ? -1 : 1;
-    if (!moving && !pm) {
+    // jackpot ou gros gain : il saute de joie sur place (il ne court plus)
+    const saute = !!s.state.patronCourse || (!!s.state.patronJackpot && !s.state.patronKO);
+    if (!moving && !pm && !saute) {
       // Sur la place du croupier : il s'assoit à la table, comme un croupier.
       for (const e of tables(s.state, s.content)) {
         if (!patronDeals(s.state, s.content, e)) continue;
@@ -1134,7 +1163,7 @@ export class RoomScene extends Phaser.Scene {
         return;
       }
     }
-    this.poseChar(v, p.x, p.y, facing, { moving: moving && !s.state.patronKO, sit: 0, ko: !!s.state.patronKO }, this.time.now / 1000);
+    this.poseChar(v, p.x, p.y, facing, { moving: moving && !s.state.patronKO, sit: 0, ko: !!s.state.patronKO, ...(saute ? { fete: 'jackpot' as const } : {}) }, this.time.now / 1000);
     const act = s.state.patronAction;
     if (act?.type === 'expulser') this.progressBar(v.sprite.x, v.sprite.y - 36, act.progress, 0xff6a6a);
   }
@@ -1145,7 +1174,24 @@ export class RoomScene extends Phaser.Scene {
     switch (e.type) {
       case 'say': {
         const v = this.chars.get(`c${e.clientId}`);
-        if (v) this.showBubble(v, e.text, e.mood === 'colere');
+        if (!v) break;
+        // pas trop de bulles à la fois : les messages importants (jackpot, expulsion…) passent avant les autres
+        const prio = e.prio ?? 3;
+        const maintenant = this.time.now;
+        const vues: { v: CharView; a: BulleActive }[] = [];
+        for (const [cle, o] of this.chars) {
+          if (!cle.startsWith('c') || o === v || !o.bubble || maintenant > o.bubbleUntil) continue;
+          vues.push({ v: o, a: { prio: o.bubblePrio ?? 3, reste: o.bubbleUntil - maintenant } });
+        }
+        const choix = accepterBulle(this.session.state.clients.length, vues.map((q) => q.a), prio, Math.random());
+        if (choix === false) break;
+        if (typeof choix === 'number') {
+          const out = vues[choix]!.v;
+          out.bubble?.destroy();
+          out.bubble = null;
+        }
+        this.showBubble(v, e.text, e.mood === 'colere', prio < 3);
+        v.bubblePrio = v.bubble ? prio : undefined;
         break;
       }
       case 'collect': {
@@ -1275,17 +1321,18 @@ export class RoomScene extends Phaser.Scene {
   /** Une bulle de dialogue, pointe en (0, 0). */
   private buildBubble(text: string, angry: boolean): { c: Phaser.GameObjects.Container; w: number; h: number } {
     const k = this.cssToWorld;
+    const petit = window.innerHeight <= 500; // téléphone : bulles plus petites
     const label = this.add
       .text(0, 0, text, {
         fontFamily: FONT,
-        fontSize: `${13 * k}px`,
+        fontSize: `${(petit ? 9.5 : 13) * k}px`,
         color: '#1a1020',
         align: 'center',
-        wordWrap: { width: 150 * k },
+        wordWrap: { width: (petit ? 100 : 150) * k },
       })
       .setOrigin(0.5, 1)
       .setResolution(this.zoomLevel * 1.5);
-    const pad = 6 * k;
+    const pad = (petit ? 4 : 6) * k;
     const bw = label.width + pad * 2;
     const bh = label.height + pad * 2;
     const g = this.add.graphics();
@@ -1298,19 +1345,20 @@ export class RoomScene extends Phaser.Scene {
     return { c: this.add.container(0, 0, [g, label]).setDepth(10000), w: bw, h: bh + 5 * k };
   }
 
-  private showBubble(v: CharView, text: string, angry: boolean): void {
+  private showBubble(v: CharView, text: string, angry: boolean, important = false): void {
     const k = this.cssToWorld;
+    const petit = window.innerHeight <= 500; // téléphone : bulles plus petites
     const label = this.add
       .text(0, 0, text, {
         fontFamily: FONT,
-        fontSize: `${13 * k}px`,
+        fontSize: `${(petit ? 9.5 : 13) * k}px`,
         color: '#1a1020',
         align: 'center',
-        wordWrap: { width: 150 * k },
+        wordWrap: { width: (petit ? 100 : 150) * k },
       })
       .setOrigin(0.5, 1)
       .setResolution(this.zoomLevel * 1.5);
-    const pad = 6 * k;
+    const pad = (petit ? 4 : 6) * k;
     const bw = label.width + pad * 2;
     const bh = label.height + pad * 2;
     // Pas de bulles qui se chevauchent : une réplique en colère remplace la voisine, une bavarde attend son tour.
@@ -1318,7 +1366,7 @@ export class RoomScene extends Phaser.Scene {
       if (o === v || !o.bubble) continue;
       const near = Math.abs(o.sprite.x - v.sprite.x) < (bw + o.bubbleW) / 2 + 4 * k && Math.abs(o.sprite.y - v.sprite.y) < 60 * k;
       if (!near) continue;
-      if (!angry) {
+      if (!angry && !important) {
         label.destroy();
         return;
       }
@@ -1873,12 +1921,22 @@ export class RoomScene extends Phaser.Scene {
     this.cameraVenue = v.id;
     const rows = v.camera?.casesVisibles ?? TILES_VISIBLE;
     const near = Math.max(1, Math.round(H / (T * rows)));
-    // En aménagement, on recule d'un cran pour voir plus large.
-    this.zoomLevel = building ? Math.max(1, near - 1) : near;
     const dpr = (this.game.registry.get('dpr') as number) || 1;
+    const avant = this.zoomLevel;
+    if (estTelephone(H / dpr)) {
+      // Téléphone : on recule beaucoup. Le zoom entier le plus fort qui montre toute la salle de départ (murs et bandeau compris),
+      // sans jamais descendre sous 1 pixel d'écran par pixel du décor ; pareil en aménagement.
+      const b = this.bounds;
+      const salle = (b.maxY - b.minY) / T + 1.5;
+      const tout = b.maxY > b.minY ? Math.floor(H / (T * salle)) : near;
+      this.zoomLevel = Math.max(1, Math.round(dpr), Math.min(near, tout));
+    } else {
+      // En aménagement, on recule d'un cran pour voir plus large.
+      this.zoomLevel = building ? Math.max(1, near - 1) : near;
+    }
     this.cssToWorld = dpr / this.zoomLevel;
     this.cameras.main.setZoom(this.zoomLevel);
-    this.camReady = false;
+    if (avant !== this.zoomLevel || !this.camReady) this.camReady = false;
   }
 
   private updateCamera(dt: number): void {
@@ -1899,9 +1957,11 @@ export class RoomScene extends Phaser.Scene {
     const { minX, maxX, minY, maxY } = this.bounds;
     const vw = cam.width / cam.zoom;
     const vh = cam.height / cam.zoom;
-    const hud = 56 * this.cssToWorld; // hauteur du bandeau, en unités du monde
+    // les menus HTML sont réduits sur téléphone (echelle.ts) : le bandeau et la boîte du tutoriel aussi
+    const ui = echelleInterface(window.visualViewport?.height ?? window.innerHeight);
+    const hud = 56 * ui * this.cssToWorld; // hauteur du bandeau, en unités du monde
     // tutoriel : la boîte du Parrain occupe le bas de l'écran, la salle peut remonter au-dessus
-    const bas = this.session.state.tuto && !building ? 84 * this.cssToWorld : 0;
+    const bas = this.session.state.tuto && !building ? 84 * ui * this.cssToWorld : 0;
     const p = this.toWorld(this.session.state.player.x, this.session.state.player.y);
     const wantX = building ? this.panX : p.x;
     const wantY = building ? this.panY : p.y - hud / 2 + bas / 2;

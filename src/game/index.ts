@@ -60,5 +60,21 @@ export function startGame(parent: HTMLElement, session: Session): Phaser.Game {
   };
   window.addEventListener('resize', resize);
   window.visualViewport?.addEventListener('resize', resize);
+  // Retour dans l'appli (ou rotation) : le navigateur donne parfois des tailles provisoires. On recalcule tout, tout de suite
+  // puis un peu plus tard, pour garder le même zoom qu'avant d'être parti.
+  const recalculer = () => {
+    resize();
+    (game.scene.getScene('room') as RoomScene | null)?.layoutCamera();
+    if (game.scene.isActive('cine')) (game.scene.getScene('cine') as CineScene).relayout();
+  };
+  const apresRetour = () => {
+    if (document.visibilityState === 'hidden') return;
+    recalculer();
+    for (const ms of [150, 600, 1500]) setTimeout(recalculer, ms);
+  };
+  document.addEventListener('visibilitychange', apresRetour);
+  window.addEventListener('pageshow', apresRetour);
+  window.addEventListener('focus', apresRetour);
+  window.addEventListener('orientationchange', apresRetour);
   return game;
 }

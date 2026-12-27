@@ -72,20 +72,23 @@ export function Arrivee({ session }: { session: Session }) {
     return () => document.removeEventListener('pointerdown', f);
   }, [visible]);
 
-  // fini quand le joueur a ouvert la boutique sur le bon onglet puis l'a refermée (ou a commencé à poser un objet)
-  // (l'onglet est relu dans la page : il change sans que le reste du jeu le sache)
-  const ouvert = useRef(false);
+  // fini dès que le joueur a vu l'onglet montré (un instant), ou s'il referme la boutique : l'écran redevient normal,
+  // sans flèche ni assombrissement. (L'onglet est relu dans la page : il change sans que le reste du jeu le sache.)
   const onglet = montre?.onglet;
   useEffect(() => {
-    ouvert.current = false;
     if (!onglet) return;
+    let depuis = 0;
+    let vu = false;
     const t = setInterval(() => {
       const p = session.panel.get();
       const surLeBonOnglet = p === 'boutique' && !!document.querySelector(`[data-testid=onglet-${onglet}][aria-selected=true]`);
-      if (surLeBonOnglet) ouvert.current = true;
-      else if (ouvert.current && (p === 'none' || session.build.get().mode !== 'off')) {
-        ouvert.current = false;
-        session.finArrivee();
+      if (surLeBonOnglet) {
+        vu = true;
+        depuis ||= Date.now();
+        if (Date.now() - depuis > 1500) session.finArrivee();
+      } else {
+        depuis = 0;
+        if (vu && (p === 'none' || session.build.get().mode !== 'off')) session.finArrivee();
       }
     }, 150);
     return () => clearInterval(t);
@@ -104,7 +107,7 @@ export function Arrivee({ session }: { session: Session }) {
     else if (b.mode === 'select') menus = [sel('btn-fin-amenager')];
     else if (p !== 'boutique') menus = p === 'none' ? [sel('btn-boutique')] : ['[aria-label=Fermer]'];
     else if (!existe(`[data-testid=onglet-${m.onglet}][aria-selected=true]`)) menus = [sel(`onglet-${m.onglet}`)];
-    else menus = m.objet && existe(sel(`buy-${m.objet}`)) ? [sel(`buy-${m.objet}`)] : !m.objet && m.onglet === 'zones' ? ['[data-testid^=zone-]'] : [];
+    else menus = m.objet && existe(sel(`fiche-${m.objet}`)) ? [sel(`fiche-${m.objet}`)] : !m.objet && m.onglet === 'zones' ? ['[data-testid^=fiche-]'] : [];
     return { cle: `${q.id}|${p}`, menus, monde: [] };
   }, [session]);
 

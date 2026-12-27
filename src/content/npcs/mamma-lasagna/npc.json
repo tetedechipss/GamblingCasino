@@ -12,6 +12,7 @@
   "jeuxPreferes": ["machine-a-sous", "roulette"],
   "jeuxExclusifs": false,
   "comportement": "attire-foule",
+  "cinematique": true,
   "grosseMise": 0.06,
   "repliques": {
     "arrivee": ["Mangez ! Euh… jouez !", "Toute la famille est là. Même le cousin qu'on n'aime pas.", "J'ai apporté des lasagnes pour le dealer."],

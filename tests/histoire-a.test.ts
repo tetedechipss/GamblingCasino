@@ -41,7 +41,7 @@ describe('le dealer', () => {
   });
 
   it('les machines à sous et le flipper n’ont pas besoin de dealer', () => {
-    for (const id of ['machine-pourrie', 'machine-occasion', 'flipper', 'machine-sept']) {
+    for (const id of ['machine-pourrie', 'machine-occasion', 'machine-salon', 'machine-sept']) {
       const s = createGame(vrai, 1, vrai.equipment[id]!.lieux[0]);
       s.player = { x: 0.5, y: 0.5 };
       const e = { uid: 99, defId: id, x: 0, y: 0, rot: 0 as const, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0, pleinDepuis: 0 };

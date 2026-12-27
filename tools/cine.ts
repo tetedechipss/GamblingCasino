@@ -68,7 +68,8 @@ async function profilTest(navigateur: Browser, profil: Profil): Promise<string[]
     }
     const duree = Math.round((Date.now() - debut) / 1000);
     console.log(`  ${profil.id} ${id} : ${duree} s, ${n} captures`);
-    if (duree < 25 || duree > 75) erreurs.push(`[durée] ${id} dure ${duree} s (attendu 30 à 60 s)`);
+    // (les textes vont 3 fois plus vite depuis regles.json → texte.vitesse : les cinématiques durent 20 à 40 s)
+    if (duree < 15 || duree > 75) erreurs.push(`[durée] ${id} dure ${duree} s (attendu 20 à 60 s)`);
   };
 
   try {
@@ -105,7 +106,14 @@ async function profilTest(navigateur: Browser, profil: Profil): Promise<string[]
 
     // ---- accueil avec une partie ; copie de l'ancienne partie ----
     await page.evaluate(() => (window as Any).__session.saveNow());
-    await page.reload();
+    // une partie existe : l'accueil ne s'affiche plus tout seul, on revient directement dans la partie
+    await page.goto(URL);
+    await page.waitForFunction(() => (window as Any).__session, null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    if (await page.$('[data-testid=accueil]')) erreurs.push("[accueil] l'accueil s'affiche alors qu'une partie existe");
+    if ((await ecran()) === 'accueil') erreurs.push("[accueil] l'écran est l'accueil alors qu'une partie existe");
+    // (en développement, ?accueil=oui le montre quand même : pour les captures)
+    await page.goto(URL + '?accueil=oui');
     await page.waitForSelector('[data-testid=accueil-continuer]', { timeout: 30000 });
     await page.waitForTimeout(2000);
     await shot('accueil-avec-partie');
@@ -132,9 +140,9 @@ async function profilTest(navigateur: Browser, profil: Profil): Promise<string[]
     await page.waitForTimeout(3000);
     const avant = await page.evaluate(() => (window as Any).__session.state.meta.histoire.cine as string | null);
     await page.evaluate(() => (window as Any).__session.saveNow());
-    await page.reload();
-    await page.waitForSelector('[data-testid=accueil-continuer]', { timeout: 30000 });
-    await toucher('[data-testid=accueil-continuer]');
+    await page.goto(URL);
+    await page.waitForFunction(() => (window as Any).__session, null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
     const apres = await page.evaluate(() => {
       const h = (window as Any).__session.state.meta.histoire;
       return { cine: h.cine, arrivee: h.arrivee, vues: h.vues, ecran: (window as Any).__session.ecran.get() };
@@ -156,6 +164,7 @@ async function profilTest(navigateur: Browser, profil: Profil): Promise<string[]
           s.state.meta.histoire.cine = null;
           s.state.meta.histoire.arrivee = i;
           s.panel.set('none');
+          s.popup.set(null); // l'argent de l'essai suffit au bail : la fenêtre « Tu peux déménager » ne doit pas cacher le message
           s.notify();
         },
         [id, lieu],
@@ -164,16 +173,20 @@ async function profilTest(navigateur: Browser, profil: Profil): Promise<string[]
       await page.waitForTimeout(6000);
       await shot(`arrivee-${id}-1-boite`);
       await toucher('[data-testid=btn-boutique]');
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(400);
       await shot(`arrivee-${id}-2-boutique`);
+      // (l'onglet montré est parfois déjà ouvert : le message s'efface alors 1,5 s plus tard, la flèche se vérifie tout de suite)
+      if (!(await page.$('[data-testid=tuto-fleche]'))) erreurs.push(`[arrivée ${id}] aucune flèche dans la boutique`);
       const ong = await page.evaluate((i) => (window as Any).__session.content.histoire.cines[i].arrivee.montre.onglet as string, id);
       await toucher(`[data-testid=onglet-${ong}]`);
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(800);
       await shot(`arrivee-${id}-3-onglet`);
-      if (!(await page.$('[data-testid=tuto-fleche]'))) erreurs.push(`[arrivée ${id}] aucune flèche dans la boutique`);
+      // une fois l'onglet vu, le message s'efface tout seul : l'écran redevient normal, boutique encore ouverte
+      await page.waitForTimeout(2200);
+      await shot(`arrivee-${id}-4-fini`);
+      if (await page.evaluate(() => !!(window as Any).__session.state.meta.histoire.arrivee)) erreurs.push(`[arrivée ${id}] le message ne s'efface pas après avoir vu l'onglet`);
+      if (await page.$('[data-testid=tuto-fleche]')) erreurs.push(`[arrivée ${id}] la flèche reste après avoir vu l'onglet`);
       await page.evaluate(() => (window as Any).__session.panel.set('none'));
-      await page.waitForTimeout(600);
-      if (await page.evaluate(() => !!(window as Any).__session.state.meta.histoire.arrivee)) erreurs.push(`[arrivée ${id}] le message ne s'efface pas quand la boutique est refermée`);
     }
   } catch (e) {
     erreurs.push(`[cine] ${(e as Error).message.split('\n')[0]}`);

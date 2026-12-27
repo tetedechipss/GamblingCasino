@@ -125,8 +125,14 @@ export function autoPlay(s: GameState, seconds: number, collectEvery = 15): Mile
     if (cashier && !staffCount(s, 'bricoleur')) tryHire('bricoleur');
     if (staffCount(s, 'bricoleur') && !staffCount(s, 'videur')) tryHire('videur');
     if (m.fullyAutomated === undefined && AUTOMATION.every((id) => staffCount(s, id) > 0) && staffCount(s, 'croupier') >= tbl.length) m.fullyAutomated = t;
-    for (const id of ['caissier', 'croupier', 'bricoleur'])
-      if (staffCount(s, id) && s.money >= staffUpgradePrice(s, c, id) * 3) upgradeStaff(s, c, id);
+    // un seul dealer à la fois : le moins amélioré d'abord
+    for (const d of s.staff.filter((q) => q.id === 'croupier').sort((a, b) => (a.niveau ?? 1) - (b.niveau ?? 1))) {
+      const prix = staffUpgradePrice(s, c, d);
+      if (Number.isFinite(prix) && s.money >= prix * 3) {
+        upgradeStaff(s, c, d.uid);
+        break;
+      }
+    }
 
     // Économise pour le premier employé une fois quelques machines posées.
     if (!s.staff.length && s.equipment.length >= 3) continue;

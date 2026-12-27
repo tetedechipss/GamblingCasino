@@ -15,12 +15,12 @@
   "grosseMise": 0.08,
   "repliques": {
     "arrivee": ["Bonsoir mes chers administrés !", "Je ne fais que passer. Comme les subventions."],
-    "attente": ["Je vous promets une partie. Plus tard.", "Votez pour moi… euh, jouez avec moi.", "Il faudrait un rond-point, ici."],
-    "depart": ["Je reviendrai. C'est une promesse… de campagne.", "Je dois aller couper un ruban."],
-    "jackpot": ["C'est l'argent du contribuable qui rentre à la maison !", "Je déclare ce jackpot ouvert !"],
+    "attente": ["Je ne suis pas addict au jeu, je vérifie que tout est réglementaire."],
+    "depart": ["Je reviendrai. C'est une promesse de campagne."],
+    "jackpot": ["C'est l'argent du contribuable qui rentre à la maison !"],
     "grossePerte": ["Mon budget municipal !", "La piscine ne se fera pas…"],
     "jackpotVoisin": ["Je vais créer une taxe sur les jackpots.", "Félicitations, administré !"],
-    "sortie": ["Je vais devoir augmenter les impôts locaux.", "Ce sera dans le compte rendu du conseil."]
+    "sortie": ["Je vais devoir augmenter les impôts locaux.", "J'espère que mes électeurs ne m'en voudront pas trop..."]
   },
   "apparence": {
     "tete": "humain",

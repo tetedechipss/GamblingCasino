@@ -47,6 +47,8 @@ function salleAvecScene(lieu: keyof typeof SCENES, seed = 3): GameState {
   }
   for (let i = 0; i < 12; i++) spawnClient(s, c, [], '*');
   advance(s, c, 25);
+  // un jackpot ou un gros gain au hasard peut occuper le patron : on attend qu'il soit libre
+  for (let i = 0; i < 2000 && (s.patronEscorte != null || s.patronCourse || s.patronJackpot || s.patronKO); i++) step(s, c);
   return s;
 }
 
@@ -388,7 +390,7 @@ describe('le mariage (Las Vegas)', () => {
 
   it('le patron marie deux clients présents : vrais noms, « oui », confettis, bonus, puis ils reprennent leur vie', () => {
     const s = vegasAvecMariage();
-    expect(mariables(s).length).toBeGreaterThanOrEqual(2);
+    expect(mariables(s, c).length).toBeGreaterThanOrEqual(2);
     const generosite = mods(s, c).generosite;
     const ev: SimEvent[] = [];
     expect(lancerMariage(s, c, ev).ok).toBe(true);

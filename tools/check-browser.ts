@@ -300,6 +300,8 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
       if (spot) G.buy(st, c, spot);
     }
     st.money = 20000;
+    // le bail suffit à lui seul : la fenêtre « Tu peux déménager » a pu s'afficher plus tôt (argent de départ du test)
+    st.demenagementPropose = false;
     // un paquet gagné pendant ce temps ne doit pas passer devant la fenêtre du déménagement
     s.paquetsVus = 999;
     s.popup.set(null);
@@ -312,7 +314,6 @@ async function run(name: string, page: Page, isPhone: boolean): Promise<string[]
   await page.screenshot({ path: `${OUT}/${name}-13-demenager.png` });
   await tap('[data-testid^=trait-]');
   await tap('[data-testid=btn-demenager-go]');
-  await tap('[data-testid=btn-demenager-ok]');
   await page.waitForTimeout(3000);
   const lieu = await page.evaluate(() => (window as unknown as Any).__session.state.venueId as string);
   if (lieu !== 'arriere-salle') errors.push(`[test] déménagement : toujours dans « ${lieu} »`);

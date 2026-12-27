@@ -2,7 +2,7 @@
   "id": "diva-paillettes",
   "nom": "Diva Paillettes",
   "description": "Elle vient incognito. Avec trois photographes.",
-  "lieux": [5],
+  "lieux": [4, 5],
   "qualiteMin": 4,
   "poids": 2,
   "budget": 900,
@@ -10,17 +10,17 @@
   "patience": 90,
   "vitesse": 0.9,
   "jeuxPreferes": ["roulette", "machine-a-sous"],
-  "jeuxExclusifs": false,
+  "jeuxExclusifs": true,
   "comportement": "amene-ami",
   "grosseMise": 0.1,
   "repliques": {
     "arrivee": ["Pas de photos ! Enfin, juste une.", "Chéri, où est mon tapis rouge ?"],
     "attente": ["Une star ne fait pas la queue, darling.", "Mon agent va entendre parler de ça."],
     "depart": ["Bisous, bisous !", "Je file, j’ai un gala."],
-    "jackpot": ["Ce sera dans mon prochain clip !", "Je le savais, je suis bénie !"],
-    "grossePerte": ["Mon agent dira que c’était un rôle.", "C’est pour mon prochain film… dramatique."],
+    "jackpot": ["Haha, je comprends pas ce qui se passe… j'ai gagné ?"],
+    "grossePerte": ["Pffff, qui est le plouc qui m'a recommandé cet endroit ?!"],
     "jackpotVoisin": ["Pourquoi personne ne me filme, MOI ?", "Il me vole la vedette !"],
-    "sortie": ["Mon agent va me renvoyer. Encore.", "Je vais devoir faire de la pub pour des yaourts."]
+    "sortie": ["Mon agent va me renvoyer...", "Je vais devoir faire de la pub pour des yaourts..."]
   },
   "apparence": {
     "tete": "humain",

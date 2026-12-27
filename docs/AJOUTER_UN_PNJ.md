@@ -71,6 +71,7 @@ Les parties existantes ne cassent pas : il disparaît simplement du jeu.
 | Seulement ces jeux | `jeuxExclusifs` | `true` = il ne joue **qu'à** ces jeux (s'il n'y en a aucun dans le casino, il ne vient pas) ; `false` = de préférence, sinon ailleurs | `true` |
 | Comportement | `comportement` | effet spécial, voir plus bas | `"normal"` |
 | Gros gain 🤑 | `grosseMise` | chance (de 0 à 1) qu'il mise énormément pendant une visite et perde tout : le casino encaisse un gros gain (son budget ×6). Affichée avec 🤑 dans l'onglet Clients. 0 = jamais (un clochard), 0,3 = souvent (un cheikh) | `0.05` |
+| Boit des verres / Peut se marier | `boit`, `marie` | `false` = il ne boit jamais (ni verre à sa table, ni coin boisson) / il n'est jamais choisi pour un mariage. Absents = oui | `false` |
 | Répliques | `repliques` | phrases des bulles : `arrivee`, `attente`, `depart`, `jackpot` (il gagne le jackpot), `grossePerte` (sa grosse mise est perdue), `jackpotVoisin` (un autre client gagne le jackpot ; vide = phrases communes de `texts.json`), `sortie` (ruiné par sa grosse mise, raccompagné dehors : « Ma femme va me tuer ») | voir les clients existants |
 | (Composer) | `apparence` | la composition faite dans l'atelier, pour pouvoir la retoucher. Le jeu l'ignore. | |
 

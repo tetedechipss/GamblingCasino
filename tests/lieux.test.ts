@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advance, buy, buyZone, fill, multPrix, priceOf, roomOf, spawnClient, startZones, venueOf } from '../src/sim/game.ts';
-import { answerDemande, onClientContent, triggerMecanique } from '../src/sim/mecaniques.ts';
+import { onClientContent, triggerMecanique } from '../src/sim/mecaniques.ts';
 import { arriverDirectement } from '../src/sim/progression.ts';
 import { deserialize, serialize } from '../src/sim/save.ts';
 import type { SimEvent } from '../src/sim/types.ts';
@@ -48,21 +48,9 @@ describe('lieux 3 à 5', () => {
     }
   });
 
-  it('salle des fêtes : la fête démarre après assez de clients contents, puis s’arrête', () => {
-    const s = arriverDirectement(newGame(), c, 'petite-ville');
-    const m = venueOf(s, c).mecanique;
-    expect(m?.type).toBe('fete');
-    if (m?.type !== 'fete') return;
-    const ev: SimEvent[] = [];
-    const npc = Object.values(c.npcs)[0]!;
-    const cl = spawnClient(s, c, ev, npc.id)!;
-    for (let i = 0; i < m.clientsParFete; i++) onClientContent(s, c, cl, npc, ev);
-    expect(s.meca.enCours).toBeGreaterThan(0);
-    expect(s.stats.fetes).toBe(1);
-    expect(ev.some((e) => e.type === 'meca' && e.quoi === 'debut')).toBe(true);
-    advance(s, c, m.duree + 1);
-    expect(s.meca.enCours).toBe(0);
-    expect(s.effets.some((e) => e.id.startsWith('meca'))).toBe(false);
+  it('plus de mission « Fête au village » ni « Faveurs du parrain » (retirées à la demande du créateur)', () => {
+    expect(c.venues['petite-ville']!.mecanique).toBeUndefined();
+    expect(c.venues['ville-mafieuse']!.mecanique).toBeUndefined();
   });
 
   it('le maire laisse un pourboire quand il part content', () => {
@@ -96,44 +84,6 @@ describe('lieux 3 à 5', () => {
     expect(again.ok).toBe(true);
   });
 
-  it('ville mafieuse : le parrain vient demander une faveur ; 3 faveurs = un cadeau', () => {
-    const s = arriverDirectement(newGame(), c, 'ville-mafieuse');
-    const m = venueOf(s, c).mecanique;
-    expect(m?.type).toBe('parrain');
-    if (m?.type !== 'parrain') return;
-    advance(s, c, m.premierApres + 1);
-    expect(s.demande?.source).toBe('parrain');
-    expect(s.clients.some((q) => q.npcId === m.client) || s.fileArrivees.includes(m.client)).toBe(true);
-    s.money = 1e6;
-    let ev: SimEvent[] = [];
-    for (let k = 0; k < m.faveursPourCadeau; k++) {
-      if (!s.demande) {
-        s.meca.timer = 0.01;
-        s.demande = null;
-        advance(s, c, 0.1);
-      }
-      const def = m.faveurs.find((f) => f.id === s.demande!.id)!;
-      ev = [];
-      answerDemande(s, c, def.choix.findIndex((ch) => ch.faveur), ev);
-    }
-    expect(s.stats.faveurs).toBe(m.faveursPourCadeau);
-    expect(ev.some((e) => e.type === 'meca' && e.quoi === 'cadeau')).toBe(true);
-    expect(s.meca.faveurs).toBe(0);
-  });
-
-  it('refuser une faveur ne ruine jamais : effets courts, pertes limitées', () => {
-    const m = c.venues['ville-mafieuse']!.mecanique;
-    if (m?.type !== 'parrain') throw new Error('pas de parrain');
-    for (const f of m.faveurs) {
-      // le choix par défaut (sans réponse) est un refus
-      expect(f.choix[f.defaut]?.faveur, f.id).toBeFalsy();
-      for (const ch of f.choix) {
-        expect(ch.duree ?? 0, f.id).toBeLessThanOrEqual(180);
-        for (const a of ch.actions ?? []) if (a.code === 'perte') expect(a.part, f.id).toBeLessThanOrEqual(0.25);
-      }
-    }
-  });
-
   it('Bruno la Muraille fait fuir les tricheurs autour de lui', () => {
     const s = arriverDirectement(newGame(), c, 'ville-mafieuse');
     const ev: SimEvent[] = [];
@@ -153,7 +103,7 @@ describe('lieux 3 à 5', () => {
   it('le livreur offre un verre aux joueurs autour de lui, une seule fois chacun', () => {
     const s = arriverDirectement(newGame(), c, 'las-vegas');
     const ev: SimEvent[] = [];
-    const q = spawnClient(s, c, ev, 'mamie-startup')!;
+    const q = spawnClient(s, c, ev, 'jules')!;
     const l = spawnClient(s, c, ev, 'livreur-bubble-tea')!;
     q.phase = 'joue';
     l.x = q.x + 1;

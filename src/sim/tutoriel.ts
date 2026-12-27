@@ -11,7 +11,6 @@ import {
   countOwned,
   dealerSpot,
   equipmentCenter,
-  fill,
   freeSeats,
   hirePrice,
   jackpot,
@@ -198,7 +197,7 @@ function clientRare(s: GameState, c: Content): string {
   const k = c.tutoriel!;
   if (c.npcs[k.clientRare] && !s.seen[k.clientRare]) return k.clientRare;
   const n = venueOf(s, c).numero;
-  const autre = Object.values(c.npcs).find((q) => q.lieux.includes(n) && q.rarete !== 'commun' && q.comportement !== 'tricheur' && !s.seen[q.id]);
+  const autre = Object.values(c.npcs).find((q) => !q.cinematique && q.lieux.includes(n) && q.rarete !== 'commun' && q.comportement !== 'tricheur' && !s.seen[q.id]);
   return autre?.id ?? k.clientRare;
 }
 
@@ -429,8 +428,7 @@ function remplir(texte: string, s: GameState, c: Content): string {
   const next = nextVenue(s, c);
   return texte
     .replaceAll('{gain}', formatMoney(k.gainDealer))
-    .replaceAll('{bail}', formatMoney(next?.bail ?? 0))
-    .replaceAll('{remplissage}', `${Math.round(venueOf(s, c).remplissageDemenagement * 100)} %`);
+    .replaceAll('{bail}', formatMoney(next?.bail ?? 0));
 }
 
 /** Tout ce que l'interface affiche pour l'étape en cours (null : pas de tutoriel). `tactile` : textes pour écran tactile. */
@@ -486,14 +484,8 @@ export function vueTuto(s: GameState, c: Content, tactile: boolean): VueTuto | n
     }
     case 'demenager': {
       const next = nextVenue(s, c);
-      const v = venueOf(s, c);
       if (next) {
         jauges.push({ texte: `💰 ${formatMoney(s.money)} / ${formatMoney(next.bail)}`, k: Math.min(1, s.money / Math.max(1, next.bail)) });
-        const f = fill(s, c);
-        jauges.push({
-          texte: `🏗️ Salle remplie : ${Math.floor(f * 100)} % / ${Math.round(v.remplissageDemenagement * 100)} %`,
-          k: Math.min(1, f / Math.max(0.01, v.remplissageDemenagement)),
-        });
       }
       break;
     }

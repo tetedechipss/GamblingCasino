@@ -29,7 +29,7 @@ describe('objets propres à chaque lieu', () => {
     expect(ids('cave')).toEqual(['machine-pourrie', 'poker-cave', 'radio', 'table-whisky', 'vieille-tele']);
   });
   it('la boutique de l’arrière-salle', () => {
-    expect(ids('arriere-salle')).toEqual(['billard', 'blackjack-salon', 'flechettes', 'flipper', 'machine-occasion', 'poker-salon', 'tele-moderne', 'vieux-canape']);
+    expect(ids('arriere-salle')).toEqual(['billard', 'blackjack-salon', 'flechettes', 'machine-occasion', 'machine-salon', 'poker-salon', 'tele-moderne', 'vieux-canape']);
   });
   it('le billard est la décoration la plus chère', () => {
     const decos = ids('arriere-salle').map((id) => c.equipment[id]!).filter((d) => d.categorie === 'deco');
@@ -42,7 +42,7 @@ describe('objets propres à chaque lieu', () => {
   });
   it('un client qui ne joue qu’aux machines à sous vient dès qu’il y a une machine pourrie', () => {
     expect(genreOf(c, 'machine-pourrie')).toBe('machine-a-sous');
-    expect(genreOf(c, 'flipper')).toBe('machine-a-sous');
+    expect(genreOf(c, 'machine-salon')).toBe('machine-a-sous');
     const s = createGame(c, 3);
     s.equipment.push(newEquipment(50, 'machine-pourrie', 0, 4, 0, 25));
     const vus = new Set<string>();
@@ -74,7 +74,7 @@ describe('anciennes sauvegardes', () => {
     const r = charger(ancienne('arriere-salle', [['blackjack', 0], ['machine-a-sous', 200], ['poker', 12000], ['canape', 2000], ['roulette', 3200, 2]]));
     expect(r.state.equipment.map((e) => e.defId)).toEqual(['blackjack-salon', 'machine-occasion', 'poker-salon', 'vieux-canape', 'table-bouteilles']);
     // roulette 3200 + son niveau 2 (400 × 8 × 2,5)
-    expect(r.state.money).toBe(1000 + 3200 + 400 * 8 * c.regles.niveaux.prix);
+    expect(r.state.money).toBe(1000 + 3200 + 400 * 8 * 2.5);
   });
   it('le lot 2 ne touche pas aux lieux 3 à 5', () => {
     const r = charger(ancienne('las-vegas', [['bonsai', 350]]));

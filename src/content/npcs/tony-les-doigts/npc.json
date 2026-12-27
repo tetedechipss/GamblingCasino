@@ -10,6 +10,7 @@
   "patience": 100,
   "vitesse": 1,
   "jeuxPreferes": ["blackjack"],
+  "jeuxExclusifs": false,
   "comportement": "normal",
   "grosseMise": 0.1,
   "repliques": {

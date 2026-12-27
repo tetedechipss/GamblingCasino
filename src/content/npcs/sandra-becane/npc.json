@@ -2,7 +2,7 @@
   "id": "sandra-becane",
   "nom": "Sandra Bécane",
   "description": "Ne retire jamais son casque. Personne n’a jamais vu son visage.",
-  "lieux": [1, 2, 3],
+  "lieux": [3, 4],
   "qualiteMin": 1,
   "poids": 3,
   "budget": 50,
@@ -10,16 +10,17 @@
   "patience": 80,
   "vitesse": 1.3,
   "jeuxPreferes": ["roulette", "machine-a-sous"],
+  "jeuxExclusifs": false,
   "comportement": "normal",
   "grosseMise": 0.04,
   "repliques": {
-    "arrivee": ["Mmmf mmf !", "(elle tapote son casque pour dire bonjour)"],
-    "attente": ["Mmmmf…", "(elle fait vroum-vroum avec sa bouche)"],
-    "depart": ["Mmf mmf !", "(elle repart pleins gaz)"],
-    "jackpot": ["MMMMMF !!!", "(danse de la victoire en casque)"],
-    "grossePerte": ["(soupir étouffé dans le casque)", "Mmmf… mmf."],
-    "jackpotVoisin": ["…", "(Elle hoche son casque, pas contente.)"],
-    "sortie": ["…", "(Elle repart en poussant sa moto.)"]
+    "arrivee": ["Mmmf mmf !"],
+    "attente": ["Mmmmf…"],
+    "depart": ["Mmf mmf !"],
+    "jackpot": ["MMMMMF !!!"],
+    "grossePerte": ["Mmmf… mmf."],
+    "jackpotVoisin": ["…"],
+    "sortie": ["…"]
   },
   "apparence": {
     "tete": "humain",

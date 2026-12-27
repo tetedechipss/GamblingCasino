@@ -39,6 +39,8 @@ import { REPLIQUE_MAX } from '../src/sim/content.ts';
 import { vraiContenu as c } from './helpers.ts';
 
 const k = c.tutoriel!;
+// un plombier qui passerait par hasard réparerait la machine du tutoriel en un clin d'œil : l'étape « panne » serait sautée
+if (c.npcs['plombier-egare']) c.npcs['plombier-egare'].poids = 0;
 
 function nouvellePartie(seed = 7): GameState {
   const s = createGame(c, seed);
@@ -387,7 +389,7 @@ describe('Tutoriel de la cave', () => {
   });
 
   it('le tricheur n’est chassé qu’après que le joueur a fait bouger le patron (pas avant que le Parrain ait parlé)', () => {
-    const s = nouvellePartie(5);
+    const s = nouvellePartie(6);
     const journal: string[] = [];
     for (let t = 0; t < 600 && !(s.tuto && etapeTuto(s.tuto) === 'tricheur'); t++) {
       jouerEtape(s, journal);
@@ -437,7 +439,7 @@ describe('Tutoriel de la cave', () => {
     }
     const dem = vueTuto(s, c, false)!;
     expect(dem.appui).toBe(true);
-    expect(dem.jauges).toHaveLength(2);
+    expect(dem.jauges).toHaveLength(1); // seulement l'argent du bail
     expect(dem.repliques.join(' ')).toMatch(/9 k \$/);
   });
 

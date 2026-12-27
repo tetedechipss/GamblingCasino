@@ -227,6 +227,8 @@ export function Tutoriel({ session }: { session: Session }) {
     if (lettres !== 0) setLettres(0);
   }
   const visible = panel === 'none' && build.mode === 'off' && !popup && !absence && !nouveautes && !redemarrage;
+  // regles.json → texte.vitesse : 3 = trois fois plus vite (lettres écrites et temps de lecture)
+  const vitesse = Math.max(0.1, session.content.regles.texte.vitesse);
   const nbLignes = vue?.repliques.length ?? 0;
   const texte = vue?.repliques[Math.min(ligne, nbLignes - 1)] ?? '';
   const fini = lettres >= texte.length;
@@ -237,7 +239,7 @@ export function Tutoriel({ session }: { session: Session }) {
   useEffect(() => {
     if (!visible || confirmer) return;
     if (!fini) {
-      const id = setTimeout(() => setLettres((n) => Math.min(texte.length, n + 2)), 2000 / VITESSE_TEXTE);
+      const id = setTimeout(() => setLettres((n) => Math.min(texte.length, n + Math.max(1, Math.round(2 * vitesse)))), 2000 / VITESSE_TEXTE);
       return () => clearTimeout(id);
     }
     if (derniereLigne && !lecture) return;
@@ -248,10 +250,10 @@ export function Tutoriel({ session }: { session: Session }) {
           setLettres(0);
         } else session.tutoGeste('lecture');
       },
-      (PAUSE_BASE + PAUSE_PAR_LETTRE * texte.length) * 1000,
+      ((PAUSE_BASE + PAUSE_PAR_LETTRE * texte.length) * 1000) / vitesse,
     );
     return () => clearTimeout(id);
-  }, [visible, confirmer, fini, derniereLigne, lecture, texte, lettres, session]);
+  }, [visible, confirmer, fini, derniereLigne, lecture, texte, lettres, session, vitesse]);
   // un appui n'importe où passe la réplique (d'abord elle s'écrit d'un coup, puis la suivante) ; la dernière réplique d'une
   // étape qui demande une action ne se passe jamais : seule l'action fait avancer
   const appui = useRef<() => void>(() => {});

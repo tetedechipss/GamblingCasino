@@ -11,6 +11,7 @@
   "vitesse": 0.5,
   "jeuxPreferes": ["roulette", "blackjack"],
   "comportement": "normal",
+  "cinematique": true,
   "grosseMise": 0.175,
   "repliques": {
     "arrivee": ["Bonsoir. J'ai garé l'océan devant.", "Qu'on m'apporte une chaise. Très solide."],

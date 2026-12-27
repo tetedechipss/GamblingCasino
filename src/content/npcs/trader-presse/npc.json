@@ -3,7 +3,7 @@
   "nom": "Le Trader Pressé",
   "description": "Il a trois téléphones, deux montres et zéro minute. Il joue vite, parle vite, et laisse un gros pourboire pour ne pas attendre la monnaie.",
   "lieux": [5],
-  "qualiteMin": 3,
+  "qualiteMin": 4,
   "poids": 5,
   "budget": 300,
   "generosite": 2.2,
@@ -14,13 +14,17 @@
   "comportement": "pourboire",
   "grosseMise": 0.15,
   "repliques": {
-    "arrivee": ["Vite, vite, la bourse ouvre à Tokyo !", "J'ai quatre minutes. Trois et demie.", "Je prends tout. Non, rien. Si, tout !"],
-    "attente": ["Le temps, c'est de l'argent ! Le vôtre, là !", "Je vends ma place. Qui achète ?", "Allô ? Non, je suis en réunion. Au casino."],
+    "arrivee": ["Vite, vite, la bourse ouvre à Tokyo !", "J'ai quatre minutes. Trois et demie.", "Je prends tout."],
+    "attente": [
+      "Le temps, c'est de l'argent ! Le vôtre, là !",
+      "Je vends ma place. Qui achète ?",
+      "Allô ? Non, je suis en réunion. Au casino."
+    ],
     "depart": ["Gardez la monnaie, je n'ai pas le temps de compter !", "Je file, j'ai un krach à 21 h."],
     "jackpot": ["ACHETEZ ! ACHETEZ TOUT !", "Plus-value ! PLUS-VALUE !"],
-    "grossePerte": ["Correction technique ! Ce n'est qu'une correction technique !", "Mon portefeuille… il est en baisse… à zéro."],
+    "grossePerte": ["Correction technique ! Ce n'est qu'une correction technique !"],
     "jackpotVoisin": ["Je rachète ton jackpot, prix d'ami !", "Délit d'initié, j'en suis sûr !"],
-    "sortie": ["Je reviens dès que le marché remonte.", "Faillite personnelle, mais avec style."]
+    "sortie": ["Je reviens dès que le marché remonte.", "Faillite personnelle..."]
   },
   "apparence": {
     "tete": "humain",

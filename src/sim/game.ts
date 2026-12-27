@@ -10,7 +10,9 @@ import {
   entranceCell,
   fillRatio,
   footprintCells,
+  collides,
   isPatronFree,
+  libreProche,
   isWalkable,
   moveWithCollision,
   nearestWalkable,
@@ -33,14 +35,13 @@ import { updateScene } from './scene.ts';
 import { tutoBloqueExpulsion, tutoBloqueRamassage, tutoBouge, tutoMaxClients, tutoRevendu, tableOfferte, updateTuto } from './tutoriel.ts';
 import type { Cell, Client, Content, EquipmentDef, GameState, Meta, NpcDef, PlacedEquipment, Pt, SimEvent, StaffDef, StaffMember, ServiceDef, TenueDef, VenueDef, ZoneDef, Verre } from './types.ts';
 
-export const STATE_VERSION = 26;
+export const STATE_VERSION = 30;
 /** Les places debout (carte « Tout le monde debout ») ont un numéro à partir de celui-ci. */
 export const STANDING = 100;
 /** Durée d'un pas de simulation (secondes). */
 export const DT = 0.05;
 /** Vitesse de marche de base, en cases par seconde. */
 export const WALK = 2.2;
-export const PRICE_GROWTH = 1.15;
 export const RESALE = 0.5;
 /** Distance (en cases, depuis le bord de l'objet) à laquelle le patron ramasse tout seul. */
 export const REACH = 1.4;
@@ -103,19 +104,42 @@ export function priceOf(s: GameState, c: Content, defId: string): number {
   if (!def) return Infinity;
   // tutoriel : la première table de poker est offerte
   if (tableOfferte(s, c, defId)) return 0;
-  return Math.round(def.prix * multPrix(s, c) * PRICE_GROWTH ** countOwned(s, defId) * modsOf(s, c).prix);
+  return Math.round(def.prix * multPrix(s, c) * c.paliers.croissance ** countOwned(s, defId) * modsOf(s, c).prix);
 }
 
+/**
+ * Argent que rapporte ce jeu par seconde quand toutes ses places sont prises (client moyen, avec un croupier de base) :
+ * sert à fixer le « plein » de sa pile. Une table pleine compte ses bonus de table complète.
+ */
+export function tauxPlein(s: GameState, c: Content, e: PlacedEquipment): number {
+  const def = c.equipment[e.defId];
+  if (!def || def.categorie === 'deco') return 0;
+  const m = modsOf(s, c);
+  let mult = equipmentMult(s, c, e);
+  if (def.categorie === 'table' && !(e.pleinDepuis > 0)) mult *= m.tableComplete;
+  return def.revenuParPlace * usablePlaces(s, c, e) * venueOf(s, c).multiplicateur * mult * richesse(s, c) * m.generosite;
+}
+
+/** Le plein de la pile d'un jeu : son plafond de base, ou ce qu'il rapporte en quelques secondes s'il est plein de monde (le plus grand des deux). */
 export function pileCap(s: GameState, c: Content, e: PlacedEquipment): number {
   const def = c.equipment[e.defId];
-  return def ? def.plafond * levelMult(c, e.level) * venueOf(s, c).multiplicateur : 0;
+  if (!def) return 0;
+  const base = def.plafond * levelMult(c, equipmentLevel(s, e)) * venueOf(s, c).multiplicateur;
+  return Math.max(base, tauxPlein(s, c, e) * c.regles.pile.secondesPleine);
 }
 
 // ---------- Niveaux des jeux (Boutique, « Améliorer ») ----------
 
-/** Gains d'un jeu selon son niveau (1 au niveau 1). */
+/** Gains d'un jeu selon son niveau (1 au niveau 1) : la somme des bonus des paliers franchis (prix.json → niveauxJeux). */
 export function levelMult(c: Content, level: number): number {
-  return 1 + c.regles.niveaux.bonusParNiveau * (Math.max(1, level) - 1);
+  let m = 1;
+  for (let i = 0; i < Math.max(1, level) - 1; i++) m += c.paliers.jeux[i]?.bonus ?? 0;
+  return m;
+}
+
+/** Niveau maximum d'un jeu : un niveau de plus que de paliers dans prix.json. */
+export function niveauMaxJeu(c: Content): number {
+  return c.paliers.jeux.length + 1;
 }
 
 /** Niveau d'un type de jeu : tous ses exemplaires l'ont (les nouveaux aussi). */
@@ -128,12 +152,14 @@ export function typeLevel(s: GameState, defId: string): number {
 /** Prix pour faire monter d'un niveau tous les exemplaires posés de ce jeu (Infinity : impossible). */
 export function typeUpgradePrice(s: GameState, c: Content, defId: string): number {
   const def = c.equipment[defId];
-  const r = c.regles.niveaux;
   if (!def || def.categorie === 'deco' || !def.lieux.includes(s.venueId)) return Infinity;
   const n = countOwned(s, defId);
   const l = typeLevel(s, defId);
-  if (!n || l >= r.niveauMax) return Infinity;
-  return Math.round(def.prix * multPrix(s, c) * r.prix * r.multPrix ** (l - 1) * n * modsOf(s, c).prix);
+  const palier = c.paliers.jeux[l - 1];
+  if (!n || !palier) return Infinity;
+  // prix.json peut fixer le prix de ce palier pour ce jeu (par exemplaire) ; sinon : prix de base × multiple du palier
+  const base = c.paliers.jeuxPerso[defId]?.[l - 1] ?? def.prix * palier.prix;
+  return Math.round(base * multPrix(s, c) * n * modsOf(s, c).prix);
 }
 
 export function upgradeType(s: GameState, c: Content, defId: string): Result {
@@ -148,7 +174,7 @@ export function upgradeType(s: GameState, c: Content, defId: string): Result {
 
 /** Places de jeu de toute la salle (les chaises des tables de bistrot et du coin fumeur n'en sont pas). */
 export function totalSeats(s: GameState, c: Content): number {
-  return s.equipment.reduce((a, e) => a + (c.equipment[e.defId]?.categorie === 'deco' ? 0 : placesOf(s, c, e).length), 0);
+  return s.equipment.reduce((a, e) => a + (c.equipment[e.defId]?.categorie === 'deco' ? 0 : usablePlaces(s, c, e)), 0);
 }
 
 /** Places d'un équipement (petites cases, relatives à l'objet), chaises en plus comprises. */
@@ -207,6 +233,8 @@ interface Cached {
   reach: Uint8Array;
   /** Places debout autour de chaque table. */
   standing: Map<number, Cell[]>;
+  /** Places assises utilisables de chaque jeu (celles qu'on peut atteindre à pied depuis l'entrée ; une place collée au mur ne l'est pas). */
+  seats: Map<number, boolean[]>;
 }
 const bonusCache = new WeakMap<Layout, Cached>();
 const NO_BONUS: LayoutBonus = { revenu: 1, patience: 1, labels: [] };
@@ -246,6 +274,7 @@ function cached(s: GameState, c: Content): Cached {
       touching: near,
       reach,
       standing: standingSpots(s, c, l, reach),
+      seats: usableSeats(s, c, l, reach),
     };
     bonusCache.set(l, b);
   }
@@ -269,6 +298,23 @@ export function attractivite(s: GameState, c: Content): number {
 /** Patience de tous les clients : cartes, traits, et décorations qui les calment partout (table à boissons de la cave). */
 export function patienceDeTous(s: GameState, c: Content): number {
   return modsOf(s, c).patience * cached(s, c).calm;
+}
+
+/** Pour chaque jeu, quelles places assises sont atteignables à pied. */
+function usableSeats(s: GameState, c: Content, l: Layout, reach: Uint8Array): Map<number, boolean[]> {
+  const out = new Map<number, boolean[]>();
+  for (const e of s.equipment) {
+    const def = c.equipment[e.defId];
+    if (!def || def.categorie === 'deco') continue;
+    out.set(e.uid, seatPointsOf(s, c, e).map((p) => approachCells(def, e.x, e.y, e.rot, p).some(([x, y]) => inReach(l, reach, x, y))));
+  }
+  return out;
+}
+
+/** Nombre de places assises qu'on peut vraiment utiliser dans ce jeu (celles qui sont collées au mur ou bouchées ne comptent pas). */
+export function usablePlaces(s: GameState, c: Content, e: PlacedEquipment): number {
+  const u = cached(s, c).seats.get(e.uid);
+  return u ? u.filter(Boolean).length : placesOf(s, c, e).length;
 }
 
 /** Places debout autour des tables : cases libres et accessibles le long du meuble (deux par table au plus). */
@@ -308,8 +354,41 @@ export function fill(s: GameState, c: Content): number {
 
 // ---------- Employés ----------
 
-export function staffLevel(s: GameState, id: string): number {
-  return s.staffLevels[id] ?? 1;
+/** Un employé (ou, par son id, le premier de ce type) : la fiche d'un membre de l'équipe. */
+type Employe = StaffMember | string;
+
+function membre(s: GameState, e: Employe): StaffMember | undefined {
+  return typeof e === 'string' ? s.staff.find((m) => m.id === e) : e;
+}
+
+/** Niveau acheté d'un employé (sans le bonus du magasin à gemmes) : seuls les dealers en ont, chacun le sien. */
+export function staffLevelBase(s: GameState, e: Employe): number {
+  return membre(s, e)?.niveau ?? 1;
+}
+
+/** Niveau d'un employé tel qu'il travaille : le niveau acheté, plus 1 pendant « Équipe motivée » (magasin à gemmes). */
+export function staffLevel(s: GameState, e: Employe): number {
+  return staffLevelBase(s, e) + ((s.boosts?.employes ?? 0) > 0 ? 1 : 0);
+}
+
+/** Niveau maximum d'un dealer : un niveau de plus que de paliers dans prix.json. */
+export function niveauMaxDealer(c: Content): number {
+  return c.paliers.dealers.length + 1;
+}
+
+/** Bonus de vitesse ou de revenu d'un employé à ce niveau (dealers : somme des gains des paliers de prix.json, jamais de vitesse ; autres : seulement le bonus « Équipe motivée »). */
+function bonusNiveau(c: Content, def: StaffDef, niveau: number, quoi: 'vitesse' | 'revenu'): number {
+  if (def.tache !== 'distribuer') return quoi === 'vitesse' ? (def.bonusVitesseParNiveau ?? 0) * (niveau - 1) : 0;
+  // l'amélioration d'un dealer ne change que les gains de sa table, pas sa vitesse
+  if (quoi === 'vitesse') return 0;
+  let b = 0;
+  for (let i = 0; i < niveau - 1; i++) b += c.paliers.dealers[i]?.revenu ?? 0;
+  return b;
+}
+
+/** Niveau d'un jeu tel qu'il rapporte : son niveau, plus 1 pendant « Jeux au top » (magasin à gemmes). */
+export function equipmentLevel(s: GameState, e: PlacedEquipment): number {
+  return e.level + ((s.boosts?.equipements ?? 0) > 0 ? 1 : 0);
 }
 
 export function staffCount(s: GameState, id: string): number {
@@ -342,19 +421,18 @@ export function barAServeurs(s: GameState, c: Content): PlacedEquipment | undefi
   return s.equipment.find((e) => c.equipment[e.defId]?.boisson?.serveurs);
 }
 
-/** Nombre maximum d'employés de ce type (un croupier par table). */
+/** Nombre maximum d'employés de ce type (prix.json ; dealers : un par table). */
 export function staffMax(s: GameState, c: Content, def: StaffDef): number {
-  if (!def.plusieurs) return 1;
-  if (def.tache === 'distribuer') return tables(s, c).length;
+  if (def.tache === 'distribuer') return Math.min(tables(s, c).length, def.max ?? 99);
   return def.max ?? 99;
 }
 
 /** Vitesse de travail (réparer, servir, expulser) : 1 au niveau 1. */
-export function staffWorkSpeed(s: GameState, c: Content, id: string): number {
-  const def = c.staff[id];
+export function staffWorkSpeed(s: GameState, c: Content, e: Employe): number {
+  const def = c.staff[typeof e === 'string' ? e : e.id];
   if (!def) return 1;
   const m = modsOf(s, c);
-  return (1 + def.bonusVitesseParNiveau * (staffLevel(s, id) - 1)) * m.vitesseEmployes * (def.tache === 'servir' ? m.vitesseServeurs : 1);
+  return (1 + bonusNiveau(c, def, staffLevel(s, e), 'vitesse')) * m.vitesseEmployes * (def.tache === 'servir' ? m.vitesseServeurs : 1);
 }
 
 /** Ce que gagne vraiment un client servi, cartes comprises (c'est ce que montre la fiche d'embauche du serveur). */
@@ -364,18 +442,32 @@ export function serviceEffectif(s: GameState, c: Content, def: StaffDef): Servic
   return { ...def.service, patience: def.service.patience + m.servicePatience + m.verrePatience, plateau: def.service.plateau + m.plateau };
 }
 
-export function staffSpeed(s: GameState, c: Content, id: string): number {
-  const def = c.staff[id];
+export function staffSpeed(s: GameState, c: Content, e: Employe): number {
+  const def = c.staff[typeof e === 'string' ? e : e.id];
   if (!def) return WALK;
   const m = modsOf(s, c);
-  return WALK * def.vitesse * (1 + def.bonusVitesseParNiveau * (staffLevel(s, id) - 1)) * m.vitesseEmployes * (def.tache === 'servir' ? m.vitesseServeurs : 1);
+  return WALK * def.vitesse * (1 + bonusNiveau(c, def, staffLevel(s, e), 'vitesse')) * m.vitesseEmployes * (def.tache === 'servir' ? m.vitesseServeurs : 1);
 }
 
-export function staffUpgradePrice(s: GameState, c: Content, id: string): number {
-  const def = c.staff[id];
-  const lvl = staffLevel(s, id);
-  if (!def || lvl >= def.niveauMax) return Infinity;
-  return Math.round(def.prixAmelioration * multPrix(s, c) * def.multPrixAmelioration ** (lvl - 1));
+/** Gain de revenu de la table d'un dealer grâce à son niveau (0,25 = +25 %). */
+export function staffRevenuBonus(s: GameState, c: Content, e: Employe): number {
+  const def = c.staff[typeof e === 'string' ? e : e.id];
+  return def ? bonusNiveau(c, def, staffLevel(s, e), 'revenu') : 0;
+}
+
+/** Vitesse en plus d'un employé grâce à son niveau (0,2 = +20 %). */
+export function staffVitesseBonus(s: GameState, c: Content, e: Employe): number {
+  const def = c.staff[typeof e === 'string' ? e : e.id];
+  return def ? bonusNiveau(c, def, staffLevel(s, e), 'vitesse') : 0;
+}
+
+/** Prix du niveau suivant d'un dealer (Infinity : niveau maximum, ou pas un dealer). Chaque dealer s'améliore seul. */
+export function staffUpgradePrice(s: GameState, c: Content, e: Employe): number {
+  const m = membre(s, e);
+  const def = m && c.staff[m.id];
+  if (!m || !def || def.tache !== 'distribuer') return Infinity;
+  const palier = c.paliers.dealers[staffLevelBase(s, m) - 1];
+  return palier ? Math.round(palier.prix * multPrix(s, c)) : Infinity;
 }
 
 // ---------- Croupiers ----------
@@ -430,7 +522,7 @@ export function equipmentMult(s: GameState, c: Content, e: PlacedEquipment): num
   const cat = def.categorie;
   const m = modsOf(s, c);
   const k = cached(s, c);
-  let mult = m.revenu[cat] * layoutBonus(s, c, e.uid).revenu * levelMult(c, e.level);
+  let mult = m.revenu[cat] * layoutBonus(s, c, e.uid).revenu * levelMult(c, equipmentLevel(s, e));
   for (const v of m.voisins) if (v.cible === cat) mult *= 1 + v.parVoisin * (k.touching[cat] ?? 0);
   for (const q of m.seuils) if (q.cible === cat && (k.count[cat] ?? 0) >= q.min) mult *= q.mult;
   for (const q of m.peu) if (q.cible === cat && (k.count[cat] ?? 0) < q.max) mult *= q.mult;
@@ -450,8 +542,7 @@ export function seatRate(s: GameState, c: Content, e: PlacedEquipment, npcId: st
   if (!by) return 0;
   let bonus = 1;
   if (typeof by === 'object') {
-    const sd = c.staff[by.id];
-    if (sd) bonus += sd.bonusRevenuParNiveau * (staffLevel(s, by.id) - 1);
+    bonus += staffRevenuBonus(s, c, by);
   }
   const m = modsOf(s, c);
   const part = standing ? m.debout : 1;
@@ -510,6 +601,15 @@ export function tenueOf(s: GameState, c: Content): TenueDef | undefined {
   return t ?? c.tenues[0];
 }
 
+/** Image d'un employé dans le lieu actuel (fichier de public/assets/characters/) : sa tenue du lieu, sinon son image de base. */
+export function staffImage(c: Content, id: string, numeroLieu: number): string {
+  const d = c.staff[id];
+  if (!d) return 'fallback.png';
+  let image = d.image;
+  for (const t of d.tenues ?? []) if (t.salle <= numeroLieu) image = t.image;
+  return image;
+}
+
 export function startPosition(v: VenueDef): { x: number; y: number } {
   const a = v.allees[v.allees.length - 1] ?? [v.entree, v.hauteur - 1];
   return { x: a[0] + 0.5, y: a[1] + 0.5 };
@@ -528,7 +628,6 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     equipment: [],
     clients: [],
     staff: [],
-    staffLevels: {},
     player: startPosition(venue),
     playerCollectTimer: 0,
     patronAction: null,
@@ -547,9 +646,11 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
     reponse: null,
     meca: newMecaState(venue),
     scene: null,
+    pointe: { prochaine: c.regles.pointe.periode, reste: 0 },
     repos: { spectacle: 0, mariage: 0 },
     sceneCompte: {},
     meta: newMeta(),
+    boosts: newBoosts(),
     // le tutoriel est lancé à part (nouvelle partie du joueur), jamais par le simulateur d'équilibrage
     tuto: null,
     stats: {
@@ -581,8 +682,16 @@ export function createGame(c: Content, seed: number, venueId?: string): GameStat
   return s;
 }
 
+export function newBoosts(): GameState['boosts'] {
+  return { temps: 0, vitesse: 1, employes: 0, equipements: 0 };
+}
+
 export function newMeta(): Meta {
   return {
+    gemmes: 0,
+    quetes: {},
+    pubs: { total: 0, derniere: 0 },
+    rerolls: { pubsCartes: 0, pubsTraits: 0 },
     reputation: 0,
     reputationTotale: 0,
     arbre: {},
@@ -716,13 +825,15 @@ export function hireFree(s: GameState, c: Content, staffId: string): boolean {
   return true;
 }
 
-export function upgradeStaff(s: GameState, c: Content, staffId: string): Result {
-  if (!staffCount(s, staffId)) return { ok: false, reason: 'Pas encore embauché' };
-  const price = staffUpgradePrice(s, c, staffId);
-  if (!Number.isFinite(price)) return { ok: false, reason: 'Niveau maximum' };
+/** Améliore UN dealer (le niveau suivant de prix.json → niveauxDealers) : le joueur choisit sur quelle table il veut son meilleur dealer. */
+export function upgradeStaff(s: GameState, c: Content, uid: number): Result {
+  const m = s.staff.find((q) => q.uid === uid);
+  if (!m) return { ok: false, reason: 'Employé introuvable' };
+  const price = staffUpgradePrice(s, c, m);
+  if (!Number.isFinite(price)) return { ok: false, reason: c.staff[m.id]?.tache === 'distribuer' ? 'Niveau maximum' : 'Cet employé ne s’améliore pas' };
   if (s.money < price) return { ok: false, reason: 'Pas assez d’argent' };
   s.money -= price;
-  s.staffLevels[staffId] = staffLevel(s, staffId) + 1;
+  m.niveau = staffLevelBase(s, m) + 1;
   return { ok: true };
 }
 
@@ -778,6 +889,8 @@ export function layoutChanged(s: GameState, c: Content, ev: SimEvent[], changedU
   const [px, py] = cellAt(s.player.x, s.player.y);
   const i = py * l.w + px;
   if (!isPatronFree(l, px, py) || (!reach[i] && !l.dealer[i])) s.player = center(nearestWalkable(l, s.player.x, s.player.y));
+  // un meuble posé tout contre lui (sans le recouvrir) ne doit pas le coincer non plus
+  else if (collides(l, s.player.x, s.player.y)) s.player = libreProche(l, s.player.x, s.player.y) ?? center(nearestWalkable(l, s.player.x, s.player.y));
   ev.push({ type: 'layout' });
 }
 
@@ -889,7 +1002,6 @@ export function freeSeats(s: GameState, c: Content, standing = false): { uid: nu
   const taken = new Set(s.clients.filter((q) => q.seat).map((q) => `${q.seat!.uid}:${q.seat!.index}`));
   const out: { uid: number; index: number; genre: string }[] = [];
   const k = cached(s, c);
-  const l = layoutOf(s, c);
   for (const e of s.equipment) {
     const def = c.equipment[e.defId];
     if (!def || def.categorie === 'deco') continue;
@@ -899,10 +1011,10 @@ export function freeSeats(s: GameState, c: Content, standing = false): { uid: nu
       });
       continue;
     }
-    seatPointsOf(s, c, e).forEach((p, index) => {
+    seatPointsOf(s, c, e).forEach((_p, index) => {
       if (taken.has(`${e.uid}:${index}`)) return;
-      // une chaise en plus n'est utilisable que si l'on peut s'y rendre
-      if (index >= def.places.length && !approachCells(def, e.x, e.y, e.rot, p).some(([x, y]) => inReach(l, k.reach, x, y))) return;
+      // une place n'est utilisable que si l'on peut s'y rendre (pas celle qui est collée au mur)
+      if (k.seats.get(e.uid)?.[index] === false) return;
       out.push({ uid: e.uid, index, genre: genreOf(c, e.defId) });
     });
   }
@@ -930,6 +1042,7 @@ export function spawnClient(s: GameState, c: Content, ev: SimEvent[], forced?: s
   const dark = darkEnough(s, c);
   const eligible = Object.values(c.npcs).filter(
     (n) =>
+      !n.cinematique &&
       n.lieux.includes(v.numero) &&
       n.qualiteMin <= stars &&
       (!n.jeuxExclusifs || n.jeuxPreferes.some((g) => games.has(g))) &&
@@ -1078,7 +1191,7 @@ function updateStroller(s: GameState, c: Content, cl: Client, npc: NpcDef, dt: n
   if (cl.patience <= 0) {
     s.stats.clientsComplained++;
     const line = pick(s, c.texts.aucunePlace);
-    if (line && random(s) < 0.6) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
+    if (line && random(s) < 0.6) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere', prio: 2 });
     leave(s, c, cl);
     return;
   }
@@ -1229,7 +1342,7 @@ function intimidate(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void 
     q.expulsion = 0;
     s.stats.expulsions++;
     const line = pick(s, def.textes ?? []);
-    if (line) ev.push({ type: 'say', clientId: q.id, text: line, mood: 'colere' });
+    if (line) ev.push({ type: 'say', clientId: q.id, text: line, mood: 'colere', prio: 1 });
     leave(s, c, q);
   }
 }
@@ -1240,7 +1353,7 @@ function deliver(s: GameState, c: Content, cl: Client, ev: SimEvent[]): void {
   if (!def?.actif) return;
   const r = def.rayon ?? 2.5;
   for (const q of s.clients) {
-    if (q === cl || q.phase !== 'joue' || q.triche || q.offert || q.verre || Math.hypot(q.x - cl.x, q.y - cl.y) > r) continue;
+    if (q === cl || q.phase !== 'joue' || q.triche || q.offert || q.verre || !boitUnVerre(c, q) || Math.hypot(q.x - cl.x, q.y - cl.y) > r) continue;
     q.offert = true;
     q.patience += (c.npcs[q.npcId]?.patience ?? 0) * (def.patience ?? 0.15);
     q.verre = { type: 'bubble', reste: c.regles.boisson.verre };
@@ -1443,7 +1556,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     return;
   }
   // Envie d'un verre : il va se servir en gardant sa place (là où il n'y a pas de serveurs).
-  if (!cl.triche && !cl.verre && thirst(s, c, cl, dt, ev)) return;
+  if (!cl.triche && !cl.verre && boitUnVerre(c, cl) && thirst(s, c, cl, dt, ev)) return;
   // Un tricheur occupe la place sans rien dépenser… et vole le casino.
   if (cl.triche) steal(s, c, cl, e, dt, ev);
   const rate = cl.triche ? 0 : seatRate(s, c, e, cl.npcId, standing);
@@ -1487,7 +1600,7 @@ function updateClient(s: GameState, c: Content, cl: Client, dt: number, ev: SimE
     // Personne pour distribuer ou machine en panne : il attend et le fait savoir.
     if (rate === 0 && !cl.triche && random(s) < dt / 20) {
       const line = pick(s, e.panne ? c.texts.panne : c.texts.pasDeCroupier);
-      if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
+      if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere', prio: 2 });
     }
   }
 
@@ -1548,6 +1661,11 @@ export function repair(s: GameState, e: PlacedEquipment, by: 'patron' | 'client'
   ev.push({ type: 'repare', uid: e.uid, by });
 }
 
+/** Certains clients ne boivent jamais (« boit: false » dans leur npc.json). */
+function boitUnVerre(c: Content, cl: Client): boolean {
+  return c.npcs[cl.npcId]?.boit !== false;
+}
+
 // ---------- Boissons : le client se sert lui-même (lieux 1 à 3) ----------
 
 /** Coins boisson en libre-service (sans serveurs). */
@@ -1602,7 +1720,7 @@ export function goDrink(s: GameState, c: Content, cl: Client, e: PlacedEquipment
 
 /** En arrivant, sa place retenue, il passe souvent se servir avant de s'asseoir. */
 function drinkOnTheWay(s: GameState, c: Content, cl: Client): void {
-  if (cl.triche || random(s) >= c.regles.boisson.arrivee) return;
+  if (cl.triche || !boitUnVerre(c, cl) || random(s) >= c.regles.boisson.arrivee) return;
   const e = pick(s, selfService(s, c));
   const target = e && drinkTarget(s, c, e);
   const path = target && pathFor(s, c, cl, [target]);
@@ -1682,7 +1800,7 @@ export function expel(s: GameState, c: Content, cl: Client, by: 'patron' | numbe
     ev.push({ type: 'bonus', amount: fine, texte: 'Amende du tricheur' });
   }
   const line = pick(s, c.comportements['tricheur']?.textes?.length ? c.comportements['tricheur'].textes : c.texts.expulse);
-  if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere' });
+  if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'colere', prio: 1 });
   dragOut(s, c, cl, by);
 }
 
@@ -1834,7 +1952,7 @@ export function jackpot(s: GameState, c: Content, cl: Client, e: PlacedEquipment
     s.patronJackpot = { reste: c.regles.jackpot.criPatron + c.regles.jackpot.koPatron };
   }
   const line = pick(s, npc.repliques.jackpot);
-  if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
+  if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal', prio: 0 });
   // Les voisins proches viennent voir ; les autres se retournent.
   const R = c.regles.jackpot.rayonCurieux;
   for (const q of s.clients) {
@@ -1906,7 +2024,7 @@ function updateOnlooker(s: GameState, c: Content, cl: Client, dt: number, ev: Si
       k.reste = c.regles.jackpot.regardeCurieux;
       cl.facing = k.vers.x < cl.x ? -1 : 1;
       const text = pick(s, npc.repliques.jackpotVoisin.length ? npc.repliques.jackpotVoisin : c.texts.jackpotVoisin);
-      if (text) ev.push({ type: 'say', clientId: cl.id, text, mood: 'normal' });
+      if (text) ev.push({ type: 'say', clientId: cl.id, text, mood: 'normal', prio: 0 });
     }
     return;
   }
@@ -2036,7 +2154,7 @@ export function reachMap(s: GameState, c: Content): Uint8Array {
   return cached(s, c).reach;
 }
 
-/** Le gagnant du jackpot saute de sa place et court partout autour (2× plus vite), en criant sa joie. */
+/** Le gagnant du jackpot saute de sa place et reste là à sauter de joie, en criant sa joie. */
 function startRun(s: GameState, c: Content, cl: Client): void {
   const out = seatExit(s, c, cl);
   if (!out) {
@@ -2053,17 +2171,6 @@ function startRun(s: GameState, c: Content, cl: Client): void {
   cl.course = { x: o.x, y: o.y, reste: c.regles.jackpot.course, parle: 0 };
 }
 
-/** Une case atteignable au hasard, à `rayon` cases du décor au plus de ce point. */
-function randomCellNear(s: GameState, c: Content, p: { x: number; y: number }, rayon: number): Cell | undefined {
-  const l = layoutOf(s, c);
-  const reach = cached(s, c).reach;
-  const [ox, oy] = cellAt(p.x, p.y);
-  const R = Math.round(rayon * SUB);
-  const cells: Cell[] = [];
-  for (let y = oy - R; y <= oy + R; y++) for (let x = ox - R; x <= ox + R; x++) if (inReach(l, reach, x, y)) cells.push([x, y]);
-  return pick(s, cells);
-}
-
 function updateRunner(s: GameState, c: Content, cl: Client, npc: NpcDef, dt: number, ev: SimEvent[]): void {
   const k = cl.course;
   if (!k) {
@@ -2075,18 +2182,15 @@ function updateRunner(s: GameState, c: Content, cl: Client, npc: NpcDef, dt: num
   if (k.parle <= 0) {
     k.parle = 1.6;
     const line = pick(s, npc.repliques.jackpot);
-    if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal' });
+    if (line) ev.push({ type: 'say', clientId: cl.id, text: line, mood: 'normal', prio: 0 });
   }
   if (k.reste <= 0) {
     delete cl.course;
     leave(s, c, cl);
     return;
   }
-  if (!cl.path.length) {
-    const t = randomCellNear(s, c, k, c.regles.jackpot.rayonCourse);
-    cl.path = (t && pathFor(s, c, cl, [t])) ?? [];
-  }
-  walk(cl, WALK * npc.vitesse * modsOf(s, c).vitesseClients * 2, dt);
+  // il ne court plus : il saute de joie sur place (le dessin le fait sauter tant qu'il est dans cette phase)
+  cl.path = [];
 }
 
 /** Grosse mise perdue : après son cri, il s'évanouit par terre à côté de sa place. */
@@ -2126,15 +2230,15 @@ export function bigBet(s: GameState, c: Content, cl: Client, e: PlacedEquipment,
   cl.fete = { type: 'grosse-mise', reste: c.regles.grosseMise.duree };
   ev.push({ type: 'grosse-mise', clientId: cl.id, uid: e.uid, amount });
   const line = pick(s, npc.repliques.grossePerte);
-  if (line) ev.push({ type: 'say', clientId: cl.id, text: line.toLocaleUpperCase('fr-FR'), mood: 'colere' });
-  // le patron court partout de joie
+  if (line) ev.push({ type: 'say', clientId: cl.id, text: line.toLocaleUpperCase('fr-FR'), mood: 'colere', prio: 0 });
+  // le patron saute de joie sur place
   if (s.patronEscorte == null) {
     s.patronKO = false;
     s.patronCourse = { reste: c.regles.grosseMise.courseePatron, path: [], parle: 0, machine: c.equipment[e.defId]?.categorie === 'machine', facing: 1 };
   }
 }
 
-/** Le patron court de joie : chemins au hasard dans la salle, en criant. */
+/** Le patron saute de joie sur place, en criant. */
 function updatePatronRun(s: GameState, c: Content, dt: number, ev: SimEvent[]): void {
   const k = s.patronCourse!;
   k.reste -= dt;
@@ -2149,16 +2253,8 @@ function updatePatronRun(s: GameState, c: Content, dt: number, ev: SimEvent[]): 
     delete s.patronCourse;
     return;
   }
-  if (!k.path.length) {
-    const t = randomCellNear(s, c, s.player, 3);
-    k.path = (t && pathFor(s, c, s.player, [t])) ?? [];
-    if (!k.path.length) return;
-  }
-  const p = { x: s.player.x, y: s.player.y, path: k.path, facing: k.facing };
-  walk(p, c.regles.grosseMise.vitessePatron, dt);
-  s.player = { x: p.x, y: p.y };
-  k.path = p.path;
-  k.facing = p.facing;
+  // il ne court plus : il saute de joie sur place
+  k.path = [];
 }
 
 /** Tricheur repéré, assis à une place. */
@@ -2198,7 +2294,7 @@ function goToPost(s: GameState, c: Content, m: StaffMember): void {
 
 function updateCashier(s: GameState, c: Content, m: StaffMember, dt: number, ev: SimEvent[]): void {
   if (m.path.length) {
-    walk(m, staffSpeed(s, c, m.id), dt);
+    walk(m, staffSpeed(s, c, m), dt);
     return;
   }
   if (m.targetUid !== null) {
@@ -2213,7 +2309,10 @@ function updateCashier(s: GameState, c: Content, m: StaffMember, dt: number, ev:
   // Cible : la pile la plus remplie (en proportion), à partir d'un petit seuil.
   let best: PlacedEquipment | null = null;
   let bestScore = 0;
+  // une pile à la fois par ramasseur : un collègue qui y va déjà la prend
+  const prises = new Set(s.staff.filter((o) => o !== m && c.staff[o.id]?.tache === 'ramasser' && o.targetUid !== null).map((o) => o.targetUid));
   for (const e of s.equipment) {
+    if (prises.has(e.uid)) continue;
     const cap = pileCap(s, c, e);
     if (e.pile < Math.max(1, cap * 0.15)) continue;
     const score = e.pile / cap - distanceTo(c, e, m.x, m.y) * 0.01;
@@ -2249,11 +2348,11 @@ function updateWorker(s: GameState, c: Content, m: StaffMember, dt: number, task
     m.timer = 0;
   }
   if (m.path.length) {
-    walk(m, staffSpeed(s, c, m.id), dt);
+    walk(m, staffSpeed(s, c, m), dt);
     return;
   }
   if (m.targetUid !== null) {
-    m.timer -= dt * staffWorkSpeed(s, c, m.id);
+    m.timer -= dt * staffWorkSpeed(s, c, m);
     if (m.timer <= 0) {
       task.done(m.targetUid);
       m.targetUid = null;
@@ -2324,8 +2423,8 @@ function clientTask(s: GameState, c: Content, m: StaffMember, want: (cl: Client)
 // ---------- Serveurs (lieux 4 et 5) ----------
 
 /** Joueur à qui l'on peut apporter un verre (une fois par visite). */
-export function attendUnVerre(cl: Client): boolean {
-  return cl.phase === 'joue' && !!cl.seat && !cl.servi && !cl.triche && !cl.fete;
+export function attendUnVerre(c: Content, cl: Client): boolean {
+  return cl.phase === 'joue' && !!cl.seat && !cl.servi && !cl.triche && !cl.fete && boitUnVerre(c, cl);
 }
 
 /**
@@ -2361,7 +2460,7 @@ function updateWaiter(s: GameState, c: Content, m: StaffMember, dt: number, ev: 
   if (!def || !service || !bar || !boisson) {
     m.plateau = 0;
     m.targetUid = null;
-    if (m.path.length) walk(m, staffSpeed(s, c, m.id), dt);
+    if (m.path.length) walk(m, staffSpeed(s, c, m), dt);
     else if ((m.timer -= dt) <= 0) {
       m.timer = 1;
       goToPost(s, c, m);
@@ -2369,19 +2468,19 @@ function updateWaiter(s: GameState, c: Content, m: StaffMember, dt: number, ev: 
     return;
   }
   const cible = m.targetUid !== null && m.targetUid !== bar.uid ? s.clients.find((q) => q.id === m.targetUid) : undefined;
-  if (m.targetUid !== null && m.targetUid !== bar.uid && (!cible || !attendUnVerre(cible))) {
+  if (m.targetUid !== null && m.targetUid !== bar.uid && (!cible || !attendUnVerre(c, cible))) {
     m.targetUid = null;
     m.path = [];
     m.timer = 0;
   }
   if (m.path.length) {
-    walk(m, staffSpeed(s, c, m.id), dt);
+    walk(m, staffSpeed(s, c, m), dt);
     return;
   }
   if (m.targetUid !== null) {
     // arrivé : au bar il charge son plateau, à la table il pose le verre
     if (m.targetUid === bar.uid) faceTable(c, m, bar);
-    m.timer -= dt * staffWorkSpeed(s, c, m.id);
+    m.timer -= dt * staffWorkSpeed(s, c, m);
     if (m.timer > 0) return;
     if (m.targetUid === bar.uid) m.plateau = service.plateau;
     else if (cible) {
@@ -2397,7 +2496,7 @@ function updateWaiter(s: GameState, c: Content, m: StaffMember, dt: number, ev: 
   m.timer = 0.5;
   const collegues = s.staff.filter((o) => o.id === m.id);
   const pris = new Set(collegues.filter((o) => o !== m).map((o) => o.targetUid));
-  const attente = byDistance(m, s.clients.filter((q) => attendUnVerre(q) && !pris.has(q.id)), (q) => q);
+  const attente = byDistance(m, s.clients.filter((q) => attendUnVerre(c, q) && !pris.has(q.id)), (q) => q);
   const comptoir = drinkCells(c.equipment[bar.defId]!, bar.x, bar.y, bar.rot);
   if (attente.length && m.plateau) {
     for (const q of attente.slice(0, 5)) {
@@ -2489,7 +2588,7 @@ function updateDealer(s: GameState, c: Content, m: StaffMember, dt: number): voi
     m.path = chemin ?? [];
   }
   if (m.path.length) {
-    walk(m, staffSpeed(s, c, m.id), dt);
+    walk(m, staffSpeed(s, c, m), dt);
     return;
   }
   if (!table) {
@@ -2633,6 +2732,24 @@ function checkFin(s: GameState, c: Content, ev: SimEvent[]): void {
   ev.push({ type: 'fin' });
 }
 
+// ---------- Heure de pointe ----------
+
+/** Le compte à rebours avance (rien pendant le tutoriel) : à zéro, le casino se remplit pendant `duree` secondes. */
+function updatePointe(s: GameState, c: Content, dt: number): void {
+  if (s.tuto) return;
+  const r = c.regles.pointe;
+  if (s.pointe.reste > 0) {
+    s.pointe.reste -= dt;
+    if (s.pointe.reste <= 0) s.pointe = { prochaine: r.periode, reste: 0 };
+    return;
+  }
+  s.pointe.prochaine -= dt;
+  if (s.pointe.prochaine <= 0) {
+    s.pointe = { prochaine: 0, reste: r.duree };
+    s.spawnTimer = Math.min(s.spawnTimer, 0.5); // les premiers arrivent tout de suite
+  }
+}
+
 // ---------- Pas de simulation ----------
 
 const INCOME_SMOOTHING = 5; // secondes
@@ -2644,10 +2761,11 @@ export function step(s: GameState, c: Content, dt = DT): SimEvent[] {
   incomeThisTick = 0;
   staffCollectedThisTick = 0;
 
+  updatePointe(s, c, dt);
   s.spawnTimer -= dt;
   if (s.spawnTimer <= 0) {
     const seats = totalSeats(s, c);
-    const rate = (v.arrivees.base + v.arrivees.parPlace * seats) * attractivite(s, c) * modsOf(s, c).arrivees * foule(s, c);
+    const rate = (v.arrivees.base + v.arrivees.parPlace * seats) * attractivite(s, c) * modsOf(s, c).arrivees * foule(s, c) * (s.pointe.reste > 0 ? c.regles.pointe.arrivees : 1);
     s.spawnTimer = (1 / rate) * randRange(s, 0.6, 1.4);
     // ceux qui font une pause avant de partir ne prennent la place de personne
     const presents = s.clients.reduce((a, q) => a + (q.pause?.retour === 'depart' ? 0 : 1), 0);
@@ -2731,7 +2849,7 @@ function updateFullTables(s: GameState, c: Content, dt: number): void {
     if ((cl.phase === 'joue' || cl.phase === 'boit' || cl.revient) && cl.seat && cl.seat.index < STANDING) seated.set(cl.seat.uid, (seated.get(cl.seat.uid) ?? 0) + 1);
   for (const e of s.equipment) {
     if (c.equipment[e.defId]?.categorie !== 'table') continue;
-    e.pleinDepuis = (seated.get(e.uid) ?? 0) >= placesOf(s, c, e).length ? e.pleinDepuis + dt : 0;
+    e.pleinDepuis = (seated.get(e.uid) ?? 0) >= usablePlaces(s, c, e) ? e.pleinDepuis + dt : 0;
   }
 }
 

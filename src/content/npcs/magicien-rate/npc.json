@@ -4,7 +4,7 @@
   "description": "Magicien de cabaret au chômage. Ses tours ratent tous, mais les clients autour de lui rigolent tellement qu'ils en oublient de partir.",
   "lieux": [5],
   "qualiteMin": 3,
-  "poids": 4,
+  "poids": 2,
   "budget": 120,
   "generosite": 1.2,
   "patience": 130,
@@ -19,16 +19,15 @@
       "Regardez bien cette carte. Elle a disparu ! Ah non, elle est par terre.",
       "Je vais faire apparaître une colombe ! … C'est un pigeon."
     ],
-    "attente": [
-      "Je vais faire disparaître l'attente. Abracada… non.",
-      "Pour mon prochain tour, il me faut une place assise.",
-      "Choisissez une carte. Non, pas celle-là."
+    "attente": ["Je vais faire disparaître l'attente. Abracada…"],
+    "depart": [
+      "Et maintenant, je disparais ! Par la porte, comme tout le monde.",
+      "Merci, merci ! Les pourboires dans le chapeau !"
     ],
-    "depart": ["Et maintenant, je disparais ! Par la porte, comme tout le monde.", "Merci, merci ! Les pourboires dans le chapeau !"],
     "jackpot": ["C'était prévu ! Tout était prévu !", "Vous voyez ? Un tour qui marche !"],
-    "grossePerte": ["J'ai fait disparaître mon argent. Ça, je sais faire.", "Ce n'est pas un tour, c'est une tragédie."],
+    "grossePerte": ["J'ai fait disparaître mon argent. Quel tour de merde..."],
     "jackpotVoisin": ["C'est grâce à moi ! J'ai agité ma baguette !", "Je peux le faire disparaître, si vous voulez."],
-    "sortie": ["Le tour de la sortie forcée… je le connais par cœur.", "Mesdames et messieurs : l'homme qui s'évapore !"]
+    "sortie": ["Monsieur, laissez-moi rejouer contre un tour, s'il vous plaît... juste une fois..."]
   },
   "apparence": {
     "tete": "humain",

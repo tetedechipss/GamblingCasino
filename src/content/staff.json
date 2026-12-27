@@ -4,50 +4,49 @@
     "nom": "Dealer",
     "description": "Tient une table à ta place : sans dealer, une table ne rapporte rien. Tu peux lui donner une table, ou il en prend une libre. A appris en regardant des films.",
     "tache": "distribuer",
-    "prix": 80,
-    "plusieurs": true,
-    "multPrixEmbauche": 1.6,
     "vitesse": 1.0,
-    "niveauMax": 5,
-    "prixAmelioration": 150,
-    "multPrixAmelioration": 2.2,
     "bonusVitesseParNiveau": 0.2,
-    "bonusRevenuParNiveau": 0.25,
-    "image": "croupier.png"
+    "image": "croupier.png",
+    "tenues": [
+      {"salle": 1, "image": "staff/croupier-1.png", "nom": "Dealer en débardeur taché", "apparence": {"peau":"#e8b890","cheveux":"#2a1a14","coiffure":"herisse","habit":"normal","haut":"#c8c4b4","bas":"#3a4a6a","cernes":true,"cravate":"#6a6a6a"}},
+      {"salle": 2, "image": "staff/croupier-2.png", "nom": "Chemise froissée, cravate de travers", "apparence": {"peau":"#e8b890","cheveux":"#2a1a14","coiffure":"gomina","habit":"normal","haut":"#8a6a4a","motif":"carreaux","bas":"#3a3a44","cravate":"#7a2a2a","moustache":"#2a1a14"}},
+      {"salle": 3, "image": "staff/croupier-3.png", "nom": "Costard d'occasion, trop large", "apparence": {"peau":"#e8b890","cheveux":"#2a1a14","coiffure":"gomina","habit":"costume","haut":"#6a5a7a","bas":"#5a4a6a","cravate":"#3a8a4a"}},
+      {"salle": 4, "image": "staff/croupier-4.png", "nom": "Gilet noir et nœud de travers", "apparence": {"peau":"#e8b890","cheveux":"#2a1a14","coiffure":"gomina","habit":"costume","haut":"#1a1a22","bas":"#1a1a22","cravate":"#a82a3a","moustache":"#2a1a14"}},
+      {"salle": 5, "image": "staff/croupier-5.png", "nom": "Costume bordeaux brillant, dent en or", "apparence": {"peau":"#e8b890","cheveux":"#2a1a14","coiffure":"gomina","habit":"costume","haut":"#7a1a3a","bas":"#4a1028","cravate":"#f0d060","dentOr":true,"moustache":"#2a1a14"}}
+    ]
   },
   {
     "id": "caissier",
     "nom": "Ramasseur",
     "description": "Ramasse l'argent sur les tables à ta place. Compte sur ses doigts, mais compte juste.",
     "tache": "ramasser",
-    "prix": 240,
-    "plusieurs": false,
-    "multPrixEmbauche": 1,
     "vitesse": 1.0,
-    "niveauMax": 5,
-    "prixAmelioration": 120,
-    "multPrixAmelioration": 2.2,
     "bonusVitesseParNiveau": 0.35,
-    "bonusRevenuParNiveau": 0,
-    "image": "caissier.png"
+    "image": "caissier.png",
+    "tenues": [
+      {"salle": 1, "image": "staff/caissier-1.png", "nom": "Haillons et casquette usée", "apparence": {"peau":"#c89070","cheveux":"#3a2418","coiffure":"court","habit":"haillons","haut":"#8a7a60","bas":"#4a4034","chapeau":"visiere","chapeauCouleur":"#5a6a4a"}},
+      {"salle": 2, "image": "staff/caissier-2.png", "nom": "T-shirt trop petit", "apparence": {"peau":"#c89070","cheveux":"#3a2418","coiffure":"court","habit":"normal","haut":"#d8d0b0","bas":"#4a4a58","chapeau":"visiere","chapeauCouleur":"#4a7a5a"}},
+      {"salle": 3, "image": "staff/caissier-3.png", "nom": "Sweat à capuche du dimanche", "apparence": {"peau":"#c89070","cheveux":"#3a2418","coiffure":"court","habit":"capuche","haut":"#5a6a5a","bas":"#3a3a44","chapeau":"visiere","chapeauCouleur":"#2a9a5a"}},
+      {"salle": 4, "image": "staff/caissier-4.png", "nom": "Chemise blanche et cravate", "apparence": {"peau":"#c89070","cheveux":"#3a2418","coiffure":"court","habit":"normal","haut":"#e8e4dc","bas":"#2a2a34","chapeau":"visiere","chapeauCouleur":"#2a9a5a","cravate":"#1a1a1a"}},
+      {"salle": 5, "image": "staff/caissier-5.png", "nom": "Costume gris et casquette dorée", "apparence": {"peau":"#c89070","cheveux":"#3a2418","coiffure":"court","habit":"costume","haut":"#5a5a66","bas":"#4a4a56","chapeau":"visiere","chapeauCouleur":"#d8a838","cravate":"#f0d060"}}
+    ]
   },
   {
     "id": "bricoleur",
     "nom": "Bricoleur",
     "description": "Répare les machines en panne. Son outil préféré : le coup de pied bien placé.",
     "tache": "reparer",
-    "prix": 400,
-    "plusieurs": true,
-    "max": 2,
-    "multPrixEmbauche": 2,
     "vitesse": 1.0,
     "duree": 2.5,
-    "niveauMax": 5,
-    "prixAmelioration": 200,
-    "multPrixAmelioration": 2.2,
     "bonusVitesseParNiveau": 0.3,
-    "bonusRevenuParNiveau": 0,
-    "image": "bricoleur.png"
+    "image": "bricoleur.png",
+    "tenues": [
+      {"salle": 1, "image": "staff/bricoleur-1.png", "nom": "Combinaison rapiécée", "apparence": {"peau":"#d8a078","cheveux":"#8a5a2a","coiffure":"degarni","habit":"haillons","haut":"#5a7a9a","bas":"#4a6a8a","chapeau":"visiere","chapeauCouleur":"#a87a3a","moustache":"#6a3a1a","accessoire":"cle"}},
+      {"salle": 2, "image": "staff/bricoleur-2.png", "nom": "Bleu de travail taché", "apparence": {"peau":"#d8a078","cheveux":"#8a5a2a","coiffure":"degarni","habit":"normal","haut":"#4a6a98","bas":"#3a5a88","chapeau":"visiere","chapeauCouleur":"#b88a3a","moustache":"#6a3a1a","accessoire":"cle"}},
+      {"salle": 3, "image": "staff/bricoleur-3.png", "nom": "Salopette bleue et casquette orange", "apparence": {"peau":"#d8a078","cheveux":"#8a5a2a","coiffure":"degarni","habit":"normal","haut":"#3a6ab0","bas":"#3a6ab0","chapeau":"visiere","chapeauCouleur":"#e8a23a","moustache":"#6a3a1a","accessoire":"cle"}},
+      {"salle": 4, "image": "staff/bricoleur-4.png", "nom": "Combinaison propre de la maison", "apparence": {"peau":"#d8a078","cheveux":"#8a5a2a","coiffure":"degarni","habit":"normal","haut":"#2a4a7a","bas":"#2a4a7a","chapeau":"visiere","chapeauCouleur":"#1a1a22","moustache":"#6a3a1a","accessoire":"cle"}},
+      {"salle": 5, "image": "staff/bricoleur-5.png", "nom": "Bleu de travail repassé, clé en or", "apparence": {"peau":"#d8a078","cheveux":"#8a5a2a","coiffure":"degarni","habit":"normal","haut":"#1a3a6a","bas":"#1a3a6a","chapeau":"visiere","chapeauCouleur":"#d8a838","moustache":"#6a3a1a","accessoire":"cle","collier":"#f8d870"}}
+    ]
   },
   {
     "id": "serveur",
@@ -57,34 +56,30 @@
     "lieuMin": 4,
     "exigeBar": true,
     "service": {"patience": 0.3, "grosGains": 0.02, "plateau": 3},
-    "prix": 500,
-    "plusieurs": true,
-    "max": 3,
-    "multPrixEmbauche": 1.8,
     "vitesse": 1.1,
     "duree": 0.8,
-    "niveauMax": 5,
-    "prixAmelioration": 220,
-    "multPrixAmelioration": 2.2,
     "bonusVitesseParNiveau": 0.3,
-    "bonusRevenuParNiveau": 0,
-    "image": "serveur.png"
+    "image": "serveur.png",
+    "tenues": [
+      {"salle": 4, "image": "staff/serveur-4.png", "nom": "Gilet noir et nœud rouge", "apparence": {"peau":"#f0c8a0","cheveux":"#1a1418","coiffure":"gomina","habit":"costume","haut":"#1a1a22","bas":"#1a1a22","cravate":"#a82a3a","moustache":"#1a1418"}},
+      {"salle": 5, "image": "staff/serveur-5.png", "nom": "Smoking blanc et nœud doré", "apparence": {"peau":"#f0c8a0","cheveux":"#1a1418","coiffure":"gomina","habit":"costume","haut":"#ece8e0","bas":"#22222a","cravate":"#d8a838","moustache":"#1a1418"}}
+    ]
   },
   {
     "id": "videur",
     "nom": "Videur",
     "description": "Repère les tricheurs et les raccompagne gentiment dehors. Enfin, « gentiment ».",
     "tache": "expulser",
-    "prix": 600,
-    "plusieurs": false,
-    "multPrixEmbauche": 1,
     "vitesse": 1.0,
     "duree": 1.5,
-    "niveauMax": 5,
-    "prixAmelioration": 250,
-    "multPrixAmelioration": 2.2,
     "bonusVitesseParNiveau": 0.3,
-    "bonusRevenuParNiveau": 0,
-    "image": "videur.png"
+    "image": "videur.png",
+    "tenues": [
+      {"salle": 1, "image": "staff/videur-1.png", "nom": "Survêtement et casquette à l'envers", "apparence": {"peau":"#8a5a3a","coiffure":"chauve","habit":"survetement","haut":"#2a3a2a","bas":"#2a3a2a","chapeau":"casquette-envers","chapeauCouleur":"#1a1a1a","lunettes":"soleil","collier":"#d8d8e0","dentOr":true}},
+      {"salle": 2, "image": "staff/videur-2.png", "nom": "Sweat à capuche et grosse chaîne", "apparence": {"peau":"#8a5a3a","coiffure":"chauve","habit":"capuche","haut":"#22222a","bas":"#1a1a22","chapeau":"visiere","chapeauCouleur":"#1a1a1a","lunettes":"soleil","collier":"#f8d870"}},
+      {"salle": 3, "image": "staff/videur-3.png", "nom": "Blouson de cuir et bandana", "apparence": {"peau":"#8a5a3a","coiffure":"chauve","habit":"cuir","haut":"#1a1a1a","bas":"#22222a","chapeau":"bandana","chapeauCouleur":"#a82a2a","lunettes":"soleil","collier":"#d8d8e0","cigare":true}},
+      {"salle": 4, "image": "staff/videur-4.png", "nom": "Survêtement noir, chaînes en or", "apparence": {"peau":"#8a5a3a","coiffure":"chauve","habit":"survetement","haut":"#16161c","bas":"#16161c","chapeau":"casquette-envers","chapeauCouleur":"#16161c","lunettes":"soleil","collier":"#f8d870","dentOr":true}},
+      {"salle": 5, "image": "staff/videur-5.png", "nom": "Survêtement blanc, bijoux et dent en or", "apparence": {"peau":"#8a5a3a","coiffure":"chauve","habit":"survetement","haut":"#e8e4dc","bas":"#d8d4cc","chapeau":"casquette-envers","chapeauCouleur":"#d8a838","lunettes":"soleil","collier":"#f8d870","dentOr":true,"cigare":true}}
+    ]
   }
 ]

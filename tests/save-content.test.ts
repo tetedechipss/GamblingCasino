@@ -98,6 +98,7 @@ describe('contenu', () => {
     for (const n of Object.values(c.npcs)) expect(n.grosseMise, n.id).toBeGreaterThanOrEqual(0);
   });
   it('chaque sprite.png fait 32×32 ou 128×96, et correspond à son apparence', () => {
+    const differents: string[] = [];
     for (const id of Object.keys(c.npcs)) {
       const dir = new URL(`../src/content/npcs/${id}/`, import.meta.url);
       const bytes = readFileSync(new URL('sprite.png', dir));
@@ -108,8 +109,9 @@ describe('contenu', () => {
       // L'image enregistrée est bien celle de l'apparence (l'atelier pourra la retoucher).
       const drawn = drawCharacter(look);
       expect([drawn.w, drawn.h], id).toEqual([size!.w, size!.h]);
-      expect(decodeRgba(bytes, size!.w), id).toEqual(Array.from(drawn.data));
+      if (JSON.stringify(decodeRgba(bytes, size!.w)) !== JSON.stringify(Array.from(drawn.data))) differents.push(id);
     }
+    expect(differents).toEqual([]);
   });
   it('un comportement inconnu donne un message et le client joue normalement', () => {
     const raw = { equipment, venues, staff, texts, comportements, npcs: [{ folder: 'x', json: { ...c.npcs['mamie-jackpot']!, id: 'x', comportement: 'danseur' } }] };
@@ -118,9 +120,8 @@ describe('contenu', () => {
     expect(built.warnings.join('\n')).toMatch(/danseur/);
   });
   it('chaque client vient seulement dans ses salles', () => {
-    // La Baleine ne vient qu'à partir de l'arrière-salle ; Gérard ne vient plus dans les grands casinos.
+    // La Baleine ne vient qu'à partir de l'arrière-salle ; 
     expect(c.npcs['la-baleine']!.lieux).not.toContain(1);
-    expect(c.npcs['gerard-des-cartons']!.lieux).toEqual([1, 2]);
     // la cave a une clientèle à 1 étoile : ses clients ne doivent pas en exiger plus
     for (const n of Object.values(c.npcs)) if (n.lieux.includes(1)) expect(n.qualiteMin, n.id).toBe(1);
     // assez de clients dans la cave pour que le début reste vivant

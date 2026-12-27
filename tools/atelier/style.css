@@ -513,3 +513,98 @@ textarea {
   color: var(--gold);
   font-size: 13px;
 }
+
+/* ---------- Onglet Prix ---------- */
+
+.prix-atelier {
+  height: calc(100vh - 54px);
+  overflow-y: auto;
+}
+
+.prix-page {
+  padding: 12px 20px 60px;
+  max-width: 1100px;
+}
+
+.prix-page .note {
+  color: var(--dim);
+  margin: 4px 0 10px;
+  line-height: 1.4;
+}
+
+.prix-page h2 {
+  margin: 26px 0 8px;
+  font-size: 20px;
+  color: var(--gold);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+
+.prix-page h2 small {
+  color: var(--dim);
+  font-weight: normal;
+}
+
+.prix-page h3 {
+  margin: 22px 0 6px;
+}
+
+.prix-barre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.prix-modifie {
+  color: var(--gold);
+}
+
+.prix-ligne {
+  margin: 8px 0 12px;
+}
+
+.prix-table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 6px 0 12px;
+  width: 100%;
+}
+
+.prix-table th,
+.prix-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.prix-table th {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.prix-table td small {
+  color: var(--dim);
+}
+
+.prix-num {
+  box-sizing: border-box;
+  max-width: 100%;
+  width: 90px;
+  text-align: right;
+}
+
+.prix-num.large {
+  width: 140px;
+}
+
+.prix-defile {
+  overflow-x: auto;
+}
+
+.prix-defile .prix-table {
+  table-layout: auto;
+}

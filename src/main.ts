@@ -1,5 +1,6 @@
 import { render, h } from 'preact';
 import { Session, TEST_SAVE_KEY } from './app/session.ts';
+import { PubVideo } from './app/pubs.ts';
 import { loadContent } from './content/index.ts';
 import { startGame } from './game/index.ts';
 import { newEquipment } from './sim/game.ts';
@@ -7,6 +8,9 @@ import { App } from './ui/App.tsx';
 import { installEchelle } from './ui/echelle.ts';
 import { installRipple } from './ui/ripple.ts';
 import './ui/style.css';
+
+// Application installable (écran d'accueil du téléphone, sans barre d'adresse) : il faut un service worker (public/sw.js)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
 
 const content = loadContent();
 for (const w of content.warnings) console.warn(w);
@@ -23,12 +27,15 @@ if (testMode) {
 // Menu de test (développement seulement) : ?test utilise une sauvegarde à part, la vraie partie n'est jamais touchée.
 const testSave = import.meta.env.DEV && new URLSearchParams(location.search).has('test');
 const session = new Session(content, testMode ? null : (globalThis.localStorage ?? null), testSave ? TEST_SAVE_KEY : undefined);
+session.fournisseurPub = new PubVideo(`${import.meta.env.BASE_URL}assets/pub/pub.mp4`);
 session.startAutosave();
 // Page d'accueil au lancement. En développement : ?accueil=non (essais automatiques) saute l'accueil et coupe les cinématiques ;
 // ?client=<id> aussi ; ?test garde les cinématiques (le menu de test les rejoue) mais saute l'accueil.
 const accueilNon = import.meta.env.DEV && new URLSearchParams(location.search).get('accueil') === 'non';
 if (accueilNon || testMode) session.couperHistoire();
-else if (!testSave) session.ouvrirAccueil();
+// La page d'accueil ne s'affiche qu'à la toute première visite (aucune partie sur cet appareil) : ensuite on revient directement
+// dans la partie. Pour recommencer : Options → Nouvelle partie. (En développement, ?accueil=oui la montre quand même.)
+else if (!testSave && (!session.aSauvegarde || (import.meta.env.DEV && new URLSearchParams(location.search).get('accueil') === 'oui'))) session.ouvrirAccueil();
 if (testMode) {
   // essai d'un client : pas de tutoriel
   session.state.tuto = null;

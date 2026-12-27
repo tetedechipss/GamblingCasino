@@ -143,7 +143,6 @@ export function CarteVisuelle({ card, content, petite = false, onPick }: { card:
     <>
       <CarteIllustration content={content} code={card.illustration} petite={petite} famille={card.famille}>
         {corner('tl')}
-        {corner('br')}
       </CarteIllustration>
       <span class="poker-face">
         <span class="card-family">

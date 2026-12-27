@@ -137,7 +137,7 @@ export interface VenueDef {
   paliersCartes: number[];
   /** Prix du bail pour s'installer ici (déménagement depuis le lieu précédent). */
   bail: number;
-  /** Part de la salle de départ (zone à 0 $) à remplir avant de pouvoir quitter ce lieu (0,6 = 60 %). */
+  /** Part de la salle de départ (zone à 0 $) remplie à partir de laquelle le joueur automatique (npm run balance) se met à économiser pour le bail. Ne bloque pas le déménagement : seul l'argent compte. */
   remplissageDemenagement: number;
   palette: { fond: string; lumiere: string };
   /** Images du décor (dossier public/assets/tiles). Absent : celles de la cave. lampe : image des lampes du mur (bulb par défaut). */
@@ -345,28 +345,29 @@ export interface StaffDef {
   nom: string;
   description: string;
   tache: 'ramasser' | 'distribuer' | 'reparer' | 'servir' | 'expulser';
-  prix: number;
   /** Il faut d'abord avoir posé un bar à serveurs (« boisson.serveurs » dans equipment.json). */
   exigeBar?: boolean;
   /** Serveurs : ce que gagne un client servi (affiché sur la fiche d'embauche), et verres par plateau. */
   service?: ServiceDef;
   /** Embauchable seulement à partir de cette salle (numéro de salles.json). */
   lieuMin?: number;
-  /** Peut-on en embaucher plusieurs ? (le prix est alors multiplié à chaque embauche) */
-  plusieurs: boolean;
-  /** Nombre maximum (sauf croupiers : un par table). */
-  max?: number;
-  /** Durée d'une intervention au niveau 1 (secondes) : réparer, servir, expulser. */
-  duree?: number;
+  /** Prix de base (prix.json → employes). Dans un lieu : × multPrix du lieu. */
+  prix: number;
+  /** Chaque employé du même type coûte tant de fois plus cher que le précédent (prix.json). */
   multPrixEmbauche: number;
+  /** Nombre maximum de ce type d'employé (prix.json ; dealers : un par table). */
+  max?: number;
+  /** Durée d'une intervention (secondes) : réparer, servir, expulser. */
+  duree?: number;
   vitesse: number;
-  niveauMax: number;
-  prixAmelioration: number;
-  multPrixAmelioration: number;
-  bonusVitesseParNiveau: number;
-  /** Bonus de revenu de la table servie, par niveau au-delà du premier. */
-  bonusRevenuParNiveau: number;
+  /** Vitesse en plus par niveau pour les employés qui n'ont pas de niveaux à acheter (seul le bonus « Équipe motivée » du magasin en donne un). Les dealers prennent les paliers de prix.json. */
+  bonusVitesseParNiveau?: number;
   image: string;
+  /**
+   * Tenues selon le lieu : il porte la dernière dont la « salle » est atteinte (numéros de salles.json).
+   * « image » : fichier de public/assets/characters/ (créé par npm run art depuis « apparence »).
+   */
+  tenues?: { salle: number; image: string; nom?: string }[];
 }
 
 export type Rarete = 'commun' | 'rare' | 'legendaire';
@@ -392,6 +393,12 @@ export interface NpcDef {
   /** true : ne joue QU'À ses jeux préférés (sinon il râle et repart). false : de préférence, sinon n'importe où. */
   jeuxExclusifs: boolean;
   comportement: string;
+  /** true : n'existe que dans les cinématiques et les cartes : jamais tiré au hasard comme client du casino. */
+  cinematique: boolean;
+  /** false : ne boit jamais (ni verre à la table, ni coin boisson, ni verre offert). */
+  boit: boolean;
+  /** false : ne se marie jamais (jamais choisi pour un mariage). */
+  marie: boolean;
   /** Chance (0 à 1) de miser énormément pendant une visite : il perd tout, le casino gagne gros. */
   grosseMise: number;
   /** jackpot : il gagne le jackpot. grossePerte : sa grosse mise est perdue. jackpotVoisin : un autre client gagne le jackpot. sortie : raccompagné dehors, ruiné. */
@@ -642,7 +649,7 @@ export interface Regles {
     rayonCurieux: number;
     /** Secondes passées devant le jeu par les curieux. */
     regardeCurieux: number;
-    /** Secondes de course du gagnant (2× plus vite que d'habitude), à 2 cases de sa place au plus. */
+    /** Secondes pendant lesquelles le gagnant saute de joie sur place (il ne court plus). */
     course: number;
     rayonCourse: number;
     /** Secondes passées par le gagnant à ramasser ses pièces. */
@@ -669,15 +676,14 @@ export interface Regles {
     courseePatron: number;
     vitessePatron: number;
   };
-  niveaux: {
-    /** Niveau maximum d'un type de jeu (Boutique, « Améliorer »). */
-    niveauMax: number;
-    /** Prix du niveau 2, pour chaque exemplaire posé, en multiple du prix de base du jeu. */
-    prix: number;
-    /** Chaque niveau suivant coûte autant de fois plus cher. */
-    multPrix: number;
-    /** Gains en plus par niveau au-delà du premier (0,5 = +50 %). */
-    bonusParNiveau: number;
+  /** Pile d'argent d'un jeu : elle se remplit au moins pour tant de secondes de ce que le jeu rapporte quand toutes ses places sont prises. */
+  pile: {
+    secondesPleine: number;
+  };
+  /** Textes des personnages (tutoriel et cinématiques). */
+  texte: {
+    /** Vitesse : 1 = le rythme d'origine, 3 = trois fois plus vite (lettres écrites, temps de lecture). */
+    vitesse: number;
   };
   /** Demandes à choix (faveurs du parrain). */
   demandes: {
@@ -686,6 +692,8 @@ export interface Regles {
     /** Secondes d'affichage du résultat. */
     afficheResultat: number;
   };
+  /** Heure de pointe : toutes les `periode` secondes, le casino se remplit pendant `duree` secondes (arrivées × `arrivees`). */
+  pointe: { periode: number; duree: number; arrivees: number };
   horsLigne: {
     /** Part du revenu ramassé par les caissiers gagnée pendant l'absence (0,5 = 50 %). */
     part: number;
@@ -788,8 +796,10 @@ export interface DecorCineDef {
   fond: string;
   /** Porte de la salle (case), si le décor est une salle. */
   porte?: number;
+  /** Avec « salle » : pose les objets du début de partie de ce lieu, exactement où le joueur les trouve (equipementsDepart). */
+  depart?: boolean;
   /** Objets posés (images de public/assets/) : x, y = le milieu du bas de l'objet, en cases. */
-  objets?: { image: string; x: number; y: number; echelle?: number; miroir?: boolean }[];
+  objets?: { image: string; x: number; y: number; echelle?: number; miroir?: boolean; profondeur?: number }[];
   /**
    * Halos de couleur (x, y en cases) : « clignote » = part du temps où la lumière vacille (0 à 1) ; « id » + « allume: false » :
    * éteinte au début, allumée plus tard par l'étape « lueur ».
@@ -811,6 +821,10 @@ export interface ActeurCineDef {
   cache?: boolean;
   /** Pour « image: » : taille en cases (largeur) ; pour un personnage : échelle. */
   echelle?: number;
+  /** Assis (client attablé) : image « assis » de sa planche, le bas des jambes caché. x, y = la place sur la chaise. */
+  assis?: boolean;
+  /** Pixels ajoutés à sa profondeur d'affichage (devant ou derrière un meuble). */
+  profondeur?: number;
 }
 
 /** Une étape de cinématique : un seul verbe par étape (voir cinematiques.json → _aide). */
@@ -849,6 +863,31 @@ export interface HistoireDef {
   cines: Record<string, CineDef>;
 }
 
+/** Un palier d'amélioration d'un jeu (prix.json → niveauxJeux) : le premier palier fait passer du niveau 1 au niveau 2, etc. */
+export interface PalierJeu {
+  /** Prix : multiple du prix de base du jeu, pour chaque exemplaire posé. */
+  prix: number;
+  /** Gains en plus à ce niveau (0,5 = +50 %). */
+  bonus: number;
+}
+
+/** Un palier d'amélioration d'un dealer (prix.json → niveauxDealers). */
+export interface PalierDealer {
+  /** Prix en dollars (× multPrix du lieu). */
+  prix: number;
+  /** Gains en plus de la table qu'il tient (0,25 = +25 %). */
+  revenu: number;
+}
+
+export interface Paliers {
+  /** Un exemplaire de plus d'un même jeu coûte tant de fois plus cher. */
+  croissance: number;
+  jeux: PalierJeu[];
+  dealers: PalierDealer[];
+  /** Prix en dollars (par exemplaire, avant multPrix du lieu) de chaque palier d'un jeu, à la place du calcul (null : calcul normal). */
+  jeuxPerso: Record<string, (number | null)[]>;
+}
+
 export interface Content {
   statistiques: Record<StatId, { emoji: string; nom: string }>;
   /** Tutoriel de la cave (null : pas de tutoriel). */
@@ -869,10 +908,75 @@ export interface Content {
   tenues: TenueDef[];
   /** Textes de fin du voyage (fin.json). */
   fin: FinDef;
+  /** Les prix et les paliers d'amélioration (prix.json). */
+  paliers: Paliers;
+  /** Le magasin à gemmes (magasin.json). */
+  magasin: MagasinDef;
+  /** Les quêtes qui rapportent des gemmes (quetes.json). */
+  quetes: QueteDef[];
   /** Spectacles des scènes et mariage (spectacles.json). */
   scene: SpectaclesContent;
   /** Problèmes détectés au chargement (affichés au créateur, jamais bloquants). */
   warnings: string[];
+}
+
+// ---------- Gemmes : magasin, pubs, quêtes ----------
+
+/** Ce qu'un article du magasin fait (magasin.json). */
+export type EffetArticle =
+  /** Le temps passe « vitesse » fois plus vite pendant « secondes » secondes réelles. */
+  | { type: 'accelerateur'; secondes: number; vitesse: number }
+  /** Une somme d'argent : le revenu des « secondes » dernières secondes, mais au moins « minimumBail » fois le bail du lieu suivant. */
+  | { type: 'argent'; secondes: number; minimumBail: number }
+  /** Un paquet de cartes à ouvrir. */
+  | { type: 'paquet' }
+  /** Tous les employés gagnent un niveau pendant « secondes » secondes réelles. */
+  | { type: 'buff-employes'; secondes: number }
+  /** Toutes les tables et machines gagnent un niveau pendant « secondes » secondes réelles. */
+  | { type: 'buff-equipements'; secondes: number };
+
+export interface ArticleMagasin {
+  id: string;
+  nom: string;
+  emoji: string;
+  description: string;
+  /** Prix en gemmes. */
+  prix: number;
+  effet: EffetArticle;
+}
+
+export interface MagasinDef {
+  /** La pub rapporte « gemmes » gemmes ; « delai » secondes à attendre avant la pub suivante. */
+  pub: { gemmes: number; delai: number };
+  /** Changer les choix d'un paquet de cartes ou de traits : « gemmes » gemmes, ou une pub (au plus « pubsParChoix » fois par choix). */
+  reroll: { gemmes: number; pubsParChoix: number };
+  articles: ArticleMagasin[];
+}
+
+/** Ce qu'il faut faire pour finir une quête. */
+export type ConditionQuete =
+  /** Une statistique du voyage entier (tous les lieux additionnés) : expulsions, nbJackpots, reparations… */
+  | { type: 'stat'; stat: string; valeur: number }
+  /** Tous les clients d'un lieu rencontrés. */
+  | { type: 'collection'; lieu: number }
+  /** Tous les clients du jeu rencontrés. */
+  | { type: 'collection-totale' }
+  /** Poser en même temps « nombre » jeux : d'un genre (poker…), d'une catégorie (table, machine, deco) ou d'un objet précis. */
+  | { type: 'equipements'; nombre: number; genre?: string; categorie?: string; id?: string }
+  /** Un lieu atteint (numéro de 1 à 5). */
+  | { type: 'lieu'; numero: number }
+  | { type: 'etoiles'; valeur: number }
+  /** Revenu à la seconde. */
+  | { type: 'revenu'; valeur: number }
+  | { type: 'cartes'; nombre: number }
+  | { type: 'reputation'; valeur: number };
+
+export interface QueteDef {
+  id: string;
+  nom: string;
+  description: string;
+  gemmes: number;
+  condition: ConditionQuete;
 }
 
 /** Écran de fin (fin.json) : textes drôles selon les statistiques. */
@@ -1009,6 +1113,8 @@ export interface StaffMember {
   facing: 1 | -1;
   /** 0 = debout, 1 = assis (croupier à sa table). */
   sit: number;
+  /** Dealer : son niveau acheté (1 par défaut ; chaque dealer a le sien). */
+  niveau?: number;
   /** Serveur : verres qui restent sur son plateau. */
   plateau?: number;
   /** Videur : client qu'il traîne dehors. */
@@ -1075,7 +1181,27 @@ export interface MecaState {
 }
 
 /** Progression permanente (gardée en déménageant). */
+/** Bonus du magasin à gemmes (secondes réelles restantes ; 0 = pas actif). */
+export interface Boosts {
+  /** Temps accéléré. */
+  temps: number;
+  /** Vitesse du temps pendant ce bonus. */
+  vitesse: number;
+  /** Un niveau de plus pour tous les employés. */
+  employes: number;
+  /** Un niveau de plus pour toutes les tables et machines. */
+  equipements: number;
+}
+
 export interface Meta {
+  /** Gemmes : monnaie du magasin, gagnée avec les quêtes et les pubs (jamais achetée). */
+  gemmes: number;
+  /** Quêtes finies (la récompense attend d'être prise) ou prises. */
+  quetes: Record<string, 'finie' | 'prise'>;
+  /** Combien de pubs regardées en tout, et quand (secondes réelles, Date.now()/1000) la dernière. */
+  pubs: { total: number; derniere: number };
+  /** Changements du choix en cours faits avec une pub (limités) : cartes, traits. */
+  rerolls: { pubsCartes: number; pubsTraits: number };
   /** Points de Réputation à dépenser. */
   reputation: number;
   reputationTotale: number;
@@ -1144,8 +1270,6 @@ export interface GameState {
   equipment: PlacedEquipment[];
   clients: Client[];
   staff: StaffMember[];
-  /** Niveau de chaque type d'employé (tous les croupiers partagent le même niveau). */
-  staffLevels: Record<string, number>;
   player: { x: number; y: number };
   /** Petit délai entre deux ramassages automatiques du patron. */
   playerCollectTimer: number;
@@ -1187,6 +1311,8 @@ export interface GameState {
   meca: MecaState;
   /** Spectacle ou mariage en cours, ou null. */
   scene: SceneEnCours | null;
+  /** Heure de pointe : secondes avant la prochaine (`prochaine`), ou secondes restantes de celle en cours (`reste` > 0). */
+  pointe: { prochaine: number; reste: number };
   /** Secondes de repos avant le prochain spectacle, le prochain mariage. */
   repos: { spectacle: number; mariage: number };
   /** Spectacles déjà donnés, par spectacle (le magicien rate une fois sur deux). */
@@ -1200,6 +1326,8 @@ export interface GameState {
   patronSpectacle?: { path: Cell[]; facing: 1 | -1 };
   /** Ce qui se garde d'un lieu à l'autre. */
   meta: Meta;
+  /** Bonus du magasin à gemmes en cours : secondes RÉELLES restantes (le temps ne compte pas pendant l'absence). */
+  boosts: Boosts;
   /** Tutoriel de la cave en cours (absent ou null : pas de tutoriel, ou il est fini). */
   tuto?: TutoState | null;
   stats: {
@@ -1234,8 +1362,14 @@ export interface GameState {
 
 // ---------- Événements émis par la simulation (pour l'affichage) ----------
 
+export type PrioBulle = 0 | 1 | 2 | 3;
+
 export type SimEvent =
-  | { type: 'say'; clientId: number; text: string; mood: 'normal' | 'colere' }
+  /**
+   * prio : importance du message quand il y a trop de bulles à l'écran (0 = jackpot / gros gain, 1 = expulsion,
+   * 2 = attente de croupier ou machine en panne, 3 = tout le reste, par défaut). Voir dialogues.ts.
+   */
+  | { type: 'say'; clientId: number; text: string; mood: 'normal' | 'colere'; prio?: PrioBulle }
   | { type: 'client-arrive'; clientId: number }
   /** Premier passage de ce client : il rejoint la collection. */
   | { type: 'nouveau-client'; npcId: string }

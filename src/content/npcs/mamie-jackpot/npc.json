@@ -2,7 +2,7 @@
   "id": "mamie-jackpot",
   "nom": "Mamie Jackpot",
   "description": "A vendu son dentier pour une dernière partie.",
-  "lieux": [1, 2, 3, 4],
+  "lieux": [1, 2, 3, 4, 5],
   "qualiteMin": 1,
   "poids": 10,
   "budget": 40,
@@ -10,15 +10,16 @@
   "patience": 90,
   "vitesse": 0.7,
   "jeuxPreferes": ["machine-a-sous"],
+  "jeuxExclusifs": true,
   "comportement": "normal",
   "grosseMise": 0.06,
   "repliques": {
     "arrivee": ["Poussez-vous, jeunesse !", "J'ai pris ma retraite pour ça."],
     "attente": ["Je rajeunis pas.", "C'est long, une éternité."],
     "depart": ["À demain !", "Je reviendrai avec ma voisine."],
-    "jackpot": ["J'ai gagné ! Je m'achète un nouveau dentier !", "Ça, c’est pour mes petits-enfants. Enfin, peut-être."],
+    "jackpot": ["J'ai gagné ! Vite, vite, faut que je rejoue ce que j'ai gagné !"],
     "grossePerte": ["Ma retraite… partie en fumée.", "Je vais devoir vendre le chat."],
-    "jackpotVoisin": ["C'était MA machine, jeune homme !", "De mon temps, c'était moi qui gagnais !"],
+    "jackpotVoisin": ["C'était MA machine, jeune homme !"],
     "sortie": ["Je vais devoir aller vendre mon dentier.", "Mes petits-enfants n'auront rien pour Noël."]
   },
   "apparence": {

@@ -5,6 +5,8 @@ import { formatMoney, formatNumber } from '../sim/format.ts';
 import * as G from '../sim/game.ts';
 import { decoReach, decoStats } from '../sim/bonus.ts';
 import { nextMilestone } from '../sim/cards.ts';
+import { magasinOuvert, pubsRestantes, vitesseBoost } from '../sim/magasin.ts';
+import { peutPivoter } from '../sim/grid.ts';
 import { compteurParLieu, listerClients, type LigneClient } from '../sim/clients.ts';
 import { moveStatus, nodeLevel, nodeState } from '../sim/progression.ts';
 import type { CarteDef, Content, EquipmentDef, GameState, NoeudDef, NpcDef, PlacedEquipment, Rarete, StatId, TraitDef, ZoneDef } from '../sim/types.ts';
@@ -16,6 +18,8 @@ import { Tutoriel } from './Tutoriel.tsx';
 import { Accueil } from './Accueil.tsx';
 import { Arrivee } from './Arrivee.tsx';
 import { Cinematique } from './Cinematique.tsx';
+import { Magasin } from './Magasin.tsx';
+import { PubEcran } from './Pub.tsx';
 
 export function App({ session }: { session: Session }) {
   useStore(session.version);
@@ -47,6 +51,11 @@ export function App({ session }: { session: Session }) {
       {build.mode === 'off' && <MenuBar session={session} />}
       {build.mode !== 'off' && <BuildBar session={session} />}
       {panel === 'boutique' && <Shop session={session} />}
+      {panel === 'magasin' && !session.state.tuto && (
+        <Panel title="💎 Magasin" grand onClose={() => session.panel.set('none')}>
+          <Magasin session={session} />
+        </Panel>
+      )}
       {panel === 'employes' && <Staff session={session} />}
       {panel === 'clients' && <Collection session={session} />}
       {panel === 'cartes' && <Cards session={session} />}
@@ -62,6 +71,7 @@ export function App({ session }: { session: Session }) {
       <Toasts session={session} />
       <Tutoriel session={session} />
       <Arrivee session={session} />
+      <PubEcran session={session} />
       <TourneTonTelephone />
     </>
   );
@@ -90,6 +100,7 @@ function Hud({ session }: { session: Session }) {
   const s = session.state;
   const c = session.content;
   const q = G.quality(s, c);
+  const goal = moveStatus(s, c);
   const [showStars, setShowStars] = useState(false);
   // pendant le tutoriel, la bulle des étoiles se referme toute seule (elle cacherait les étapes suivantes)
   const enTuto = !!s.tuto;
@@ -103,6 +114,21 @@ function Hud({ session }: { session: Session }) {
       <div class="hud-block">
         <div class="hud-money" data-testid="money">{formatMoney(s.money)}</div>
         <div class="hud-rate">+{formatNumber(s.stats.incomeRate)} $/s</div>
+        {goal.next && (
+          <div
+            class={`hud-goal ${goal.ok ? 'ok' : ''}`}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={goal.bail}
+            aria-valuenow={Math.min(s.money, goal.bail)}
+            aria-label={`Objectif : ${goal.next.nom}, bail de ${formatMoney(goal.bail)}`}
+            data-testid="objectif-demenager"
+          >
+            <i style={{ width: `${Math.min(100, (s.money / Math.max(1, goal.bail)) * 100)}%` }} />
+            <span>🚚 {goal.ok ? 'Prêt à déménager !' : formatMoney(goal.bail)}</span>
+          </div>
+        )}
+        {!s.tuto && <Pointe s={s} c={c} />}
       </div>
       <button class="hud-stars" onClick={() => (setShowStars(!showStars), session.tutoGeste('etoiles'))} aria-label="Qualité de la clientèle" data-testid="etoiles">
         <Stars n={q.stars} />
@@ -128,8 +154,35 @@ function Hud({ session }: { session: Session }) {
   );
 }
 
+/** Barre de l'heure de pointe, sous l'argent : compte à rebours (4min59s) puis, pendant la pointe, temps restant. */
+function Pointe({ s, c }: { s: GameState; c: Content }) {
+  const r = c.regles.pointe;
+  const en = s.pointe.reste > 0;
+  const sec = Math.max(0, Math.floor(en ? s.pointe.reste : s.pointe.prochaine));
+  const temps = `${Math.floor(sec / 60)}min${String(sec % 60).padStart(2, '0')}s`;
+  const part = en ? s.pointe.reste / r.duree : 1 - s.pointe.prochaine / r.periode;
+  return (
+    <div
+      class={`hud-goal hud-pointe ${en ? 'en-cours' : ''}`}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(Math.min(1, Math.max(0, part)) * 100)}
+      aria-label={en ? `Heure de pointe en cours, encore ${temps}` : `Prochaine heure de pointe dans ${temps}`}
+      data-testid="heure-de-pointe"
+    >
+      <i style={{ width: `${Math.min(100, Math.max(0, part * 100))}%` }} />
+      <span>
+        {en ? '🔥' : '⏰'} Heure de pointe {temps}
+      </span>
+    </div>
+  );
+}
+
 function SpeedButton({ session }: { session: Session }) {
-  const v = useStore(session.vitesse);
+  const choisie = useStore(session.vitesse);
+  // l'accélérateur du magasin à gemmes impose sa vitesse tant qu'il dure
+  const v = Math.max(choisie, vitesseBoost(session.state));
   return (
     <button class={`hud-speed ${v > 1 ? 'on' : ''}`} onClick={() => session.cycleSpeed()} aria-label={`Vitesse du temps : ×${v}`} data-testid="vitesse">
       {v > 1 ? '⏩' : '▶'} ×{v}
@@ -152,7 +205,7 @@ function Stars({ n }: { n: number }) {
 
 function MenuBar({ session }: { session: Session }) {
   const discovered = useStore(session.discovered);
-  const open = (p: 'boutique' | 'employes' | 'clients' | 'cartes' | 'options') => session.panel.set(session.panel.get() === p ? 'none' : p);
+  const open = (p: 'boutique' | 'magasin' | 'employes' | 'clients' | 'cartes' | 'options') => session.panel.set(session.panel.get() === p ? 'none' : p);
   const offer = !!session.state.offreCartes;
   const canMove = moveStatus(session.state, session.content).ok;
   return (
@@ -171,6 +224,11 @@ function MenuBar({ session }: { session: Session }) {
         <span class="ico">🃏</span>Cartes
         {offer && <span class="badge">{packsToOpen(session)}</span>}
       </button>
+      {!session.state.tuto && (
+        <button onClick={() => open('magasin')} data-testid="btn-magasin">
+          <span class="ico">💎</span>Magasin
+        </button>
+      )}
       <button onClick={() => session.openMove()} data-testid="btn-demenager" class={`with-badge ${canMove ? 'pulse' : ''}`}>
         <span class="ico">🚚</span>Déménager
         {canMove && <span class="badge">!</span>}
@@ -192,6 +250,25 @@ function MenuBar({ session }: { session: Session }) {
 
 /** `grand` : volet large, avec les objets en grille de tuiles (boutique, employés), comme dans une boutique de jeu mobile. */
 /** `tabs` : les onglets, dans la barre du haut (à côté du titre) pour garder la place sur un petit écran. */
+/** « Changer » les choix proposés (cartes d'un paquet, traits de patron) : avec des gemmes, ou en regardant une pub. */
+export function Reroll({ session, quoi, onChange }: { session: Session; quoi: 'cartes' | 'traits'; onChange: (moyen: 'gemmes' | 'pub') => void }) {
+  const c = session.content;
+  const gemmes = session.state.meta.gemmes;
+  const prix = c.magasin.reroll.gemmes;
+  const pubs = pubsRestantes(session.state, c, quoi);
+  return (
+    <div class="reroll" data-testid={`reroll-${quoi}`}>
+      <button disabled={gemmes < prix} onClick={() => onChange('gemmes')} data-testid={`reroll-${quoi}-gemmes`}>
+        🔄 Changer : 💎 {prix}
+      </button>
+      <button disabled={pubs <= 0} onClick={() => onChange('pub')} data-testid={`reroll-${quoi}-pub`}>
+        📺 Changer en regardant une pub{pubs > 0 ? ` (${pubs})` : ''}
+      </button>
+      <span class="reroll-solde">💎 {gemmes}</span>
+    </div>
+  );
+}
+
 function Panel({ title, onClose, grand = false, tabs, children }: { title: string; onClose: () => void; grand?: boolean; tabs?: preact.ComponentChildren; children: preact.ComponentChildren }) {
   return (
     <div class="panel-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -293,7 +370,7 @@ function Shop({ session }: { session: Session }) {
   const c = session.content;
   const zones = G.venueOf(s, c).zones.filter((z) => z.prix > 0);
   // pas d'espace à acheter dans ce lieu (la cave) : pas d'onglet Emplacements
-  const tabs = zones.length ? SHOP_TABS : SHOP_TABS.filter((q) => q.id !== 'zones');
+  const tabs = SHOP_TABS.filter((q) => zones.length || q.id !== 'zones');
   const [tabState, setTabState] = useState<ShopTab>(lastShopTab);
   const tab: ShopTab = tabs.some((q) => q.id === tabState) ? tabState : 'table';
   const setTab = (t: ShopTab) => {
@@ -309,7 +386,7 @@ function Shop({ session }: { session: Session }) {
         const lvl = G.typeLevel(s, d.id);
         const up = G.typeUpgradePrice(s, c, d.id);
         return (
-          <article class="card" key={d.id}>
+          <article class="card" key={d.id} data-testid={`fiche-${d.id}`}>
             <EquipmentThumb def={d} />
             <div class="card-main">
               <h3>{d.nom}</h3>
@@ -385,7 +462,7 @@ function Shop({ session }: { session: Session }) {
                 <button
                   class={`buy ${Number.isFinite(up) && s.money >= up ? '' : 'disabled'}`}
                   onClick={() => Number.isFinite(up) && session.upgradeType(d.id)}
-                  title={`Tous tes ${d.nomCourt ?? d.nom} passent au niveau ${lvl + 1} : +${Math.round(c.regles.niveaux.bonusParNiveau * 100)} % de gains`}
+                  title={`Tous tes ${d.nomCourt ?? d.nom} passent au niveau ${lvl + 1} : +${Math.round((c.paliers.jeux[lvl - 1]?.bonus ?? 0) * 100)} % de gains`}
                   data-testid={`niveau-${d.id}`}
                 >
                   {Number.isFinite(up) ? (
@@ -421,21 +498,10 @@ function Shop({ session }: { session: Session }) {
         <>
           {items.filter((d) => d.categorie === tab).map(card)}
           {!items.some((d) => d.categorie === tab) && <p class="hint">Rien de ce genre ici pour l'instant : ça viendra dans un prochain lieu.</p>}
-          <p class="hint">Après l'achat, touche la salle pour choisir l'emplacement, puis « Poser ».</p>
-          <p class="hint">
-            {c.statistiques.jackpot.emoji} Jackpot : un client gagne gros et le casino paie (jamais en dessous de 0 $, et pas plus de {c.regles.jackpot.plafondSecondes} s de revenus). Ça
-            n'arrive que quand tu joues, jamais pendant ton absence. {c.statistiques.grosGain.emoji} Gros gain : l'inverse, un client mise énormément et perd, le casino
-            encaisse ; certains clients en font plus que d'autres (voir l'onglet Clients).
-          </p>
         </>
       )}
       {tab === 'deco' && (
         <>
-          <p class="hint">
-            La décoration fait venir du monde ({c.statistiques.clients.emoji}), rend les clients plus patients ({c.statistiques.patience.emoji}), aide les
-            machines ({c.statistiques.machines.emoji}) ou monte les étoiles ({c.statistiques.qualite.emoji}). Touche un symbole pour voir son nom. En mode
-            Aménager, les effets s'affichent au-dessus des jeux.
-          </p>
           {items.filter((d) => d.categorie === 'deco').map(card)}
         </>
       )}
@@ -445,7 +511,7 @@ function Shop({ session }: { session: Session }) {
         const available = G.zoneAvailable(s, c, z);
         const can = available && s.money >= z.prix;
         return (
-          <article class={`card ${owned ? 'done' : ''}`} key={z.id}>
+          <article class={`card ${owned ? 'done' : ''}`} key={z.id} data-testid={`fiche-${z.id}`}>
             <ZoneMap session={session} zone={z} />
             <div class="card-main">
               <h3>{z.nom}</h3>
@@ -483,16 +549,13 @@ function Staff({ session }: { session: Session }) {
         const max = G.staffMax(s, c, d);
         const price = G.hirePrice(s, c, d.id);
         const full = count >= max;
-        const lvl = G.staffLevel(s, d.id);
-        const up = G.staffUpgradePrice(s, c, d.id);
-        const lvlMax = !Number.isFinite(up);
         const blocked = G.staffBlocked(s, c, d);
         return (
           <article class="card card-staff" key={d.id}>
-            <CharThumb src={`${BASE}assets/characters/${d.image}`} />
+            <CharThumb src={`${BASE}assets/characters/${G.staffImage(c, d.id, G.venueOf(s, c).numero)}`} />
             <div class="card-main">
               <h3>
-                {d.nom} {count > 0 && <span class="lvl">niv. {lvl}</span>}
+                {d.nom}
               </h3>
               <p class="desc">{d.description}</p>
               {d.service && (
@@ -512,15 +575,9 @@ function Staff({ session }: { session: Session }) {
                     ? `${count} / ${max}`
                     : count > 0
                       ? 'Embauché'
-                      : 'Un seul suffit'}
+                      : 'Un seul'}
                 {count > 0 && <> · vitesse {formatNumber(G.staffSpeed(s, c, d.id))} cases/s</>}
                 {count > 0 && d.exigeBar && !G.barAServeurs(s, c) && <> · <b>attend un bar</b></>}
-                {count > 0 && lvl > 1 && d.bonusRevenuParNiveau > 0 && (
-                  <>
-                    {' '}
-                    · {c.statistiques.revenu.emoji} +{Math.round(d.bonusRevenuParNiveau * (lvl - 1) * 100)} %
-                  </>
-                )}
               </p>
               <p class="stats dim">Embauché une fois pour toutes, sans salaire.</p>
               {d.tache === 'distribuer' && count > 0 && <DealerChoix session={session} />}
@@ -535,11 +592,6 @@ function Staff({ session }: { session: Session }) {
                 </button>
               )}
               {full && d.tache === 'distribuer' && <span class="owned-tag small">Achète une table pour en avoir un de plus</span>}
-              {count > 0 && (
-                <button class={`buy ${lvlMax || s.money < up ? 'disabled' : ''}`} onClick={() => !lvlMax && session.upgradeStaff(d.id)}>
-                  {lvlMax ? 'Niveau max' : <>Améliorer<br />{formatMoney(up)}</>}
-                </button>
-              )}
             </div>
           </article>
         );
@@ -570,13 +622,31 @@ function DealerChoix({ session }: { session: Session }) {
         const cur = m.affecte != null ? tabs.findIndex((t) => t.uid === m.affecte) : -1;
         const suivante = cur + 1 < tabs.length ? tabs[cur + 1]!.uid : null;
         const a = cur >= 0 ? tabs[cur] : (tabs.find((t) => t.uid === m.targetUid) ?? null);
+        const up = G.staffUpgradePrice(s, c, m);
+        const max = !Number.isFinite(up);
+        const niv = G.staffLevel(s, m);
+        const bonus = G.staffRevenuBonus(s, c, m);
         return (
-          <button type="button" class="dealer-btn" key={m.uid} onClick={() => session.assignDealer(m.uid, suivante)} data-testid={`dealer-${i}`}>
-            <span>
-              <b>Dealer {i + 1}</b> : {a ? nomTable(s, c, a) : 'aucune table'}
-            </span>
-            <small>{cur >= 0 ? 'table choisie · touche pour changer' : 'il choisit tout seul · touche pour lui donner une table'}</small>
-          </button>
+          <div class="dealer-ligne" key={m.uid}>
+            <button type="button" class="dealer-btn" onClick={() => session.assignDealer(m.uid, suivante)} data-testid={`dealer-${i}`}>
+              <span>
+                <b>Dealer {i + 1}</b> <span class="lvl">niv. {niv}</span> : {a ? nomTable(s, c, a) : 'aucune table'}
+              </span>
+              <small>
+                {cur >= 0 ? 'table choisie · touche pour changer' : 'il choisit tout seul · touche pour lui donner une table'}
+                {bonus > 0 && <> · {c.statistiques.revenu.emoji} +{Math.round(bonus * 100)} %</>}
+              </small>
+            </button>
+            <button
+              type="button"
+              class={`buy dealer-up ${max || s.money < up ? 'disabled' : ''}`}
+              onClick={() => !max && session.upgradeStaff(m.uid)}
+              title="Seul ce dealer monte d'un niveau : améliore celui de ta meilleure table"
+              data-testid={`dealer-up-${i}`}
+            >
+              {max ? 'Niveau max' : <>Améliorer<br />{formatMoney(up)}</>}
+            </button>
+          </div>
         );
       })}
     </div>
@@ -717,7 +787,7 @@ function PackBox() {
       <span class="pack-flap" />
       <span class="pack-suits">♠ ♥ ♣ ♦</span>
       <span class="pack-emblem">♠</span>
-      <span class="pack-brand">De la cave à Vegas</span>
+      <span class="pack-brand">Road to Vegas</span>
       <span class="pack-title">Cartes bonus</span>
     </>
   );
@@ -745,8 +815,12 @@ function Cards({ session }: { session: Session }) {
   const [stage, setStage] = useState<PackStage>('ferme');
   const [shown, setShown] = useState<string[]>([]);
   const [chosen, setChosen] = useState<string | null>(null);
+  // change à chaque « Changer les cartes » : les cartes se retournent de nouveau
+  const [nouveau, setNouveau] = useState(0);
   const packs = packsToOpen(session);
   const next = nextMilestone(s, c);
+  // pas de paquet à ouvrir : on peut en acheter un avec des gemmes (même article que dans le magasin)
+  const paquetEnVente = magasinOuvert(s) ? c.magasin.articles.find((a) => a.effet.type === 'paquet') : undefined;
   const owned = trierCartes(s.cartes.map((id) => c.cartes[id]).filter((k): k is CarteDef => !!k));
   const traits = s.meta.traits.map((id) => c.traits[id]).filter((t): t is TraitDef => !!t);
   const arbre = Object.entries(s.meta.arbre)
@@ -802,7 +876,21 @@ function Cards({ session }: { session: Session }) {
             {(stage === 'revele' || stage === 'choisi') && (
               <>
                 <p class="hint center">{stage === 'revele' ? 'Choisis une carte : elle est à toi pour toujours.' : 'Bon choix !'}</p>
-                <div class="card-offer reveal">
+                {stage === 'revele' && !s.tuto && (
+                  <Reroll
+                    session={session}
+                    quoi="cartes"
+                    onChange={(moyen) =>
+                      void session.changerCartes(moyen).then((ok) => {
+                        if (ok && session.state.offreCartes) {
+                          setShown([...session.state.offreCartes]);
+                          setNouveau((v) => v + 1);
+                        }
+                      })
+                    }
+                  />
+                )}
+                <div class="card-offer reveal" key={nouveau}>
                   {shown.map((id, i) => {
                     const k = c.cartes[id];
                     if (!k) return null;
@@ -830,6 +918,14 @@ function Cards({ session }: { session: Session }) {
             {next !== null
               ? `Prochain paquet quand tu auras gagné ${formatMoney(next)} dans ce lieu (pour l'instant : ${formatMoney(s.stats.totalEarned)}).`
               : 'Plus de paquet à gagner dans ce lieu. Il faudra déménager !'}
+          </p>
+        )}
+        {stage === 'ferme' && packs === 0 && paquetEnVente && (
+          <p class="center">
+            <button class={`buy ${s.meta.gemmes >= paquetEnVente.prix ? '' : 'poor'}`} disabled={s.meta.gemmes < paquetEnVente.prix} onClick={() => session.acheterArticle(paquetEnVente.id)} data-testid="acheter-paquet">
+              🎴 Acheter un paquet : 💎 {paquetEnVente.prix}
+            </button>
+            <span class="hint"> Tu as 💎 {s.meta.gemmes}</span>
           </p>
         )}
         <h3>Tes cartes ({owned.length})</h3>
@@ -894,7 +990,6 @@ function Move({ session }: { session: Session }) {
   const c = session.content;
   const [tab, setTab] = useState<'demenager' | 'reputation'>('demenager');
   const [trait, setTrait] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState(false);
   const st = moveStatus(s, c);
   const v = G.venueOf(s, c);
   const offer = s.meta.offreTraits ?? [];
@@ -929,10 +1024,6 @@ function Move({ session }: { session: Session }) {
                 nouveaux jeux et de nouveaux clients.
               </p>
               <ul class="conditions">
-                <li class={st.fillOk ? 'ok' : 'ko'}>
-                  {st.fillOk ? '✔' : '✘'} Salle remplie à {Math.floor(st.fill * 100)} % (il faut {Math.round(st.fillNeeded * 100)} %
-                  {!st.fillOk && ' : pose des jeux et de la décoration'})
-                </li>
                 <li class={st.moneyOk ? 'ok' : 'ko'}>
                   {st.moneyOk ? '✔' : '✘'} Bail du nouveau lieu : {formatMoney(st.bail)} (tu as {formatMoney(s.money)})
                 </li>
@@ -963,20 +1054,12 @@ function Move({ session }: { session: Session }) {
                       return t ? <TraitTile key={id} content={session.content} trait={t} selected={trait === id} onPick={() => setTrait(id)} /> : null;
                     })}
                   </div>
+                  {!s.tuto && <Reroll session={session} quoi="traits" onChange={(moyen) => void session.changerTraits(moyen).then((ok) => ok && setTrait(null))} />}
                 </>
               )}
-              {!confirm ? (
-                <button class="big-action primary" disabled={!st.ok || (needTrait && !trait)} onClick={() => setConfirm(true)} data-testid="btn-demenager-go">
-                  {!st.ok ? 'Pas encore prêt' : needTrait && !trait ? 'Choisis un trait' : `Déménager vers « ${st.next.nom} »`}
-                </button>
-              ) : (
-                <div class="row">
-                  <button class="danger big-action" onClick={() => session.demenager(trait)} data-testid="btn-demenager-ok">
-                    Oui, on déménage !
-                  </button>
-                  <button onClick={() => setConfirm(false)}>Pas encore</button>
-                </div>
-              )}
+              <button class="big-action primary" disabled={!st.ok || (needTrait && !trait)} onClick={() => session.demenager(trait)} data-testid="btn-demenager-go">
+                {!st.ok ? 'Pas encore prêt' : needTrait && !trait ? 'Choisis un trait' : `Déménager vers « ${st.next.nom} »`}
+              </button>
             </>
           )
         ) : (
@@ -1084,9 +1167,11 @@ function BuildBar({ session }: { session: Session }) {
                   : G.layoutBonus(s, c, b.movingUid).labels.map((l) => l.texte).join(' · ') || 'Fais-le glisser, puis Poser (gratuit)'}
           </span>
         </div>
-        <button onClick={() => session.rotateGhost()} data-testid="btn-rotate">
-          <span class="ico">↻</span>Pivoter
-        </button>
+        {peutPivoter(def) && (
+          <button onClick={() => session.rotateGhost()} data-testid="btn-rotate">
+            <span class="ico">↻</span>Pivoter
+          </button>
+        )}
         {b.movingUid !== null && <MovingSell session={session} uid={b.movingUid} />}
         <button class="primary" disabled={!b.check.ok} onClick={() => session.confirmPlace()} data-testid="btn-poser">
           <span class="ico">✔</span>Poser

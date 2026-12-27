@@ -1,0 +1,39 @@
+{
+  "id": "jules",
+  "nom": "Jules",
+  "description": "Pur esclave de la société",
+  "lieux": [1, 2, 3, 4, 5],
+  "qualiteMin": 1,
+  "poids": 7.5,
+  "budget": 260,
+  "generosite": 1.8,
+  "patience": 120,
+  "vitesse": 1.1,
+  "jeuxPreferes": [],
+  "jeuxExclusifs": false,
+  "comportement": "normal",
+  "grosseMise": 0.05,
+  "repliques": {
+    "arrivee": ["Salut, y'a des jeux de cartes Pokemon ici ?"],
+    "attente": [
+      "Tu connais Pokemon TCG ? C'est un roguelite évolutif en RPS, regarde j'ai un raichu shiny. Tout le monde s'en fout ??"
+    ],
+    "depart": ["Je retourne dormir 3h avant de travailler 12h de suite. Bonne nuit !"],
+    "jackpot": ["YEAAAAAH !!!! ENCORE PLUS DE DOPAMINE QUE QUAND JE DOOMSCROLL !!"],
+    "grossePerte": ["Ma vie c'est trop de la merde putain..."],
+    "jackpotVoisin": ["Woaw tu sais combien de boosters tu peux t'acheter avec cet argent ??"],
+    "sortie": ["Je vais devoir faire des heures sup pour rembourser... 8h-22h... la rat race…"]
+  },
+  "apparence": {
+    "tete": "humain",
+    "peau": "#f0d0b0",
+    "cheveux": "#2a2018",
+    "coiffure": "court",
+    "habit": "normal",
+    "haut": "#b2b2d7",
+    "bas": "#4e4eef",
+    "motif": "aucun",
+    "lunettes": "aucune",
+    "accessoire": "aucun"
+  }
+}

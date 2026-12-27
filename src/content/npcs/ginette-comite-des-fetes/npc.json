@@ -15,7 +15,11 @@
   "grosseMise": 0.03,
   "repliques": {
     "arrivee": ["Qui veut faire la chenille ?!", "Coucou tout le monde ! J'ai apporté une quiche !"],
-    "attente": ["Allez, on se bouge, c'est la fête !", "Je vous ai gardé une part de quiche.", "Il manque des guirlandes, ici."],
+    "attente": [
+      "Allez, on se bouge, c'est la fête !",
+      "Je vous ai gardé une part de quiche.",
+      "Il manque des guirlandes, ici."
+    ],
     "depart": ["Je file, j'ai la tombola à préparer !", "Bisous à tous, et rangez les chaises !"],
     "jackpot": ["Youpi ! Tournée de quiche pour tout le monde !", "C'est pour le comité, ça !"],
     "grossePerte": ["La caisse du comité !!!", "Adieu le voyage à Lourdes !"],

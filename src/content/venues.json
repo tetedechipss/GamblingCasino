@@ -28,7 +28,6 @@
     "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 6},
     "palette": {"fond": "#120c14", "lumiere": "#ffd890"},
     "paliersCartes": [100, 900, 3000, 7000],
-    "bail": 0,
     "remplissageDemenagement": 0.6,
     "decor": {
       "sols": ["cave_floor_0", "cave_floor_1", "cave_floor_2", "cave_floor_3", "cave_floor_4"],
@@ -60,7 +59,6 @@
     "description": "Derrière le comptoir du Bar des Amis. Le patron du bar ne pose pas de questions tant qu'on lui laisse les cacahuètes.",
     "qualiteMax": 2,
     "multiplicateur": 3,
-    "multPrix": 8,
     "largeur": 16,
     "hauteur": 6,
     "entree": 5,
@@ -92,7 +90,6 @@
     "equipementsDepart": [{"id": "blackjack-salon", "x": 7, "y": 2, "rot": 0}, {"id": "table-bouteilles", "x": 12, "y": 10, "rot": 0}],
     "arrivees": {"base": 0.024, "parPlace": 0.009, "maxEnSalleEnPlus": 8},
     "paliersCartes": [800, 6000, 20000, 55000],
-    "bail": 9000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#160e0a", "lumiere": "#ffc070"},
     "decor": {"sols": ["bar_floor_0", "bar_floor_1", "bar_floor_2"], "mur": "bar_wall", "tuyaux": false},
@@ -116,7 +113,6 @@
     "description": "Le maire te loue la salle polyvalente le soir, entre le club de tricot et le loto. Interdiction de marcher sur les lignes du terrain de basket.",
     "qualiteMax": 3,
     "multiplicateur": 10,
-    "multPrix": 180,
     "largeur": 25,
     "hauteur": 7,
     "entree": 12,
@@ -158,29 +154,9 @@
     "equipementsDepart": [{"id": "blackjack", "x": 16, "y": 1, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 10},
     "paliersCartes": [8000, 60000, 200000, 550000],
-    "bail": 1200000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#0c1214", "lumiere": "#e8fff4"},
     "decor": {"sols": ["gym_floor_0", "gym_floor_1", "gym_floor_2"], "mur": "gym_wall", "tuyaux": false, "lampe": "neon_tube"},
-    "mecanique": {
-      "type": "fete",
-      "nom": "Fête au village",
-      "description": "Chaque client qui repart content le raconte à tout Saint-Glinglin. Quand assez de monde en a entendu parler, le village entier débarque pour faire la fête : beaucoup plus de clients, plus patients et plus généreux, pendant une minute.",
-      "clientsParFete": 30,
-      "duree": 60,
-      "effets": [{"code": "arrivees", "mult": 2.5}, {"code": "patience", "mult": 1.3}, {"code": "generosite", "mult": 1.2}],
-      "actions": [{"code": "clients", "nombre": 6}],
-      "textesDebut": [
-        "Le garde champêtre tambourine : « Avis à la population : c'est la fête chez le patron ! »",
-        "La fanfare municipale débarque. Elle ne connaît qu'un seul morceau, mais très fort.",
-        "Tout le village arrive, même le curé. Surtout le curé."
-      ],
-      "textesFin": [
-        "La fanfare repart. Le tuba est resté coincé dans la porte.",
-        "Fin de la fête. Quelqu'un a gagné le jambon de la tombola, personne ne sait qui.",
-        "Le village rentre se coucher. Il reste des confettis jusque dans les machines."
-      ]
-    },
     "musique": {
       "tempo": 126,
       "tonique": 60,
@@ -201,7 +177,6 @@
     "description": "Ton premier vrai casino, dans une ville portuaire où tout le monde s'appelle « cousin ». La moquette est rouge, les lustres brillent, et le parrain passe « juste dire bonjour ».",
     "qualiteMax": 4,
     "multiplicateur": 35,
-    "multPrix": 1400,
     "largeur": 27,
     "hauteur": 13,
     "entree": 13,
@@ -253,154 +228,9 @@
     "equipementsDepart": [{"id": "blackjack-trefle", "x": 18, "y": 13, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 12},
     "paliersCartes": [40000, 250000, 900000, 2500000],
-    "bail": 30000000,
     "remplissageDemenagement": 0.6,
     "palette": {"fond": "#120a0e", "lumiere": "#ffe8c8"},
     "decor": {"sols": ["velvet_floor_0", "velvet_floor_1", "velvet_floor_2"], "mur": "velvet_wall", "tuyaux": false, "lampe": "lustre"},
-    "mecanique": {
-      "type": "parrain",
-      "nom": "Les faveurs du parrain",
-      "description": "De temps en temps, Don Cannelloni passe te demander un petit service. Accepter coûte un peu ; toutes les 3 faveurs, la famille te remercie avec une enveloppe et un paquet de cartes. Refuser ? Les cousins boudent un moment, puis tout le monde oublie. Rien de grave.",
-      "client": "don-cannelloni",
-      "premierApres": 150,
-      "intervalle": [200, 280],
-      "faveursPourCadeau": 3,
-      "cadeau": {
-        "texte": "La famille te remercie : une enveloppe bien épaisse et un paquet de cartes. « On n'oublie jamais un ami. »",
-        "actions": [{"code": "argent", "secondes": 300}, {"code": "paquet"}]
-      },
-      "faveurs": [
-        {
-          "id": "neveu",
-          "titre": "Le neveu du parrain",
-          "icone": "🤵",
-          "texte": "« Mon neveu Enzo cherche du travail. Il ne sait rien faire, mais il le fait avec beaucoup de cœur. »",
-          "choix": [
-            {
-              "texte": "L'embaucher (il ralentit un peu tes employés)",
-              "resultat": "Enzo passe son temps à raconter sa vie aux autres employés. Ils travaillent moins vite, mais ils rigolent bien.",
-              "effets": [{"code": "vitesse-employes", "mult": 0.8}],
-              "duree": 120,
-              "faveur": true
-            },
-            {
-              "texte": "« On est complets, désolé »",
-              "resultat": "Le parrain hausse un sourcil. Ses cousins font la tête et parlent de toi en mal au port : un peu moins de clients pendant un moment.",
-              "effets": [{"code": "arrivees", "mult": 0.85}],
-              "duree": 120
-            }
-          ],
-          "defaut": 1
-        },
-        {
-          "id": "table-famille",
-          "titre": "Une table pour la famille",
-          "icone": "🍝",
-          "texte": "« Ce soir, c'est l'anniversaire de ma tante. Vous nous gardez une table ? Gratuitement, bien sûr. Entre amis. »",
-          "choix": [
-            {
-              "texte": "Offrir la soirée (ça coûte un peu)",
-              "resultat": "La tante a gagné trois fois, mangé deux fois et pleuré une fois. Le parrain est ému.",
-              "actions": [{"code": "perte", "part": 0.15, "secondes": 90}],
-              "faveur": true
-            },
-            {
-              "texte": "« Tout le monde paie, même les tantes »",
-              "resultat": "La tante est vexée. Toute la famille est un peu moins patiente pendant un moment.",
-              "effets": [{"code": "patience", "mult": 0.8}],
-              "duree": 90
-            }
-          ],
-          "defaut": 1
-        },
-        {
-          "id": "valise",
-          "titre": "La valise",
-          "icone": "💼",
-          "texte": "« Garde-moi cette valise derrière le comptoir. Ne l'ouvre pas. Ne la secoue pas. Ne lui parle pas. »",
-          "choix": [
-            {
-              "texte": "Garder la valise",
-              "resultat": "Tant que la valise est là, aucun tricheur n'ose entrer. Personne ne sait pourquoi. Personne ne demande.",
-              "effets": [{"code": "sans-tricheur"}],
-              "duree": 180,
-              "faveur": true
-            },
-            {
-              "texte": "« Je n'ai pas de place »",
-              "resultat": "Le parrain repart avec sa valise. Bizarrement, deux tricheurs arrivent juste après. Hasard, sans doute.",
-              "actions": [{"code": "tricheurs", "nombre": 2}]
-            }
-          ],
-          "defaut": 1
-        },
-        {
-          "id": "filleul",
-          "titre": "Le filleul porte-bonheur",
-          "icone": "🍀",
-          "texte": "« Mon filleul joue ce soir. Ce serait bien qu'il gagne. Pour son moral. Et pour le mien. »",
-          "choix": [
-            {
-              "texte": "Le laisser gagner un peu (ça coûte)",
-              "resultat": "Le filleul gagne, saute partout et raconte à tout le port que ton casino porte chance.",
-              "actions": [{"code": "perte", "part": 0.2, "secondes": 120}, {"code": "clients", "nombre": 4}],
-              "faveur": true
-            },
-            {
-              "texte": "« Ici, le hasard est le même pour tous »",
-              "resultat": "Le filleul perd et boude dans un coin. Les clients jouent un peu moins généreusement pendant un moment.",
-              "effets": [{"code": "generosite", "mult": 0.85}],
-              "duree": 90
-            }
-          ],
-          "defaut": 1
-        },
-        {
-          "id": "karaoke",
-          "titre": "Le parrain chante",
-          "icone": "🎤",
-          "texte": "« Ce soir, je chante. Tu coupes la musique et tu applaudis. Fort. »",
-          "choix": [
-            {
-              "texte": "Applaudir à tout rompre",
-              "resultat": "Le parrain chante faux pendant vingt minutes. Les clients, terrorisés, n'osent pas partir.",
-              "effets": [{"code": "patience", "mult": 1.3}, {"code": "arrivees", "mult": 0.8}],
-              "duree": 90,
-              "faveur": true
-            },
-            {
-              "texte": "« Le micro est en panne »",
-              "resultat": "Le parrain est vexé. Ses cousins « réparent » une machine… à leur façon.",
-              "actions": [{"code": "pannes", "nombre": 1}]
-            }
-          ],
-          "defaut": 1
-        },
-        {
-          "id": "peinture",
-          "titre": "Une touche de rouge",
-          "icone": "🎨",
-          "texte": "« Ta salle est trop beige. Mon cousin est peintre. Il repeint tout en rouge, ce soir, gratuitement. Presque. »",
-          "choix": [
-            {
-              "texte": "Laisser le cousin peindre (un petit pourboire)",
-              "resultat": "Tout est rouge, même le chat. Les clients trouvent ça chic : ils restent plus longtemps.",
-              "actions": [{"code": "perte", "part": 0.1, "secondes": 60}],
-              "effets": [{"code": "patience", "mult": 1.15}],
-              "duree": 150,
-              "faveur": true
-            },
-            {
-              "texte": "« J'aime bien le beige »",
-              "resultat": "Le cousin repart avec ses pots. Il en renverse un peu sur la moquette : ça sent la peinture, les clients écourtent.",
-              "effets": [{"code": "patience", "mult": 0.85}],
-              "duree": 90
-            }
-          ],
-          "defaut": 1
-        }
-      ]
-    },
     "musique": {
       "tempo": 112,
       "tonique": 57,
@@ -421,7 +251,6 @@
     "description": "Le bout du voyage : un casino sur le Strip, avec des fontaines, des paillettes et une scène. Ici, même les toilettes ont un lustre.",
     "qualiteMax": 5,
     "multiplicateur": 150,
-    "multPrix": 12000,
     "largeur": 29,
     "hauteur": 18,
     "entree": 14,
@@ -483,9 +312,8 @@
     "equipementsDepart": [{"id": "blackjack-vegas", "x": 20, "y": 23, "rot": 0}],
     "arrivees": {"base": 0.03, "parPlace": 0.009, "maxEnSalleEnPlus": 16},
     "paliersCartes": [250000, 1500000, 5500000, 15000000],
-    "bail": 320000000,
     "remplissageDemenagement": 0.6,
-    "palette": {"fond": "#0c0418", "lumiere": "#fff0ff"},
+    "palette": {"fond": "#2a0a12", "lumiere": "#fff2c8"},
     "decor": {"sols": ["vegas_floor_0", "vegas_floor_1", "vegas_floor_2"], "mur": "vegas_wall", "tuyaux": false, "lampe": "disco"},
     "musique": {
       "tempo": 124,

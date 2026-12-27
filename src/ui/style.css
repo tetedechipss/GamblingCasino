@@ -23,6 +23,9 @@
 
 html,
 body {
+  /* le navigateur du téléphone ne doit pas grossir tout seul les longs textes */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   margin: 0;
   height: 100%;
   overflow: hidden;
@@ -152,6 +155,38 @@ button.disabled {
 .hud-rate {
   font-size: 12px;
   color: var(--green);
+}
+
+/* objectif : l'argent du bail du prochain lieu, la barre se remplit avec l'argent */
+.hud-goal {
+  position: relative;
+  height: 16px;
+  margin-top: 2px;
+  min-width: 96px;
+  border-radius: 8px;
+  background: #1c1424;
+  border: 1px solid #5a4870;
+  overflow: hidden;
+}
+.hud-goal i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(#f2c445, #c98a1c);
+  transition: width 0.4s;
+}
+.hud-goal span {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: bold;
+  color: #fff;
+  text-shadow: 0 1px 1px #000, 0 0 3px #000;
+  white-space: nowrap;
+}
+.hud-goal.ok i {
+  background: linear-gradient(#4ae886, #1fa653);
 }
 
 .hud-stars {
@@ -390,6 +425,25 @@ button.disabled {
   margin-top: 6px;
 }
 
+.dealer-ligne {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.dealer-ligne .dealer-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.dealer-ligne .dealer-up {
+  flex: none;
+  min-height: 44px;
+  min-width: 96px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
 .dealer-btn {
   display: flex;
   flex-direction: column;
@@ -591,15 +645,16 @@ textarea {
 /* ---------- Messages ---------- */
 
 .toasts {
+  /* en bas à gauche : jamais sur l'argent, les barres (déménagement, heure de pointe) ni le bouton de spectacle */
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: calc(64px + var(--safe-t));
+  left: calc(12px + var(--safe-l));
+  bottom: calc(100px + var(--safe-b));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
-  width: min(520px, 90vw);
+  width: min(380px, 42vw);
+  pointer-events: none;
 }
 
 .toast {
@@ -608,7 +663,7 @@ textarea {
   border-radius: 10px;
   padding: 8px 14px;
   font-size: 14px;
-  text-align: center;
+  text-align: left;
   animation: pop 0.18s ease-out;
 }
 
@@ -654,14 +709,11 @@ textarea {
   }
 }
 
-/* Téléphone à l'horizontale : petits messages à gauche, sous l'argent, pour laisser voir la salle. */
+/* Téléphone à l'horizontale : petits messages en bas à gauche, au-dessus de la boîte du tutoriel. */
 @media (max-height: 500px) {
   .toasts {
-    left: calc(8px + var(--safe-l));
-    transform: none;
-    top: calc(60px + var(--safe-t));
+    bottom: calc(84px + var(--safe-b));
     width: min(210px, 28vw);
-    align-items: flex-start;
     gap: 3px;
   }
   .toast {
@@ -675,16 +727,6 @@ textarea {
   /* les trois derniers seulement */
   .toast:nth-last-child(n + 4) {
     display: none;
-  }
-  /* lieux 3 à 5 : sous la jauge du lieu et les effets en cours */
-  .status-col ~ .toasts {
-    top: calc(112px + var(--safe-t));
-  }
-  .status-col:has(> :nth-child(2)) ~ .toasts {
-    top: calc(140px + var(--safe-t));
-  }
-  .status-col:has(> :nth-child(3)) ~ .toasts {
-    top: calc(168px + var(--safe-t));
   }
 }
 
@@ -1471,10 +1513,18 @@ button.bonus-card:focus-visible {
 
 /* Écran étroit (téléphone) : le bouton du paquet passe sous la barre du haut, pour ne pas glisser sous les menus. */
 @media (max-width: 1100px) {
+  /* sous la zone d'argent (barre d'objectif comprise) */
   .hud-card-offer {
     position: absolute;
-    top: 52px;
+    top: 70px;
     left: 0;
+  }
+}
+
+/* écran moyen : le paquet à ouvrir prend la place, les jauges du lieu passent dessous */
+@media (max-width: 1100px) and (min-height: 501px) {
+  .hud:has(.hud-card-offer) ~ .status-col {
+    top: calc(126px + var(--safe-t));
   }
 }
 
@@ -1523,6 +1573,16 @@ button.bonus-card:focus-visible {
   display: flex;
   gap: 10px;
   margin-top: 10px;
+}
+
+.panel.popup .row button {
+  min-height: 44px;
+}
+
+/* la marque et les symboles du petit paquet sont trop petits pour être lus : on ne les montre pas */
+.popup-pack .pack.mini .pack-brand,
+.popup-pack .pack.mini .pack-suits {
+  display: none;
 }
 
 .big-action.ghost {
@@ -1612,7 +1672,8 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
 
 .status-col {
   position: absolute;
-  top: calc(64px + var(--safe-t));
+  /* sous la zone d'argent, qui porte la barre d'objectif du déménagement */
+  top: calc(76px + var(--safe-t));
   left: calc(8px + var(--safe-l));
   display: flex;
   flex-direction: column;
@@ -1766,7 +1827,7 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
 
 @media (max-height: 500px) {
   .status-col {
-    top: calc(54px + var(--safe-t));
+    top: calc(76px + var(--safe-t));
   }
   .meca-chip {
     font-size: 12px;
@@ -2082,6 +2143,7 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   .buildbar button {
     min-width: 56px;
     padding: 2px 8px;
+    min-height: calc(52px / var(--z));
   }
   .buildbar button .ico {
     display: block;
@@ -2465,6 +2527,21 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   pointer-events: none;
 }
 
+#ui .cine-accelerer {
+  position: absolute;
+  top: calc(8px + var(--safe-t));
+  left: calc(10px + var(--safe-l));
+  pointer-events: auto;
+  font-size: 14px;
+  background: rgba(20, 12, 24, 0.8);
+  color: #e8dcf0;
+}
+
+#ui .cine-accelerer.on {
+  background: #e8b84a;
+  color: #1a1020;
+}
+
 #ui .cine-passer {
   position: absolute;
   top: calc(8px + var(--safe-t));
@@ -2506,4 +2583,266 @@ button:not(:disabled):not(.poker):not(.tarot):not(.pack):active {
   #ui .accueil-boutons:not(.rang) button {
     min-width: 200px;
   }
+}
+
+/* ---------- Magasin à gemmes, changement de choix, pub ---------- */
+
+.magasin-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  border: 2px solid #3a2c46;
+  border-radius: 12px;
+}
+
+.gemmes {
+  font-size: 20px;
+  color: #9fe8ff;
+}
+
+.pub-btn {
+  background: linear-gradient(180deg, #2f6aa0, #1f4a78);
+  border-color: #8fd0ff;
+  font-weight: bold;
+}
+
+.pub-btn:disabled {
+  opacity: 0.55;
+}
+
+.boosts-actifs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.boosts-actifs .chip {
+  background: #1f5a34;
+  color: #b9ffd0;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.article {
+  text-align: center;
+}
+
+.article-emoji {
+  font-size: 40px;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.article .buy {
+  align-self: stretch;
+  font-weight: bold;
+  color: #9fe8ff;
+}
+
+.quetes-titre {
+  margin: 10px 0 0;
+}
+
+.quete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  border: 2px solid #3a2c46;
+  border-radius: 12px;
+}
+
+.quete.finie {
+  border-color: #9fe8ff;
+}
+
+.quete.prise {
+  opacity: 0.55;
+}
+
+.quete-texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.quete-barre {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: #120c14;
+  overflow: hidden;
+}
+
+.quete-barre > span {
+  display: block;
+  height: 100%;
+  background: #3ad8c8;
+}
+
+.quete-chiffres {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.quete-gain,
+.quete-prise {
+  font-weight: bold;
+  color: #9fe8ff;
+  white-space: nowrap;
+}
+
+.quete .buy {
+  white-space: nowrap;
+  font-weight: bold;
+  color: #9fe8ff;
+}
+
+.reroll {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.reroll button {
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.reroll button:disabled {
+  opacity: 0.5;
+}
+
+.reroll-solde {
+  color: #9fe8ff;
+  font-weight: bold;
+}
+
+.pub-ecran {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 4, 12, 0.94);
+  pointer-events: auto;
+}
+
+.pub-boite {
+  width: min(420px, 90%);
+  padding: 16px 20px;
+  text-align: center;
+  background: var(--panel);
+  border: 3px solid #8fd0ff;
+  border-radius: 14px;
+}
+
+.pub-boite h2 {
+  margin: 4px 0;
+  color: var(--gold);
+}
+
+.pub-etiquette {
+  margin: 0;
+  color: #8fd0ff;
+  font-weight: bold;
+}
+
+.pub-barre {
+  height: 10px;
+  margin: 10px 0 4px;
+  border-radius: 5px;
+  background: #120c14;
+  overflow: hidden;
+}
+
+.pub-barre > span {
+  display: block;
+  height: 100%;
+  background: #8fd0ff;
+}
+
+.pub-compte {
+  margin: 4px 0 10px;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+.pub-fermer {
+  background: transparent;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+/* Téléphone : la barre du haut des volets (titre, onglets, croix) est plus grande, pour bien la toucher du doigt.
+   « 52px / var(--z) » : 52 px à l'écran, quelle que soit la réduction de tout le HTML (echelle.ts). */
+@media (max-height: 500px) {
+  .panel header,
+  .fullscreen header {
+    min-height: calc(60px / var(--z));
+    padding-top: calc(4px + var(--safe-t));
+    padding-bottom: 4px;
+  }
+  .panel header button.close,
+  .fullscreen header button.close {
+    min-width: calc(52px / var(--z));
+    min-height: calc(52px / var(--z));
+    font-size: 26px;
+  }
+  .panel header .tabs button,
+  .tabs button {
+    min-height: calc(52px / var(--z));
+    font-size: 15px;
+  }
+}
+
+/* heure de pointe : sous la barre du déménagement ; elle se remplit jusqu'à la pointe, puis se vide pendant les 2 minutes de foule */
+.hud-pointe i {
+  background: linear-gradient(#e8683a, #b83a1c);
+}
+.hud-pointe.en-cours i {
+  background: linear-gradient(#ff8a3a, #e8402a);
+  animation: pointe-pulse 1s ease-in-out infinite;
+}
+@keyframes pointe-pulse {
+  50% {
+    filter: brightness(1.25);
+  }
+}
+
+/* pub en vidéo : plein écran, la croix (apparue après 5 s) en haut à droite */
+.pub-video {
+  background: #000;
+}
+.pub-video video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#ui .pub-croix {
+  position: absolute;
+  top: calc(10px + var(--safe-t));
+  right: calc(10px + var(--safe-r));
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 50%;
+  font-size: 22px;
+  background: rgba(20, 12, 24, 0.85);
+  color: #fff;
+  border: 2px solid #fff;
+  animation: pop 0.2s ease-out;
 }

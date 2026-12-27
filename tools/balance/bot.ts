@@ -111,6 +111,18 @@ export interface Options {
   suivi?: (s: GameState) => void;
 }
 
+/** Améliore le dealer de plus bas niveau si l'argent dépasse `marge` fois le prix (un seul dealer à la fois, comme le joueur). */
+function ameliorerDealer(s: GameState, c: Content, marge: number): void {
+  const dealers = s.staff.filter((m) => c.staff[m.id]?.tache === 'distribuer').sort((a, b) => (a.niveau ?? 1) - (b.niveau ?? 1));
+  for (const m of dealers) {
+    const prix = staffUpgradePrice(s, c, m);
+    if (Number.isFinite(prix) && s.money >= prix * marge) {
+      upgradeStaff(s, c, m.uid);
+      return;
+    }
+  }
+}
+
 /** Y a-t-il quelque chose de payable à acheter, ou un choix à faire ? (pour mesurer les moments creux) */
 function quelqueChoseAFaire(s: GameState, c: Content): boolean {
   if (s.demande || s.offreCartes) return true;
@@ -120,7 +132,7 @@ function quelqueChoseAFaire(s: GameState, c: Content): boolean {
   for (const d of Object.values(c.staff)) {
     if (!staffAvailable(s, c, d)) continue;
     if (staffCount(s, d.id) < staffMax(s, c, d) && hirePrice(s, c, d.id) <= s.money) return true;
-    if (staffCount(s, d.id) && staffUpgradePrice(s, c, d.id) <= s.money) return true;
+    if (s.staff.some((m) => m.id === d.id && staffUpgradePrice(s, c, m) <= s.money)) return true;
   }
   for (const z of v.zones) if (!zoneOwned(s, z) && zoneAvailable(s, c, z) && z.prix <= s.money) return true;
   for (const id of new Set(s.equipment.map((e) => e.defId))) if (typeUpgradePrice(s, c, id) <= s.money) return true;
@@ -264,12 +276,11 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
     const auto = AUTOMATION.every((id) => has(id) || !staffAvailable(s, c, c.staff[id]!)) && staffCount(s, 'croupier') >= tables(s, c).length;
     if (j.automatise === undefined && s.venueId === startVenue && auto) j.automatise = t;
     if (auto) lieu.automatise ??= t;
-    for (const id of ['caissier', 'croupier', 'bricoleur', 'serveur'])
-      if (has(id) && s.money >= staffUpgradePrice(s, c, id) * 4) upgradeStaff(s, c, id);
+    ameliorerDealer(s, c, 4);
 
     // Une fois la salle assez remplie : on économise pour le bail, sauf achats vite remboursés.
     const st = moveStatus(s, c);
-    const epargne = !!(st.next && st.fillOk);
+    const epargne = !!(st.next && fill(s, c) >= venueOf(s, c).remplissageDemenagement);
     // Économise pour le premier employé une fois quelques machines posées.
     if (!s.staff.length && s.equipment.length >= 3) continue;
 
@@ -293,7 +304,6 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
     // La scène (lieux 3 à 5) : quand il peut se la payer quatre fois.
     const scene = Object.values(c.equipment).find((q) => q.scene && q.lieux.includes(s.venueId));
     if (scene && !epargne && has('caissier') && !sceneOf(s, c) && s.money >= priceOf(s, c, scene.id) * 4) tryBuy(scene.id);
-    const bonus = c.regles.niveaux.bonusParNiveau;
     const jeux: { def: EquipmentDef; prix: number; valeur: number; gain: number; niveau: boolean }[] = Object.values(c.equipment)
       .filter((def) => def.lieux.includes(s.venueId) && def.categorie !== 'deco')
       // une table de plus ne rapporte que si quelqu'un peut la tenir
@@ -310,7 +320,7 @@ export function jouer(s: GameState, c: Content, o: Options): { jalons: Jalons; s
       const prix = typeUpgradePrice(s, c, id);
       if (!Number.isFinite(prix) || (isTable(def) && croupiers < tbl.length)) continue;
       const poids = isTable(def) ? p.table : p.machine;
-      const gain = def.revenuParPlace * def.places.length * countOwned(s, id) * bonus;
+      const gain = def.revenuParPlace * def.places.length * countOwned(s, id) * (c.paliers.jeux[typeLevel(s, id) - 1]?.bonus ?? 0);
       jeux.push({ def, prix, valeur: (gain * poids) / prix, gain, niveau: true });
     }
     jeux.sort((a, b) => b.valeur - a.valeur);

@@ -129,10 +129,12 @@ function auditer(ctx: Contexte): Probleme[] {
     },
   );
 
+  // Sur téléphone (500 px de haut au plus), l'interface est réduite de 20 % à la demande du créateur : les seuils le sont aussi.
+  const reduit = vh <= 500 ? 0.8 : 1;
   // 1. boutons trop petits au toucher (moins de 44 px, tels qu'on les voit à l'écran) ; une case à cocher se touche par son étiquette
   for (const e of cliquables) {
     const r = (e.closest('label') ?? e).getBoundingClientRect();
-    if (r.width < 43.5 || r.height < 43.5) problemes.push({ type: 'bouton-petit', detail: `${nom(e)} : ${Math.round(r.width)}×${Math.round(r.height)} px` });
+    if (r.width < 43.5 * reduit || r.height < 43.5 * reduit) problemes.push({ type: 'bouton-petit', detail: `${nom(e)} : ${Math.round(r.width)}×${Math.round(r.height)} px` });
   }
 
   // 2. textes trop petits (moins de 12 px à l'écran) ; 3. textes coupés
@@ -149,7 +151,7 @@ function auditer(ctx: Contexte): Probleme[] {
     vus.add(parent);
     const px = parseFloat(getComputedStyle(parent).fontSize) * zoom;
     // taille 0 : le texte est volontairement caché (menu en icônes seules)
-    if (px > 0 && px < 11.95) problemes.push({ type: 'texte-petit', detail: `${nom(parent)} : ${px.toFixed(1)} px` });
+    if (px > 0 && px < 11.95 * reduit) problemes.push({ type: 'texte-petit', detail: `${nom(parent)} : ${px.toFixed(1)} px` });
 
     // le texte dépasse de la boîte qui le coupe
     const pr = document.createRange();
@@ -197,6 +199,7 @@ function auditer(ctx: Contexte): Probleme[] {
   if (ctx.jeu) {
     const zone = { l: 0, t: vh * 0.4, r: vw * 0.5, b: vh };
     for (const e of cliquables) {
+      if (e.closest('.popup')) continue; // une fenêtre au milieu de l'écran bloque tout le reste : le joystick ne sert pas
       const r = e.getBoundingClientRect();
       if (r.left < zone.r && r.right > zone.l && r.top < zone.b && r.bottom > zone.t) problemes.push({ type: 'joystick', detail: `${nom(e)} est sur la zone du joystick (moitié gauche, en bas)` });
     }
@@ -427,6 +430,16 @@ const ECRANS: Ecran[] = [
     },
   },
   {
+    id: 'page-accueil-options',
+    vertical: 'jamais',
+    go: async (page) => {
+      await page.evaluate(() => session().ouvrirAccueil());
+      await page.waitForTimeout(800);
+      await page.click('[data-testid=accueil-options]', { force: true });
+      await page.waitForTimeout(400);
+    },
+  },
+  {
     id: 'page-accueil-confirmation',
     vertical: 'jamais',
     go: async (page) => {
@@ -504,6 +517,50 @@ const ECRANS: Ecran[] = [
       await ouvrir(page, 'boutique');
       await page.waitForTimeout(300);
       await page.click('[data-testid=onglet-deco]', { force: true });
+    },
+  },
+  {
+    id: 'boutique-magasin',
+    vertical: 'jamais',
+    go: async (page) => {
+      await page.evaluate(() => {
+        const s = session();
+        s.state.meta.gemmes = 70;
+        s.state.meta.quetes['tricheurs-10'] = 'finie';
+        s.state.boosts.temps = 215;
+        s.state.boosts.vitesse = 10;
+        s.state.boosts.equipements = 640;
+      });
+      await ouvrir(page, 'magasin');
+    },
+  },
+  {
+    id: 'boutique-magasin-quetes',
+    vertical: 'jamais',
+    go: async (page) => {
+      await page.evaluate(() => {
+        const s = session();
+        s.state.meta.gemmes = 12;
+      });
+      await ouvrir(page, 'magasin');
+      await page.waitForTimeout(200);
+      await page.evaluate(() => {
+        for (const e of document.querySelectorAll('.panel-body')) e.scrollTop = 99999;
+      });
+    },
+  },
+  {
+    id: 'pub-essai',
+    vertical: 'jamais',
+    go: async (page) => {
+      await page.evaluate(() => {
+        session().state.meta.pubs = { total: 0, derniere: 0 };
+        session().state.meta.gemmes = 0;
+      });
+      await ouvrir(page, 'magasin');
+      await page.waitForTimeout(200);
+      await page.click('[data-testid=regarder-pub]', { force: true });
+      await page.waitForTimeout(700);
     },
   },
   {

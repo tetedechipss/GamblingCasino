@@ -93,7 +93,8 @@ function repartir(s: Raw): Raw {
 /** Ce qu'un objet supprimé a coûté : achat, argent pas encore ramassé et améliorations. */
 function remboursement(e: PlacedEquipment, lieu: string, c: Content): number {
   const def = c.equipment[e.defId];
-  const r = c.regles.niveaux;
+  // paliers d'avant prix.json : niveau 2 = 2,5 × le prix de base, puis × 2,2 à chaque niveau
+  const r = { prix: 2.5, multPrix: 2.2 };
   let total = num(e.prixPaye, 0) + num(e.pile, 0);
   const base = ANCIENS_PRIX[e.defId] ?? def?.prix ?? 0;
   for (let l = 1; l < num(e.level, 1); l++) total += base * (c.venues[lieu]?.multPrix ?? 1) * r.prix * r.multPrix ** (l - 1);
@@ -193,7 +194,7 @@ function remboursementServeurs(s: Raw, lieu: string, c: Content): number {
   let total = 0;
   for (let i = 0; i < n; i++) total += Math.round(def.prix * mult * def.multPrixEmbauche ** i);
   const niveau = num((s['staffLevels'] as Raw | undefined)?.['serveur'], 1);
-  for (let l = 1; l < niveau; l++) total += Math.round(def.prixAmelioration * mult * def.multPrixAmelioration ** (l - 1));
+  for (let l = 1; l < niveau; l++) total += Math.round(PRIX_AMELIORATION_V28['serveur']! * mult * 2.2 ** (l - 1));
   return total;
 }
 
@@ -468,6 +469,31 @@ function versDealers(s: Raw, c: Content): Raw {
   };
 }
 
+/** Ce que coûtait le premier niveau d'amélioration de chaque employé avant prix.json (puis × 2,2 à chaque niveau). */
+const PRIX_AMELIORATION_V28: Record<string, number> = { caissier: 120, bricoleur: 200, serveur: 220, videur: 250 };
+
+/**
+ * v28 : on n'améliore plus que les dealers, et chacun a son niveau. Le niveau des croupiers (partagé jusque-là) est donné à chacun ;
+ * ce que les autres employés avaient coûté en niveaux est rendu.
+ */
+function versNiveauxDealers(s: Raw, c: Content): Raw {
+  const niveaux = (s['staffLevels'] as Raw | undefined) ?? {};
+  const { staffLevels: _, ...reste } = s;
+  const staff = (Array.isArray(s['staff']) ? (s['staff'] as StaffMember[]) : []).map((m) => (m.id === 'croupier' ? { ...m, niveau: Math.max(1, Math.floor(num(niveaux['croupier'], 1))) } : m));
+  const mult = c.venues[String(s['venueId'])]?.multPrix ?? 1;
+  let rendu = 0;
+  for (const [id, base] of Object.entries(PRIX_AMELIORATION_V28)) {
+    const niveau = Math.floor(num(niveaux[id], 1));
+    for (let l = 1; l < niveau; l++) rendu += Math.round(base * mult * 2.2 ** (l - 1));
+  }
+  return {
+    ...reste,
+    staff,
+    money: num(s['money'], 0) + rendu,
+    ...(rendu > 0 ? { _notice: `Seuls les dealers s’améliorent maintenant (un à la fois) : les niveaux de tes autres employés te sont remboursés (${rendu} $).` } : {}),
+  };
+}
+
 /** Migrations : clé = version de départ (≥ PREMIERE_VERSION_COMPATIBLE), renvoie l'état dans la version suivante. */
 const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   10: versLot2,
@@ -494,6 +520,13 @@ const MIGRATIONS: Record<number, (s: Raw, c: Content) => Raw> = {
   },
   // v26 : l'histoire (cinématiques vues) ; une ancienne partie n'en rejoue aucune (voir sanitizeHistoire)
   25: (s) => s,
+  // v27 : gemmes, quêtes, bonus du magasin (champs absents = valeurs de départ, voir sanitize)
+  26: (s) => s,
+  // v28 : employés (un niveau par dealer), prix.json
+  27: versNiveauxDealers,
+  // v29 : le flipper du salon est remplacé par une machine à sous du salon (même forme, mêmes gains)
+  29: (s) => s, // v30 : heure de pointe (champ absent = compte à rebours de départ, voir sanitize)
+  28: convertir({ lieu: 'arriere-salle', nom: 'Le salon', remplacants: { flipper: 'machine-salon' }, rembourses: [] }),
 };
 
 export function serialize(s: GameState, now: number): string {
@@ -560,7 +593,6 @@ export function sanitize(s: GameState, c: Content): GameState {
     ...s,
     stats: { ...base.stats, ...(s.stats ?? {}) },
     seen: { ...(s.seen ?? {}) },
-    staffLevels: { ...(s.staffLevels ?? {}) },
   };
   const zoneIds = new Set(venue.zones.map((z) => z.id));
   out.zones = Array.isArray(s.zones) ? [...new Set([...base.zones, ...s.zones.filter((z) => zoneIds.has(z))])] : base.zones;
@@ -575,6 +607,14 @@ export function sanitize(s: GameState, c: Content): GameState {
   out.cartesEnAttente = Math.max(0, Math.floor(num(s.cartesEnAttente, 0)));
   out.paliersAtteints = Math.max(0, Math.floor(num(s.paliersAtteints, 0)));
   out.meta = sanitizeMeta(s.meta, c, venue.numero);
+  // bonus du magasin à gemmes en cours
+  const b = s.boosts;
+  out.boosts = {
+    temps: Math.max(0, num(b?.temps, 0)),
+    vitesse: Math.max(1, num(b?.vitesse, 1)),
+    employes: Math.max(0, num(b?.employes, 0)),
+    equipements: Math.max(0, num(b?.equipements, 0)),
+  };
   // fermé pendant une cinématique : elle compte comme vue, on reprend juste après
   reprendreHistoire(out, c);
   // un paquet dont toutes les cartes ont disparu ne se perd pas : on en tire d'autres
@@ -607,6 +647,8 @@ export function sanitize(s: GameState, c: Content): GameState {
     faveurs: Math.max(0, num(mk.faveurs, 0)),
   };
   // Spectacles : un spectacle ou un mariage en cours quand le jeu a été fermé s'arrête proprement (ni bonus, ni blocage).
+  const pt = (s.pointe ?? {}) as Partial<GameState['pointe']>;
+  out.pointe = { prochaine: Math.max(0, num(pt.prochaine, base.pointe.prochaine)), reste: Math.max(0, num(pt.reste, 0)) };
   const repos = (s.repos ?? {}) as Partial<GameState['repos']>;
   out.repos = { spectacle: Math.max(0, num(repos.spectacle, 0)), mariage: Math.max(0, num(repos.mariage, 0)) };
   out.sceneCompte = Object.fromEntries(
@@ -672,7 +714,7 @@ export function sanitize(s: GameState, c: Content): GameState {
   let nextUid = Math.max(1, num(s.nextUid, 1), ...out.equipment.map((e) => e.uid + 1), ...out.clients.map((q) => q.id + 1));
   out.staff = (Array.isArray(s.staff) ? s.staff : [])
     .filter((m) => c.staff[m.id])
-    .map(({ affecte, ...m }) => {
+    .map(({ affecte, niveau, ...m }) => {
       const fresh = !Number.isFinite(m.x) || !Number.isFinite(m.y);
       return {
         ...m,
@@ -683,6 +725,8 @@ export function sanitize(s: GameState, c: Content): GameState {
         path: fresh ? [entranceCell(venue)] : Array.isArray(m.path) ? m.path : [],
         targetUid: fresh ? null : m.targetUid ?? null,
         sit: fresh ? 0 : num(m.sit, 0),
+        // seuls les dealers ont un niveau (chacun le sien)
+        ...(c.staff[m.id]?.tache === 'distribuer' ? { niveau: Math.min(c.paliers.dealers.length + 1, Math.max(1, Math.floor(num(niveau, 1)))) } : {}),
       };
     });
   out.nextUid = Math.max(nextUid, ...out.staff.map((m) => m.uid + 1));
@@ -728,7 +772,13 @@ function sanitizeMeta(m: GameState['meta'] | undefined, c: Content, numeroLieu: 
   const offre = Array.isArray(m.offreTraits) ? m.offreTraits.filter((id) => c.traits[id] && !traits.includes(id)) : [];
   const totaux: Record<string, number> = {};
   for (const [k, v] of Object.entries(m.totaux ?? {})) if (typeof v === 'number' && Number.isFinite(v)) totaux[k] = v;
+  const quetes: GameState['meta']['quetes'] = {};
+  for (const [id, v] of Object.entries(m.quetes ?? {})) if (c.quetes.some((q) => q.id === id) && (v === 'finie' || v === 'prise')) quetes[id] = v;
   return {
+    gemmes: Math.max(0, Math.floor(num(m.gemmes, 0))),
+    quetes,
+    pubs: { total: Math.max(0, Math.floor(num(m.pubs?.total, 0))), derniere: Math.max(0, num(m.pubs?.derniere, 0)) },
+    rerolls: { pubsCartes: Math.max(0, Math.floor(num(m.rerolls?.pubsCartes, 0))), pubsTraits: Math.max(0, Math.floor(num(m.rerolls?.pubsTraits, 0))) },
     totaux,
     fin: m.fin && typeof m.fin === 'object' ? { temps: num(m.fin.temps, 0), vue: m.fin.vue === true } : null,
     reputation: Math.max(0, Math.floor(num(m.reputation, 0))),

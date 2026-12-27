@@ -123,7 +123,7 @@ function MariageChip({ session }: { session: Session }) {
     <>{md.icone} Célébrer un mariage !</>
   ) : (
     <>
-      {md.icone} Mariage : {s.scene?.type === 'spectacle' ? 'après le spectacle' : mariables(s).length < 2 ? 'il faut 2 clients' : 'patron occupé'}
+      {md.icone} Mariage : {s.scene?.type === 'spectacle' ? 'après le spectacle' : mariables(s, c).length < 2 ? 'il faut 2 clients' : 'patron occupé'}
     </>
   );
   return (
@@ -280,7 +280,7 @@ function MariageCard({ session }: { session: Session }) {
           Bonus après le « oui » : {texteEffets(c, md.effets)} pendant {mmss(md.duree)}
         </p>
         <p class="stats">
-          👰 Clients dans la salle : {mariables(s).length} (il en faut 2) · 😴 Repos ensuite {mmss(md.repos)}
+          👰 Clients dans la salle : {mariables(s, c).length} (il en faut 2) · 😴 Repos ensuite {mmss(md.repos)}
         </p>
         {bloque && <p class="hint warn">{bloque}.</p>}
       </div>

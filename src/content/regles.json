@@ -47,7 +47,7 @@
     "course": 7,
     "rayonCourse": 2,
     "criPatron": 7,
-    "koPatron": 3
+    "koPatron": 1
   },
   "grosseMise": {
     "multBudget": 6,
@@ -66,6 +66,12 @@
     "base": 2,
     "unite": 400
   },
+  "pointe": {
+    "_aide": "Heure de pointe : toutes les « periode » secondes (5 min), le casino se remplit pendant « duree » secondes (2 min) : les arrivées de clients sont multipliées par « arrivees ». Rien pendant le tutoriel.",
+    "periode": 300,
+    "duree": 120,
+    "arrivees": 5
+  },
   "horsLigne": {
     "part": 0.5,
     "heuresMax": 8,
@@ -78,6 +84,14 @@
     "prix": 2.5,
     "multPrix": 2.2,
     "bonusParNiveau": 0.5
+  },
+  "pile": {
+    "_aide": "Argent qui s'empile sur une table ou une machine avant d'être ramassé. Le « plein » est au moins le plafond de l'objet (equipment.json), mais jamais moins que ce que l'objet rapporte en tant de secondes quand toutes ses places sont prises (avec les cartes, l'agencement, les étoiles…). Ainsi, quand les bonus font gagner beaucoup plus, la pile ne se remplit pas en un clin d'œil.",
+    "secondesPleine": 5
+  },
+  "texte": {
+    "_aide": "Vitesse des textes des personnages (tutoriel et cinématiques) : 1 = rythme d'origine, 3 = trois fois plus vite (lettres écrites et temps de lecture).",
+    "vitesse": 3
   },
   "demandes": {
     "_aide": "Faveurs du parrain : secondes pour répondre (ensuite le choix par défaut s'applique), puis secondes d'affichage du résultat.",

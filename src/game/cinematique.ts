@@ -5,11 +5,14 @@
 import Phaser from 'phaser';
 import type { Session } from '../app/session.ts';
 import { tenueOf } from '../sim/game.ts';
-import type { ActeurCineDef, CineDef, CineEtape, DecorCineDef, VenueDef } from '../sim/types.ts';
+import { bodyRect, SUB } from '../sim/grid.ts';
+import { estTelephone } from '../ui/echelle.ts';
+import type { ActeurCineDef, CineDef, CineEtape, DecorCineDef, EquipmentDef, VenueDef } from '../sim/types.ts';
 import { sfx } from './sfx.ts';
 
 const BASE = import.meta.env.BASE_URL;
 const T = 32;
+const S = T / SUB;
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 /** Cases visibles en hauteur si le décor ne le dit pas. */
 const VUE = 7.5;
@@ -64,8 +67,31 @@ interface Lueur {
 
 const cle = (chemin: string) => `cine:${chemin}`;
 
+/** Les objets du début de partie d'un lieu, placés comme dans le jeu (la salle commence à 1 case du bord, sous 2 rangées de murs). */
+function objetsDeDepart(d: DecorCineDef, venues: VenueDef[], equipement: Record<string, EquipmentDef>): { image: string; x: number; y: number; oy: number }[] {
+  if (!d.depart || d.salle === undefined) return [];
+  const v = venues.find((q) => q.numero === d.salle);
+  const out: { image: string; x: number; y: number; oy: number }[] = [];
+  for (const e of v?.equipementsDepart ?? []) {
+    const def = equipement[e.id];
+    if (!def) continue;
+    const fichier = def.animation?.images[0] ?? def.imagesParRotation?.[e.rot ?? 0] ?? def.image;
+    if (!fichier) continue;
+    const b = bodyRect(def, e.x, e.y, e.rot ?? 0);
+    // même règle que RoomScene.placeEquipmentSprite : une table est centrée sur son corps, un objet à images par rotation est posé au sol
+    const bas = def.imagesParRotation || def.animation;
+    out.push({
+      image: `equipment/${fichier}`,
+      x: 1 + ((b.x + b.w / 2) * S) / T,
+      y: bas ? 2 + ((b.y + b.h) * S + 4) / T : 2 + ((b.y + b.h / 2) * S) / T,
+      oy: bas ? 1 : 0.5,
+    });
+  }
+  return out;
+}
+
 /** Images (chemins sous assets/) dont un décor a besoin. */
-function imagesDuDecor(d: DecorCineDef, venues: VenueDef[]): string[] {
+function imagesDuDecor(d: DecorCineDef, venues: VenueDef[], equipement: Record<string, EquipmentDef>): string[] {
   const out: string[] = [];
   if (d.image) out.push(d.image);
   if (d.salle !== undefined) {
@@ -75,6 +101,7 @@ function imagesDuDecor(d: DecorCineDef, venues: VenueDef[]): string[] {
       if (f) out.push(`tiles/${f}.png`);
   }
   for (const o of d.objets ?? []) out.push(o.image);
+  for (const e of objetsDeDepart(d, venues, equipement)) out.push(e.image);
   return out;
 }
 
@@ -163,7 +190,7 @@ export class CineScene extends Phaser.Scene {
     const images = new Set<string>(['fx/shadow.png']);
     for (const id of this.decorsUtilises()) {
       const d = h.decors[id];
-      if (d) for (const f of imagesDuDecor(d, venues)) images.add(f);
+      if (d) for (const f of imagesDuDecor(d, venues, c.equipment)) images.add(f);
     }
     for (const a of Object.values(s.acteurs)) {
       const f = this.fichierActeur(a);
@@ -240,11 +267,20 @@ export class CineScene extends Phaser.Scene {
   }
 
   /** Zoom entier (pixel art net) : le décor remplit la hauteur de l'écran, au plus proche. */
+  /** Recalcule le zoom (retour dans l'appli, rotation). */
+  relayout(): void {
+    if (!this.decorDef) return;
+    this.layout();
+    this.camPrete = false;
+  }
+
   private layout(): void {
     const H = this.scale.height;
     const dpr = (this.game.registry.get('dpr') as number) || 1;
     const vue = this.decorDef?.vue ?? VUE;
-    this.zoom = Math.max(1, Math.round(H / (T * vue)));
+    // Téléphone : on recule pour voir le décor en entier (au moins sa hauteur), quitte à laisser une marge de la couleur du fond.
+    const tel = estTelephone(H / dpr);
+    this.zoom = tel ? Math.max(1, Math.floor(H / (T * (this.decorDef?.lignes ?? vue)))) : Math.max(1, Math.round(H / (T * vue)));
     this.cssToWorld = dpr / this.zoom;
     this.cameras.main.setZoom(this.zoom);
   }
@@ -266,7 +302,11 @@ export class CineScene extends Phaser.Scene {
     for (const o of d.objets ?? []) {
       const k = cle(o.image);
       if (!this.textures.exists(k)) continue;
-      this.decor.push(this.add.image(o.x * T, o.y * T, k).setOrigin(0.5, 1).setFlipX(!!o.miroir).setDepth(o.y * T));
+      this.decor.push(this.add.image(o.x * T, o.y * T, k).setOrigin(0.5, 1).setFlipX(!!o.miroir).setDepth(o.y * T + (o.profondeur ?? 0)));
+    }
+    for (const e of objetsDeDepart(d, Object.values(this.session.content.venues), this.session.content.equipment)) {
+      const k = cle(e.image);
+      if (this.textures.exists(k)) this.decor.push(this.add.image(e.x * T, e.y * T, k).setOrigin(0.5, e.oy).setDepth(e.y * T));
     }
     for (const l of d.lueurs ?? []) this.ajouterLueur(l.x * T, l.y * T, l.couleur, l.rayon, l.clignote ?? 0, l.id, l.allume !== false);
     if (reposer) for (const [nom, def] of Object.entries(reposer)) this.poser(nom, def.x, def.y, def.face);
@@ -354,6 +394,7 @@ export class CineScene extends Phaser.Scene {
       const cadres = (from: number) => [0, 1, 2, 3].map((k) => ({ key, frame: `f${from + k}` }));
       this.anims.create({ key: `${key}:idle`, frames: cadres(0), frameRate: 3, repeat: -1 });
       this.anims.create({ key: `${key}:walk`, frames: cadres(4), frameRate: 8, repeat: -1 });
+      this.anims.create({ key: `${key}:sit`, frames: cadres(8), frameRate: 4, repeat: -1 });
     }
     const sprite = this.add.sprite(0, 0, key, feuille ? 'f0' : undefined).setOrigin(0.5, 1);
     if (image) sprite.setScale(((def.echelle ?? 4) * T) / src.width);
@@ -405,8 +446,10 @@ export class CineScene extends Phaser.Scene {
         dy -= Math.round(Math.abs(Math.sin((1 - a.saut / 0.6) * Math.PI * 2)) * 7);
       }
       if (a.feuille) {
-        const anim = `${a.key}:${a.marche ? 'walk' : 'idle'}`;
+        const anim = `${a.key}:${a.def.assis ? 'sit' : a.marche ? 'walk' : 'idle'}`;
         if (a.sprite.anims.currentAnim?.key !== anim) a.sprite.play(anim);
+        // assis : le bas des jambes est caché (il est derrière la table)
+        if (a.def.assis) a.sprite.setCrop(0, 0, 32, 26);
       } else if (!a.image) {
         // image simple : le jeu l'anime lui-même (rebond, balancement)
         const k = t * (a.marche ? 11 : 3) + a.phase;
@@ -415,8 +458,9 @@ export class CineScene extends Phaser.Scene {
           angle = Math.sin(k) * 5;
         } else dy += Math.sin(k) > 0.6 ? -1 : 0;
       }
-      a.sprite.setPosition(px, py + dy + (a.image ? 0 : 2)).setAngle(angle).setFlipX(a.face < 0).setDepth(py);
-      a.ombre?.setPosition(px, py + 1).setDepth(py - 0.5);
+      const prof = a.def.profondeur ?? 0;
+      a.sprite.setPosition(px, py + dy + (a.image ? 0 : 2)).setAngle(angle).setFlipX(a.face < 0).setDepth(py + prof);
+      a.ombre?.setPosition(px, py + 1).setDepth(py + prof - 0.5).setVisible(a.visible && !a.def.assis);
       if (a.bulle) {
         if (this.temps > a.bulle.fin) this.fermerBulle(a);
         else this.placerBulle(a);
@@ -430,7 +474,7 @@ export class CineScene extends Phaser.Scene {
     this.fermerBulle(a);
     const k = this.cssToWorld;
     const label = this.add
-      .text(0, 0, texte, { fontFamily: FONT, fontSize: `${14 * k}px`, color: '#1a1020', align: 'center', wordWrap: { width: 190 * k } })
+      .text(0, 0, texte, { fontFamily: FONT, fontSize: `${(window.innerHeight <= 500 ? 10 : 14) * k}px`, color: '#1a1020', align: 'center', wordWrap: { width: (window.innerHeight <= 500 ? 130 : 190) * k } })
       .setOrigin(0.5, 1)
       .setResolution(this.zoom * 1.5);
     const pad = 7 * k;
@@ -509,8 +553,9 @@ export class CineScene extends Phaser.Scene {
         const a = this.acteurs.get(nom('dit'));
         const texte = String(e['texte'] ?? '');
         if (!a || !texte) return null;
-        // le temps de lire : un peu plus de deux secondes, plus une demi-seconde par ... dizaine de lettres
-        let reste = this.num(e['duree'], Math.max(2.2, 1 + 0.05 * texte.length));
+        // le temps de lire : un peu plus de deux secondes, plus 0,5 s par dizaine de lettres, divisé par regles.json → texte.vitesse
+        // (une « duree » écrite dans le script reste telle quelle)
+        let reste = this.num(e['duree'], Math.max(1, Math.max(2.2, 1 + 0.05 * texte.length) / Math.max(0.1, this.session.content.regles.texte.vitesse)));
         this.dire(a, texte, reste + 0.3);
         const t: Tache = {
           fait: false,
@@ -695,7 +740,8 @@ export class CineScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (!this.pret || this.quitte) return;
-    const dt = Math.min(delta / 1000, 0.1);
+    // bouton « Accélérer » : la cinématique (pas la page d'accueil) va deux fois plus vite
+    const dt = Math.min(delta / 1000, 0.1) * (this.mode === 'cine' ? this.session.cineVitesse.get() : 1);
     // « Passer » confirmé : fondu au noir, puis fin
     const demande = this.session.cinePasser.get();
     if (this.mode === 'cine' && demande !== this.passeVu && !this.fini) {

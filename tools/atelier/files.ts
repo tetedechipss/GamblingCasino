@@ -84,6 +84,9 @@ const KEY_ORDER = [
   'jeuxPreferes',
   'jeuxExclusifs',
   'comportement',
+  'cinematique',
+  'boit',
+  'marie',
   'grosseMise',
   'repliques',
   'apparence',
@@ -117,6 +120,17 @@ function pretty(v: unknown, indent: string, root = false): string {
     .filter(([, x]) => x !== undefined)
     .map(([k, x]) => `${inner}${JSON.stringify(k)}: ${pretty(x, inner)}`);
   return `{\n${lines.join(',\n')}\n${indent}}`;
+}
+
+/** Supprime un client : son dossier est déplacé dans « .corbeille-atelier » (à la racine du projet), pas détruit. */
+export function supprimerNpc(root: string, id: unknown): SaveResult {
+  if (typeof id !== 'string' || !ID_PATTERN.test(id) || id.length > 60) return { ok: false, erreurs: ['Identifiant de client invalide.'] };
+  const dir = join(root, NPC_DIR, id);
+  if (!existsSync(dir)) return { ok: false, erreurs: [`Le client « ${id} » n'existe pas.`] };
+  const corbeille = join(root, '.corbeille-atelier');
+  mkdirSync(corbeille, { recursive: true });
+  renameSync(dir, join(corbeille, `${id}-${Date.now()}`));
+  return { ok: true, dossier: '.corbeille-atelier/' };
 }
 
 export function saveNpc(root: string, p: SavePayload, known: Known): SaveResult {

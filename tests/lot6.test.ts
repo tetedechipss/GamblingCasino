@@ -335,7 +335,7 @@ describe('les nouvelles cartes : bars et serveurs', () => {
     expect(sv.plateau).toBe(base.plateau + 5);
     expect(sv.grosGains).toBe(base.grosGains);
     // ce que montre la fiche est ce qu'applique la simulation
-    const npc = c.npcs['mamie-startup']!;
+    const npc = c.npcs['jules']!;
     const e = s.equipment[0]!;
     const cl = spawnClient(s, c, [], npc.id)!;
     cl.seat = { uid: e.uid, index: 0 };
@@ -438,8 +438,10 @@ describe('la page Clients', () => {
     const liste = listerClients(s, c);
     const dossiers = readdirSync('src/content/npcs').filter((d) => existsSync(`src/content/npcs/${d}/npc.json`));
     expect(c.warnings.filter((w) => w.startsWith('Client'))).toEqual([]);
-    expect(liste.map((l) => l.npc.id).sort()).toEqual(dossiers.sort());
-    expect(liste.length).toBeGreaterThan(40);
+    // (les personnages « cinématique » ne sont pas des clients : ils n'ont pas de fiche dans la collection)
+    const clients = dossiers.filter((d) => !c.npcs[d]?.cinematique);
+    expect(liste.map((l) => l.npc.id).sort()).toEqual(clients.sort());
+    expect(liste.length).toBeGreaterThan(35);
   });
   it('classés par lieu puis par rareté', () => {
     const liste = listerClients(createGame(c, 1, 'cave'), c);
@@ -472,7 +474,7 @@ describe('la page Clients', () => {
     expect(q).toBeDefined();
     expect(q.vu).toBe(false);
     expect(q.lieu).toBe(3);
-    expect(liste.length).toBe(Object.keys(c.npcs).length + 1);
+    expect(liste.length).toBe(Object.values(c.npcs).filter((n) => !n.cinematique).length + 1);
     s.seen[neuf.id] = 1;
     expect(listerClients(s, avec).find((x) => x.npc.id === neuf.id)!.vu).toBe(true);
   });

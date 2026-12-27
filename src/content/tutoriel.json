@@ -1,5 +1,5 @@
 {
-  "_aide": "Tutoriel de la cave (nouvelle partie). Don Pépino guide le joueur étape par étape. L'ordre des étapes et ce qui les fait avancer sont dans src/sim/tutoriel.ts ; ici, seulement les textes et quelques réglages. Une réplique = 2 lignes au plus sur un petit téléphone (environ 85 caractères). {gain}, {bail}, {remplissage} sont remplacés par les vrais chiffres. « repliquesTactile » remplace « repliques » sur téléphone et tablette. « attente » s'affiche tant que l'événement attendu n'a pas eu lieu. L'apparence du Parrain sert à dessiner son portrait (npm run art).",
+  "_aide": "Tutoriel de la cave (nouvelle partie). Don Pépino guide le joueur étape par étape. L'ordre des étapes et ce qui les fait avancer sont dans src/sim/tutoriel.ts ; ici, seulement les textes et quelques réglages. Une réplique = 2 lignes au plus sur un petit téléphone (environ 85 caractères). {gain} et {bail} sont remplacés par les vrais chiffres. « repliquesTactile » remplace « repliques » sur téléphone et tablette. « attente » s'affiche tant que l'événement attendu n'a pas eu lieu. L'apparence du Parrain sert à dessiner son portrait (npm run art).",
   "parrain": {
     "nom": "Don Pépino",
     "apparence": {
@@ -28,21 +28,17 @@
   "pointMarche": [2.5, 2.5],
   "gainDealer": 12,
   "tricheur": "tricheur-a-fausse-moustache",
-  "clientRare": "chevalier-anachronique",
-  "clientMachine": "mamie-jackpot",
+  "clientRare": "alien-en-vacances",
+  "clientMachine": "josette-petite-monnaie",
   "maxClients": 3,
   "avance": "Je t'avance ça. Tu me rendras… un jour.",
   "passer": { "table": [6, 1], "boissons": [10, 10] },
   "etapes": {
     "marcher": {
       "repliques": [
-        "Voilà ta cave, patron. On l'a visitée : maintenant, on la fait tourner.",
-        "Je te montre tout, étape par étape. Ça sent le moisi ? L'odeur du succès, bientôt.",
         "Pour marcher : les flèches ou ZQSD. Va sur le rond doré, là."
       ],
       "repliquesTactile": [
-        "Voilà ta cave, patron. On l'a visitée : maintenant, on la fait tourner.",
-        "Je te montre tout, étape par étape. Ça sent le moisi ? L'odeur du succès, bientôt.",
         "Pour marcher, pose le pouce à gauche de l'écran et glisse. Va sur le rond doré."
       ]
     },
@@ -158,9 +154,9 @@
     "demenager": {
       "suite": "demenager",
       "repliques": [
-        "Un jour, on quittera cette cave. Pour déménager, il faut deux choses.",
-        "Le bail du prochain lieu, {bail}, et une salle remplie à {remplissage}.",
-        "Le bouton Déménager clignotera quand tu seras prêt. Ouvre-le pour voir, puis ferme."
+        "Un jour, on quittera cette cave. Pour déménager, il faut juste de l'argent.",
+        "Le bail du prochain lieu : {bail}. La barre sous ton argent se remplit au fur et à mesure.",
+        "Quand elle est pleine, le bouton Déménager clignote. Ouvre-le pour voir, puis ferme."
       ]
     },
     "fin": {

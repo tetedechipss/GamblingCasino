@@ -14,13 +14,13 @@
   "comportement": "amene-ami",
   "grosseMise": 0.05,
   "repliques": {
-    "arrivee": ["Recommandé pour le patron ! … Je l'ai lu, rien d'important.", "Courrier ! Enfin, surtout de la pub."],
-    "attente": ["Votre cousine a écrit. Elle va bien. Je crois.", "Le notaire vous cherche. Je n'ai rien dit."],
+    "arrivee": ["Recommandé pour le patron ! … Je l'ai lu, rien d'important."],
+    "attente": ["Je vais retourner livrer moi..."],
     "depart": ["J'ai encore 400 boîtes aux lettres. Enfin, 399.", "Le courrier n'attend pas ! Enfin, si, un peu."],
     "jackpot": ["C'est un mandat ? Non, c'est un JACKPOT !", "Je le mettrai dans la gazette !"],
     "grossePerte": ["Ma tournée ! Ma paie ! Mon vélo !", "Même le calendrier des pompiers y est passé !"],
     "jackpotVoisin": ["Je le mettrai dans la gazette.", "Je préviens tout le village !"],
-    "sortie": ["Je vais devoir faire les tournées du dimanche.", "Je ne dirai rien à personne. Enfin, à presque personne."]
+    "sortie": ["Je vais devoir faire les tournées du dimanche.", "Je ne dirai rien à personne..."]
   },
   "apparence": {
     "tete": "humain",

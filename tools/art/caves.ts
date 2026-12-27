@@ -738,6 +738,89 @@ export function usedSlotBack(): Pix {
   return p;
 }
 
+/** Palette du salon (lieu 2) : bois ciré, laiton et feutre vert, comme les tables du salon. */
+const SALON = { body: hex('#7a4220'), chrome: hex('#d8b050') };
+
+/** Machine à sous du salon : bois ciré, laiton, fronton vert feutre et ampoules dorées. */
+export function salonSlotFront(): Pix {
+  const p = new Pix(32, 48);
+  const { body, chrome } = SALON;
+  p.rect(5, 10, 22, 33, body);
+  p.rect(5, 10, 3, 33, shade(body, -0.2));
+  p.rect(24, 10, 3, 33, shade(body, 0.2));
+  p.rect(9, 10, 1, 33, shade(body, 0.35));
+  // fronton arrondi avec toutes ses ampoules
+  p.ellipse(16, 8, 11, 7, hex('#2e7a4a'));
+  p.rect(5, 8, 22, 3, hex('#2e7a4a'));
+  p.ellipse(16, 8, 8, 4.5, hex('#1e5a36'));
+  for (const [x, y] of [[7, 9], [9, 5], [12, 2], [16, 1], [20, 2], [23, 5], [25, 9]] as const) p.rect(x - 1, y, 2, 2, hex('#ffe9a0'));
+  p.rect(12, 7, 8, 2, hex('#ffe9a0'));
+  // écran propre encadré de chrome (motifs décoratifs)
+  p.rect(7, 12, 18, 13, chrome);
+  p.rect(8, 13, 16, 11, hex('#241a34'));
+  for (const x of [9, 14, 19]) p.rect(x, 14, 4, 9, hex('#fffdf4'));
+  p.ellipse(11, 18.5, 1.6, 2, hex('#d83a4a'));
+  p.rect(15, 17, 2, 3, hex('#e8a23a'));
+  p.set(16, 16, hex('#e8a23a'));
+  p.ellipse(21, 18.5, 1.6, 2, hex('#3aa86a'));
+  p.line(9, 14, 12, 14, hex('#ffffff'));
+  // boutons tous là, bac chromé
+  p.rect(7, 27, 18, 4, chrome);
+  for (const [x, c] of [[9, '#f4d060'], [14, '#4ae888'], [19, '#ff5a5a']] as const) p.rect(x, 28, 4, 2, hex(c));
+  p.rect(9, 34, 14, 6, shade(chrome, -0.35));
+  p.rect(10, 35, 12, 2, hex('#e8b84a'));
+  p.rect(9, 40, 14, 1, chrome);
+  // levier droit à boule rouge
+  p.rect(27, 16, 2, 13, chrome);
+  p.ellipse(28, 14, 2.8, 2.8, hex('#e83a3a'));
+  p.set(27, 13, hex('#ffb0b0'));
+  p.rect(6, 43, 4, 3, hex('#222228'));
+  p.rect(22, 43, 4, 3, hex('#222228'));
+  p.outline(OUT);
+  under(p, 16, 45, 14, 3);
+  return p;
+}
+
+export function salonSlotSide(): Pix {
+  const p = new Pix(32, 48);
+  const { body, chrome } = SALON;
+  p.rect(9, 9, 14, 34, shade(body, -0.08));
+  p.rect(9, 9, 14, 2, shade(body, 0.3));
+  p.rect(21, 11, 1, 32, shade(body, 0.3));
+  p.rect(10, 2, 12, 8, hex('#2e7a4a'));
+  for (const x of [11, 15, 19]) p.rect(x, 3, 2, 2, hex('#ffe9a0'));
+  p.rect(8, 12, 4, 13, chrome);
+  p.rect(9, 13, 2, 11, hex('#241a34'));
+  p.rect(7, 28, 4, 3, chrome);
+  p.rect(8, 34, 4, 6, shade(chrome, -0.35));
+  p.ellipse(16, 27, 4, 5, hex('#2e7a4a'));
+  p.ellipse(16, 27, 2, 3, hex('#1e5a36'));
+  p.rect(20, 16, 2, 13, chrome);
+  p.ellipse(21, 14, 2.8, 2.8, hex('#e83a3a'));
+  p.rect(10, 43, 3, 3, hex('#222228'));
+  p.rect(19, 43, 3, 3, hex('#222228'));
+  p.outline(OUT);
+  under(p, 16, 45, 11, 3);
+  return p;
+}
+
+export function salonSlotBack(): Pix {
+  const p = new Pix(32, 48);
+  const { body, chrome } = SALON;
+  p.rect(5, 10, 22, 33, shade(body, -0.18));
+  p.ellipse(16, 8, 11, 7, shade(hex('#2e7a4a'), -0.25));
+  p.rect(5, 8, 22, 3, shade(hex('#2e7a4a'), -0.25));
+  p.rect(9, 15, 14, 20, shade(body, -0.35));
+  for (let y = 18; y < 33; y += 3) p.rect(11, y, 10, 1, shade(body, -0.5));
+  for (const [x, y] of [[10, 16], [21, 16], [10, 33], [21, 33]] as const) p.set(x, y, chrome);
+  p.rect(3, 16, 2, 13, chrome);
+  p.rect(6, 43, 4, 3, hex('#222228'));
+  p.rect(22, 43, 4, 3, hex('#222228'));
+  p.outline(OUT);
+  under(p, 16, 45, 14, 3);
+  return p;
+}
+
 const PIN = { cab: hex('#b8283a'), glass: hex('#1c2a5a'), chrome: hex('#d0d6e0') };
 
 /** Flipper vu depuis la place du joueur : grand fronton, plateau incliné avec bumpers, bille et battes. */

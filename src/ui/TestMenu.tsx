@@ -246,7 +246,7 @@ function testMariage(session: Session): void {
   libererPatron(st);
   st.repos.mariage = 0;
   // assez de monde pour remplir une bonne partie des chaises
-  if (mariables(st).length < 2 || st.clients.length < 16) {
+  if (mariables(st, c).length < 2 || st.clients.length < 16) {
     for (let i = st.clients.length; i < 16; i++) G.spawnClient(st, c, [], '*');
     G.advance(st, c, 12);
     libererPatron(st);

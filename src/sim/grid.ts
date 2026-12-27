@@ -384,7 +384,12 @@ export function canPlaceOn(base: Layout, content: Content, cand: Candidate): Pla
     boisson: "Ça couperait l'accès aux boissons",
     scene: "Ça couperait l'accès au public de la scène",
   };
-  for (const n of l.needs.slice(before)) if (!ok(n)) return { ok: false, reason: NEUF[n.kind] };
+  // Chaque place de croupier, de boisson ou de scène doit être atteignable. Les places de clients, non : un côté collé au mur
+  // n'est pas un problème tant qu'au moins une place reste accessible (les autres restent simplement vides).
+  const neufs = l.needs.slice(before);
+  for (const n of neufs) if (n.kind !== 'place' && !ok(n)) return { ok: false, reason: NEUF[n.kind] };
+  const places = neufs.filter((n) => n.kind === 'place');
+  if (places.length && !places.some(ok)) return { ok: false, reason: NEUF.place };
   // un accès déjà bouché avant (ancienne sauvegarde) n'empêche pas de poser autre chose
   let avant: Uint8Array | null = null;
   const bouche = (n: Need) => !n.cells.some(([x, y]) => inBounds(l, x, y) && (avant ??= reachableFrom(base, base.entrance))[y * l.w + x] === 1);
@@ -393,9 +398,18 @@ export function canPlaceOn(base: Layout, content: Content, cand: Candidate): Pla
 }
 
 /** Cherche un emplacement valide, le plus proche possible de la petite case visée. */
-/** Cette orientation est-elle permise ? Les scènes et la zone de mariage ne se tournent jamais dos à la salle. */
+/**
+ * Cette orientation est-elle permise ? Les tables de jeu se posent toujours de face (jamais tournées) ;
+ * les scènes et la zone de mariage ne se tournent jamais dos à la salle.
+ */
 export function rotationPermise(def: EquipmentDef, rot: Rot): boolean {
+  if (def.categorie === 'table') return rot === 0;
   return !(def.sansDos && rot === 2);
+}
+
+/** Cet objet peut-il être pivoté ? (Pas les tables de jeu : elles restent de face.) */
+export function peutPivoter(def: EquipmentDef): boolean {
+  return ([1, 2, 3] as Rot[]).some((r) => rotationPermise(def, r));
 }
 
 /** Orientation suivante (un quart de tour), en sautant celles qui ne sont pas permises. */
@@ -562,7 +576,7 @@ export function nearestWalkable(l: Layout, x: number, y: number): Cell {
 /** Rayon du patron : assez fin pour passer entre deux objets séparés d'une petite case. */
 export const PATRON_RADIUS = 0.22;
 
-export function collides(l: Layout, x: number, y: number, r: number): boolean {
+export function collides(l: Layout, x: number, y: number, r = PATRON_RADIUS): boolean {
   for (const [ox, oy] of [[-r, -r], [r, -r], [-r, r], [r, r]] as const) {
     const [cx, cy] = cellAt(x + ox, y + oy);
     if (!isPatronFree(l, cx, cy)) return true;
@@ -570,9 +584,71 @@ export function collides(l: Layout, x: number, y: number, r: number): boolean {
   return false;
 }
 
+/** Jusqu'où (en cases du décor) le patron est poussé de côté pour entrer dans un passage étroit s'il n'est qu'à moitié en face. */
+const GLISSE = 0.4;
+/** Finesse de la recherche du passage (en cases du décor). */
+const GLISSE_PAS = 0.01;
+
+/**
+ * Le plus proche endroit où le patron ne touche rien (autour de x, y), ou null si rien n'est libre à moins d'une case.
+ * Sert à dégager le patron quand un meuble vient d'être posé sur lui ou contre lui.
+ */
+export function libreProche(l: Layout, x: number, y: number, r = PATRON_RADIUS): { x: number; y: number } | null {
+  if (!collides(l, x, y, r)) return { x, y };
+  let best: { x: number; y: number } | null = null;
+  let bd = Infinity;
+  for (let k = 1; k <= 24; k++) {
+    const d = k * 0.05;
+    if (best && d > bd) break;
+    for (let a = -k; a <= k; a++) {
+      for (const [px, py] of [[a * 0.05, -d], [a * 0.05, d], [-d, a * 0.05], [d, a * 0.05]] as const) {
+        const q = Math.hypot(px, py);
+        if (q < bd && !collides(l, x + px, y + py, r)) {
+          bd = q;
+          best = { x: x + px, y: y + py };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Un pas dans une seule direction (dx ou dy). Si le passage est étroit et que le patron n'est qu'en partie en face,
+ * il glisse de côté jusqu'à être bien aligné, puis avance : pas besoin d'être pile au milieu.
+ */
+function pas(l: Layout, pos: { x: number; y: number }, dx: number, dy: number, r: number): { x: number; y: number } {
+  const { x, y } = pos;
+  if (!collides(l, x + dx, y + dy, r)) return { x: x + dx, y: y + dy };
+  const p = Math.abs(dx || dy);
+  if (!p) return pos;
+  for (let k = 1; k * GLISSE_PAS <= GLISSE; k++) {
+    for (const sg of [1, -1]) {
+      const o = sg * k * GLISSE_PAS;
+      const ox = dx ? 0 : o;
+      const oy = dx ? o : 0;
+      // bien aligné à cette distance : on peut y être, et avancer de là
+      if (collides(l, x + ox, y + oy, r) || collides(l, x + ox + dx, y + oy + dy, r)) continue;
+      if (p >= Math.abs(o)) return { x: x + ox + dx, y: y + oy + dy };
+      const gx = x + (dx ? 0 : sg * p);
+      const gy = y + (dx ? sg * p : 0);
+      if (!collides(l, gx, gy, r)) return { x: gx, y: gy };
+    }
+  }
+  return pos;
+}
+
 export function moveWithCollision(l: Layout, pos: { x: number; y: number }, dx: number, dy: number, r = PATRON_RADIUS): { x: number; y: number } {
-  let { x, y } = pos;
-  if (dx && !collides(l, x + dx, y, r)) x += dx;
-  if (dy && !collides(l, x, y + dy, r)) y += dy;
-  return { x, y };
+  // pris dans un meuble (posé sur lui ou contre lui) : il se dégage vers l'endroit libre le plus proche, quoi qu'il arrive
+  if (collides(l, pos.x, pos.y, r)) {
+    const out = libreProche(l, pos.x, pos.y, r);
+    if (!out) return pos;
+    const d = Math.hypot(out.x - pos.x, out.y - pos.y);
+    const p = Math.max(Math.hypot(dx, dy), 0.05);
+    return d <= p ? out : { x: pos.x + ((out.x - pos.x) / d) * p, y: pos.y + ((out.y - pos.y) / d) * p };
+  }
+  let q = pos;
+  if (dx) q = pas(l, q, dx, 0, r);
+  if (dy) q = pas(l, q, 0, dy, r);
+  return q;
 }

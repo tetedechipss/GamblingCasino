@@ -11,6 +11,7 @@
   "vitesse": 1.2,
   "jeuxPreferes": ["roulette", "blackjack"],
   "comportement": "amene-ami",
+  "cinematique": true,
   "grosseMise": 0.05,
   "repliques": {
     "arrivee": ["C’EST LE SAMEDI SOIR !", "On a dit qu’on rentrait à minuit. On a menti."],

@@ -1,0 +1,14 @@
+{
+  "_aide": "Le magasin à gemmes (dernier onglet de la Boutique). « pub » : une pub regardée rapporte des gemmes (« delai » = secondes à attendre entre deux pubs). « reroll » : changer les choix d'un paquet de cartes ou de traits de patron coûte des gemmes, ou une pub (au plus « pubsParChoix » fois par choix). « articles » : ce qu'on achète avec des gemmes ; « effet » : accelerateur (temps × « vitesse » pendant « secondes » secondes réelles), argent (le revenu des « secondes » dernières secondes, au moins « minimumBail » fois le bail du lieu suivant), paquet (un paquet de cartes), buff-employes / buff-equipements (un niveau de plus pour tous, pendant « secondes » secondes réelles). Les gemmes ne s'achètent jamais avec de l'argent réel.",
+  "pub": { "gemmes": 30, "delai": 300 },
+  "reroll": { "gemmes": 10, "pubsParChoix": 2 },
+  "articles": [
+    { "id": "accelerateur", "nom": "Accélérateur de temps", "emoji": "⏩", "description": "Le temps passe 10 fois plus vite pendant 5 minutes. Les gains aussi !", "prix": 80, "effet": { "type": "accelerateur", "secondes": 300, "vitesse": 10 } },
+    { "id": "argent-petit", "nom": "Petite somme", "emoji": "💵", "description": "10 minutes de revenus d'un coup.", "prix": 60, "effet": { "type": "argent", "secondes": 600, "minimumBail": 0.02 } },
+    { "id": "argent-moyen", "nom": "Belle somme", "emoji": "💰", "description": "1 heure de revenus d'un coup.", "prix": 120, "effet": { "type": "argent", "secondes": 3600, "minimumBail": 0.08 } },
+    { "id": "argent-gros", "nom": "Grosse somme", "emoji": "🏦", "description": "4 heures de revenus d'un coup.", "prix": 300, "effet": { "type": "argent", "secondes": 14400, "minimumBail": 0.3 } },
+    { "id": "paquet", "nom": "Paquet de cartes", "emoji": "🎴", "description": "Un paquet de cartes bonus de plus : choisis-en une.", "prix": 100, "effet": { "type": "paquet" } },
+    { "id": "buff-employes", "nom": "Équipe motivée", "emoji": "👔", "description": "Tous tes employés gagnent 1 niveau pendant 15 minutes.", "prix": 120, "effet": { "type": "buff-employes", "secondes": 900 } },
+    { "id": "buff-equipements", "nom": "Jeux au top", "emoji": "🎰", "description": "Toutes tes tables et machines gagnent 1 niveau pendant 15 minutes.", "prix": 180, "effet": { "type": "buff-equipements", "secondes": 900 } }
+  ]
+}

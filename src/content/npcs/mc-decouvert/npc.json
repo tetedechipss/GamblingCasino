@@ -1,8 +1,8 @@
 {
   "id": "mc-decouvert",
   "nom": "MC Découvert",
-  "description": "Rappe sur ses problèmes de banque. Il a beaucoup de matière.",
-  "lieux": [1, 2, 3],
+  "description": "Rappe sur ses problèmes de banque.",
+  "lieux": [2, 3],
   "qualiteMin": 1,
   "poids": 4,
   "budget": 20,
@@ -10,14 +10,15 @@
   "patience": 80,
   "vitesse": 1.1,
   "jeuxPreferes": ["machine-a-sous", "blackjack"],
+  "jeuxExclusifs": false,
   "comportement": "normal",
   "grosseMise": 0.04,
   "repliques": {
-    "arrivee": ["Yo, j’ai trois euros et des rêves.", "Ma banque m’a bloqué. Je débloque ici."],
+    "arrivee": ["Yo, j’ai trois euros et des rêves.", "Ma banque m’a bloqué."],
     "attente": ["J’enregistre une story en attendant.", "Mon compte est dans le rouge, comme mon flow."],
     "depart": ["MC Découvert, à découvert !", "On se capte."],
     "jackpot": ["Je repasse au vert ! Je repasse au vert !", "Je vais pouvoir payer le studio !"],
-    "grossePerte": ["Ma banque va m’écrire une lettre. Encore.", "Ça, c’est le titre de mon prochain morceau."],
+    "grossePerte": ["Ma banque va m’écrire une lettre. Encore."],
     "jackpotVoisin": ["Yo, j'aurais dû miser là, frérot.", "Mon banquier va pleurer. Encore."],
     "sortie": ["Mon banquier va faire un freestyle.", "Découvert, c'est plus un nom, c'est un mode de vie."]
   },

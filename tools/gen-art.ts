@@ -85,7 +85,7 @@ out(`${A}/equipment/poker-salon.png`, C.pokerSalon);
 out(`${A}/equipment/blackjack-salon.png`, C.blackjackSalon);
 outSet('machine-pourrie', () => [C.rottenFront(), C.rottenSide(), C.rottenBack(), C.mirror(C.rottenSide())]);
 outSet('machine-occasion', () => [C.usedSlotFront(), C.usedSlotSide(), C.usedSlotBack(), C.mirror(C.usedSlotSide())]);
-outSet('flipper', () => [C.pinballFront(), C.pinballSide(), C.pinballBack(), C.mirror(C.pinballSide())]);
+outSet('machine-salon', () => [C.salonSlotFront(), C.salonSlotSide(), C.salonSlotBack(), C.mirror(C.salonSlotSide())]);
 outSet('vieille-tele', () => [C.oldTvFront(), C.oldTvSide(), C.oldTvBack(), C.mirror(C.oldTvSide())]);
 outSet('tele-moderne', () => [C.bigTvFront(), C.bigTvSide(), C.bigTvBack(), C.mirror(C.bigTvSide())]);
 out(`${A}/equipment/radio_0.png`, C.radio);
@@ -216,6 +216,10 @@ out(`${A}/characters/fallback.png`, () => drawSingle(fallback));
 // Tenues du patron (src/content/patron.json) : une planche par tenue.
 const tenues = (JSON.parse(readFileSync(join(root, 'src/content/patron.json'), 'utf8')) as { tenues: { id: string; apparence?: CharSpec }[] }).tenues;
 for (const t of tenues) if (t.apparence) out(`${A}/characters/patron/${t.id}.png`, () => drawSheet(t.apparence!));
+
+// Tenues des employés selon le lieu (src/content/staff.json → tenues) : une planche par tenue.
+const equipe = JSON.parse(readFileSync(join(root, 'src/content/staff.json'), 'utf8')) as { id: string; tenues?: { image: string; apparence?: CharSpec }[] }[];
+for (const m of equipe) for (const t of m.tenues ?? []) if (t.apparence) out(`${A}/characters/${t.image}`, () => drawSheet(t.apparence!));
 
 // Le Parrain du tutoriel (src/content/tutoriel.json → parrain.apparence) : son portrait dans la boîte de dialogue.
 const parrain = (JSON.parse(readFileSync(join(root, 'src/content/tutoriel.json'), 'utf8')) as { parrain?: { apparence?: CharSpec } }).parrain;

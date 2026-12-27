@@ -218,8 +218,8 @@ describe('lot 4 : une partie en cours est convertie sans rien perdre', () => {
     s.equipment = objets.map(([id, x, y, prix], i): PlacedEquipment => newEquipment(i + 1, id, x, y, 0, prix));
     s.nextUid = 100;
     s.staff = staff.map((id, i) => ({ uid: 200 + i, id, x: 3, y: 3, path: [], targetUid: null, timer: 0, facing: 1 as const, sit: 0 }));
-    if (niveau > 1) s.staffLevels['serveur'] = niveau;
-    const r = deserialize(serialize({ ...s, version: 16 } as GameState, 0), c);
+    // (le niveau des employés était alors partagé par type : « staffLevels »)
+    const r = deserialize(serialize({ ...s, version: 16, ...(niveau > 1 ? { staffLevels: { serveur: niveau } } : {}) } as unknown as GameState, 0), c);
     if (!r.ok) throw new Error(r.error);
     return r;
   }
@@ -265,10 +265,11 @@ describe('lot 4 : une partie en cours est convertie sans rien perdre', () => {
     const r = avant('arriere-salle', [['blackjack-salon', 7, 2, 0]], ['serveur', 'serveur', 'caissier'], 3);
     const d = c.staff['serveur']!;
     const m = c.venues['arriere-salle']!.multPrix!;
-    const rendu = Math.round(d.prix * m) + Math.round(d.prix * m * d.multPrixEmbauche) + Math.round(d.prixAmelioration * m) + Math.round(d.prixAmelioration * m * d.multPrixAmelioration);
+    // niveaux d'avant : 220 $ le premier (× 2,2 ensuite)
+    const rendu = Math.round(d.prix * m) + Math.round(d.prix * m * d.multPrixEmbauche) + Math.round(220 * m) + Math.round(220 * m * 2.2);
     // le ramasseur est resté, et sa table a reçu un dealer gratuit (lot Histoire)
     expect(r.state.staff.map((q) => q.id)).toEqual(['caissier', 'croupier']);
-    expect(r.state.staffLevels['serveur']).toBeUndefined();
+    expect((r.state as unknown as Record<string, unknown>)['staffLevels']).toBeUndefined();
     expect(r.state.money).toBe(1000 + rendu);
   });
 
@@ -339,7 +340,7 @@ describe('embaucher un serveur (lieux 4 et 5)', () => {
 describe('le service à table', () => {
   it('les chiffres appliqués sont ceux de la fiche (staff.json)', () => {
     const s = salle('las-vegas');
-    const npc = c.npcs['mamie-startup']!;
+    const npc = c.npcs['jules']!;
     const cl = asseoir(s, c, s.equipment[0]!, npc.id);
     cl.patience = 50;
     servir(s, c, cl, service, 'champagne', 1, []);
@@ -352,7 +353,7 @@ describe('le service à table', () => {
 
   it('gros gains : le total passe de p à p + le bonus affiché, jamais pour ceux qui n’en font pas', () => {
     const s = salle('las-vegas');
-    const npc = c.npcs['mamie-startup']!;
+    const npc = c.npcs['jules']!;
     const modele = asseoir(s, c, s.equipment[0]!, npc.id);
     const sans = asseoir(s, c, s.equipment[0]!, 'tricheur-a-fausse-moustache');
     sans.triche = false;

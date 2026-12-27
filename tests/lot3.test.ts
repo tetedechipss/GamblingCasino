@@ -46,8 +46,8 @@ const sur = (cl: Client, p: { x: number; y: number } | null) => !!p && Math.hypo
 describe('s’asseoir aux nouvelles tables et machines', () => {
   for (const lieu of LIEUX)
     for (const def of du(lieu).filter((d) => d.categorie !== 'deco'))
-      it(`${lieu} : ${def.id}, toutes les places dans les 4 sens`, () => {
-        for (const rot of ROTATIONS) {
+      it(`${lieu} : ${def.id}, toutes les places${def.categorie === 'table' ? ' (une table se pose toujours de face)' : ' dans les 4 sens'}`, () => {
+        for (const rot of def.categorie === 'table' ? ([0] as Rot[]) : ROTATIONS) {
           const s = salle(lieu, 11 + rot);
           const e = poser(s, def.id, rot);
           const ev: SimEvent[] = [];
@@ -176,7 +176,7 @@ describe('sauvegardes d’avant le lot 3', () => {
     expect(r.state.version).toBe(STATE_VERSION);
     expect(r.state.equipment.map((e) => [e.defId, e.prixPaye])).toEqual([['blackjack', 0], ['pots-fleurs', 7200]]);
     // néon + roue + son niveau 2 (1500 × 180 × prix de l'amélioration)
-    expect(r.state.money).toBe(1000 + 21600 + 270000 + 1500 * 180 * c.regles.niveaux.prix);
+    expect(r.state.money).toBe(1000 + 21600 + 270000 + 1500 * 180 * 2.5);
     expect(r.notice).toContain('remboursés');
     const encore = charger(serialize(r.state, 0));
     expect(encore.notice).toBeUndefined();
@@ -194,7 +194,7 @@ describe('sauvegardes d’avant le lot 3', () => {
   it('Las Vegas : la Roue du Million et le sic bo sont remboursés, le baccara et la fontaine restent', () => {
     const r = charger(ancienne('las-vegas', [['craps', 0], ['baccara', 5000], ['fontaine', 4000], ['roue-million', 100, 2], ['sic-bo', 200]]));
     expect(r.state.equipment.map((e) => e.defId)).toEqual(['craps-vegas', 'baccara', 'fontaine']);
-    expect(r.state.money).toBe(1000 + 100 + 200 + 60000 * 12000 * c.regles.niveaux.prix);
+    expect(r.state.money).toBe(1000 + 100 + 200 + 60000 * 12000 * 2.5);
   });
   it('on peut continuer à jouer après la conversion', () => {
     const r = charger(ancienne('petite-ville', [['blackjack', 0], ['craps', 100]]));

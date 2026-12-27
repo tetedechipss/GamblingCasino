@@ -370,8 +370,8 @@ export function arreterScene(s: GameState, c: Content): void {
 // ---------- Mariage (Las Vegas) ----------
 
 /** Clients qui peuvent se marier : dans la salle, ni tricheurs, ni sur le départ, ni en pleine émotion (jackpot…). */
-export function mariables(s: GameState): Client[] {
-  return s.clients.filter((q) => ((q.phase === 'joue' && q.seat && q.miseDans === undefined) || q.phase === 'flane') && !q.triche && !q.fete && !q.ruine);
+export function mariables(s: GameState, c: Content): Client[] {
+  return s.clients.filter((q) => ((q.phase === 'joue' && q.seat && q.miseDans === undefined) || q.phase === 'flane') && !q.triche && !q.fete && !q.ruine && c.npcs[q.npcId]?.marie !== false);
 }
 
 /** Peut-on célébrer un mariage maintenant ? null = oui, sinon la raison. */
@@ -380,7 +380,7 @@ export function mariageBloque(s: GameState, c: Content): string | null {
   if (s.scene?.type === 'mariage') return 'Un mariage est déjà en cours';
   if (s.scene?.type === 'spectacle') return 'Attends la fin du spectacle';
   if (s.repos.mariage > 0) return `Prochain mariage dans ${Math.ceil(s.repos.mariage)} s`;
-  if (mariables(s).length < 2) return 'Il faut au moins 2 clients dans la salle';
+  if (mariables(s, c).length < 2) return 'Il faut au moins 2 clients dans la salle';
   if (patronOccupe(s)) return 'Le patron est occupé, réessaie dans quelques secondes';
   return null;
 }
@@ -467,7 +467,7 @@ export function lancerMariage(s: GameState, c: Content, ev: SimEvent[] = []): Re
   const ok = (q: Cell) => q[0] >= 0 && q[1] >= 0 && q[0] < l.w && q[1] < l.h && reach[q[1] * l.w + q[0]] === 1;
   if (!pl.maries.every(ok)) return { ok: false, reason: 'On ne peut pas aller jusqu’au pupitre' };
   // deux clients au hasard (sans règle homme / femme), qui peuvent aller au pupitre
-  const candidats = mariables(s).slice();
+  const candidats = mariables(s, c).slice();
   const elus: Client[] = [];
   const centres = pl.maries.map(cellCenter);
   while (candidats.length && elus.length < 2) {
@@ -528,9 +528,9 @@ function updateMariage(s: GameState, c: Content, sc: SceneEnCours, dt: number, e
   if (sc.etape === 'ceremonie') {
     const etapes: [number, () => void][] = [
       [CEREMONIE.question1, () => dire(ev, remplir(pick(s, md.questions) ?? '', nomDe(s, c, a.id), nomDe(s, c, b.id)), 'patron')],
-      [CEREMONIE.oui1, () => ev.push({ type: 'say', clientId: a.id, text: pick(s, md.oui) ?? 'Oui !', mood: 'normal' })],
+      [CEREMONIE.oui1, () => ev.push({ type: 'say', clientId: a.id, text: pick(s, md.oui) ?? 'Oui !', mood: 'normal', prio: 0 })],
       [CEREMONIE.question2, () => dire(ev, remplir(pick(s, md.questions) ?? '', nomDe(s, c, b.id), nomDe(s, c, a.id)), 'patron')],
-      [CEREMONIE.oui2, () => ev.push({ type: 'say', clientId: b.id, text: pick(s, md.oui) ?? 'Oui !', mood: 'normal' })],
+      [CEREMONIE.oui2, () => ev.push({ type: 'say', clientId: b.id, text: pick(s, md.oui) ?? 'Oui !', mood: 'normal', prio: 0 })],
     ];
     const dit = sc.dit ?? 0;
     for (let i = dit; i < etapes.length && depuis >= etapes[i]![0]; i++) {

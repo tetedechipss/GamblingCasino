@@ -113,7 +113,7 @@ describe('effets des cartes', () => {
     const s = game(['scotch-miracle:commun']);
     addSlots(s, [26]);
     slot(s).usure = breakAfter(c, slot(s)) + 100;
-    advance(s, solo('kevin-beta-testeur'), 120);
+    advance(s, solo('josette-petite-monnaie'), 120);
     expect(slot(s).panne).toBe(false);
   });
   it('Table complète et Croupier télépathe : bonus quand toutes les places sont prises', () => {

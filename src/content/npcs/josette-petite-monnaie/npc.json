@@ -14,13 +14,13 @@
   "comportement": "normal",
   "grosseMise": 0,
   "repliques": {
-    "arrivee": ["Un, deux, trois centimes…", "Bonsoir, mon trésor. Je parle à ma pièce."],
-    "attente": ["Quatre, cinq centimes…", "Mon caddie est garé devant, ne le touchez pas."],
+    "arrivee": ["Un, deux, trois centimes…"],
+    "attente": ["Quatre, cinq centimes…"],
     "depart": ["Je garde la dernière pièce pour demain.", "Au revoir, mes machines."],
     "jackpot": ["Je vais pouvoir m’acheter un caddie neuf !", "Ça fait beaucoup de centimes, ça !"],
-    "grossePerte": ["Il me reste… un bouton.", "Tant pis, j’étais pauvre avant, je le suis encore."],
+    "grossePerte": ["Il me reste… un bouton… Pitié, laissez-moi rejouer !"],
     "jackpotVoisin": ["Ça en fait, des centimes…", "Je vais compter ses pièces. Par principe."],
-    "sortie": ["Je vais devoir recompter. Il n'y a plus rien à compter.", "Mon cochon tirelire va pleurer."]
+    "sortie": ["Je vais devoir recompter. Il n'y a plus rien à compter..."]
   },
   "apparence": {
     "tete": "humain",

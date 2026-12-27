@@ -90,13 +90,13 @@ export const machineSept = (): Pix[] => quatre(septFront(), septSide(), septBack
 
 // ---------- « Flamant rose » : un grand flamant au néon perché sur une caisse rose et turquoise ----------
 
-const ROSE = hex('#ff6ab8');
-const TURQ = hex('#3ae0d8');
+const ROSE = hex('#e0242e');
+const TURQ = hex('#f0bc3a');
 
 /** Le flamant : corps rond, long cou en S, bec noir, une patte levée. */
 function flamingo(p: Pix, x: number, y: number): void {
   const s = new Pix(22, 24);
-  const pink = hex('#ff8ad0');
+  const pink = hex('#e8404a');
   s.ellipse(9, 14, 7, 4.5, pink);
   s.rect(1, 12, 4, 2, pink); // queue
   for (const [nx, ny] of [[14, 12], [15, 11], [16, 10], [16, 9], [16, 8], [15, 7], [14, 6], [13, 5], [13, 4], [14, 3], [15, 2]] as const) s.rect(nx, ny, 2, 2, pink);
@@ -104,10 +104,10 @@ function flamingo(p: Pix, x: number, y: number): void {
   s.rect(18, 3, 3, 2, hex('#fff0e0'));
   s.rect(20, 4, 2, 3, NOIR);
   s.set(16, 2, NOIR);
-  s.ellipse(8, 13, 4, 2, hex('#ffb8e4'));
-  s.rect(9, 18, 1, 6, hex('#e8508a'));
-  s.line(11, 18, 14, 20, hex('#e8508a'));
-  s.line(14, 20, 11, 21, hex('#e8508a'));
+  s.ellipse(8, 13, 4, 2, hex('#ff9a9a'));
+  s.rect(9, 18, 1, 6, hex('#a81a2a'));
+  s.line(11, 18, 14, 20, hex('#a81a2a'));
+  s.line(14, 20, 11, 21, hex('#a81a2a'));
   s.outline(OUT);
   p.blit(s, x, y);
 }
@@ -132,7 +132,7 @@ function flamantFront(): Pix {
   p.rect(10, 44, 12, 1, hex('#fff0e0'));
   p.rect(28, 29, 2, 11, hex('#e8eef8'));
   p.ellipse(29, 27, 2.5, 2.5, ROSE);
-  for (const x of [5, 23]) p.rect(x, 51, 4, 3, hex('#8a2a6a'));
+  for (const x of [5, 23]) p.rect(x, 51, 4, 3, hex('#8a141e'));
   return done(p, 16, 53, 15);
 }
 
@@ -146,7 +146,7 @@ function flamantSide(): Pix {
   for (const [dx, dy] of [[-5, 0], [-3, -3], [1, -4], [4, -2], [5, 1]] as const) p.line(18, 33, 18 + dx, 33 + dy, hex('#2a9a4a'));
   p.rect(21, 29, 2, 11, hex('#e8eef8'));
   p.ellipse(22, 27, 2.5, 2.5, ROSE);
-  for (const x of [9, 20]) p.rect(x, 51, 4, 3, hex('#8a2a6a'));
+  for (const x of [9, 20]) p.rect(x, 51, 4, 3, hex('#8a141e'));
   return done(p, 16, 53, 11);
 }
 
@@ -156,7 +156,7 @@ function flamantBack(): Pix {
   flamingo(p, 5, 0);
   p.rect(9, 29, 14, 16, shade(TURQ, -0.3));
   for (let y = 32; y < 44; y += 3) p.rect(11, y, 10, 1, shade(TURQ, -0.55));
-  for (const x of [5, 23]) p.rect(x, 51, 4, 3, hex('#8a2a6a'));
+  for (const x of [5, 23]) p.rect(x, 51, 4, 3, hex('#8a141e'));
   return done(p, 16, 53, 15);
 }
 
@@ -164,7 +164,7 @@ export const machineFlamant = (): Pix[] => quatre(flamantFront(), flamantSide(),
 
 // ---------- « Gratte-ciel » : machine double, des tours illuminées montent au-dessus des écrans ----------
 
-const NUIT = hex('#243468');
+const NUIT = hex('#5a1420');
 const WIN = hex('#ffe070');
 
 /** Une tour avec ses fenêtres allumées et son antenne. */
@@ -179,44 +179,44 @@ function tower(p: Pix, x: number, w: number, top: number, bottom: number, c: RGB
 
 function gratteFront(back = false): Pix {
   const p = new Pix(64, 64);
-  tower(p, 5, 10, 14, 30, hex('#3a4a8a'));
-  tower(p, 16, 9, 7, 30, hex('#4a3a8a'));
-  tower(p, 26, 12, 4, 30, hex('#2a5a9a'));
-  tower(p, 39, 9, 10, 30, hex('#4a3a8a'));
-  tower(p, 49, 10, 16, 30, hex('#3a4a8a'));
+  tower(p, 5, 10, 14, 30, hex('#c8a24a'));
+  tower(p, 16, 9, 7, 30, hex('#f4efe4'));
+  tower(p, 26, 12, 4, 30, hex('#b82a34'));
+  tower(p, 39, 9, 10, 30, hex('#f4efe4'));
+  tower(p, 49, 10, 16, 30, hex('#c8a24a'));
   p.rect(3, 28, 58, 31, back ? shade(NUIT, -0.2) : NUIT);
-  p.rect(3, 28, 58, 3, hex('#8ad8ff'));
-  p.rect(3, 55, 58, 4, hex('#8ad8ff'));
+  p.rect(3, 28, 58, 3, hex('#f0bc3a'));
+  p.rect(3, 55, 58, 4, hex('#f0bc3a'));
   if (back) {
     for (let y = 36; y < 52; y += 3) p.rect(10, y, 44, 1, shade(NUIT, -0.45));
   } else {
     for (const x of [8, 38]) {
-      reels(p, x, 33, hex('#8ad8ff'), (rx, ry, i) => tower(p, rx, 4, ry + 3 + (i % 2) * 2, ry + 8, NUIT));
+      reels(p, x, 33, hex('#f0bc3a'), (rx, ry, i) => tower(p, rx, 4, ry + 3 + (i % 2) * 2, ry + 8, NUIT));
       p.rect(x, 48, 18, 4, shade(NUIT, -0.35));
       p.rect(x + 3, 49, 4, 2, hex('#ffd84a'));
-      p.rect(x + 11, 49, 4, 2, hex('#ff5a8a'));
+      p.rect(x + 11, 49, 4, 2, hex('#e0242e'));
     }
-    p.rect(31, 33, 2, 20, hex('#8ad8ff'));
+    p.rect(31, 33, 2, 20, hex('#f0bc3a'));
   }
-  for (const x of [5, 55]) p.rect(x, 59, 4, 3, hex('#101830'));
+  for (const x of [5, 55]) p.rect(x, 59, 4, 3, hex('#2a0c10'));
   return done(p, 32, 61, 30);
 }
 
 function gratteSide(): Pix {
   const p = new Pix(32, 92);
-  tower(p, 9, 8, 12, 30, hex('#3a4a8a'));
-  tower(p, 17, 8, 5, 30, hex('#2a5a9a'));
+  tower(p, 9, 8, 12, 30, hex('#c8a24a'));
+  tower(p, 17, 8, 5, 30, hex('#b82a34'));
   p.rect(8, 28, 17, 59, shade(NUIT, 0.05));
-  p.rect(8, 28, 17, 3, hex('#8ad8ff'));
-  p.rect(8, 83, 17, 4, hex('#8ad8ff'));
+  p.rect(8, 28, 17, 3, hex('#f0bc3a'));
+  p.rect(8, 83, 17, 4, hex('#f0bc3a'));
   for (const y of [36, 62]) {
-    p.rect(7, y, 3, 13, hex('#8ad8ff'));
+    p.rect(7, y, 3, 13, hex('#f0bc3a'));
     p.rect(8, y + 1, 1, 11, NOIR);
     p.rect(21, y + 3, 2, 11, hex('#e8eef8'));
-    p.ellipse(22, y + 1, 2.5, 2.5, hex('#ff5a8a'));
+    p.ellipse(22, y + 1, 2.5, 2.5, hex('#e0242e'));
   }
   for (let y = 34; y < 80; y += 4) p.rect(14, y, 4, 2, WIN);
-  for (const x of [10, 20]) p.rect(x, 87, 4, 3, hex('#101830'));
+  for (const x of [10, 20]) p.rect(x, 87, 4, 3, hex('#2a0c10'));
   return done(p, 16, 89, 11);
 }
 
@@ -224,7 +224,7 @@ export const machineGratteCiel = (): Pix[] => quatre(gratteFront(), gratteSide()
 
 // ---------- « Trésor du Pharaon » : une pyramide dorée au sommet, un masque rayé bleu et or ----------
 
-const BLEU = hex('#1c3a9a');
+const BLEU = hex('#a81a2a');
 
 /** Le masque du pharaon : coiffe rayée or et bleu, visage doré. */
 function mask(p: Pix, cx: number, y: number): void {
@@ -261,8 +261,8 @@ function pharaonFront(): Pix {
   for (let k = 0; k < 6; k++) p.rect(15 - k, k, 2 + 2 * k, 1, k < 2 ? hex('#fff2b0') : GOLD);
   reels(p, 7, 28, BLEU, (x, y, i) => {
     if (i === 1) {
-      p.ellipse(x + 2, y + 3, 2, 2.5, hex('#2aa8a0'));
-      p.rect(x, y + 5, 4, 1, hex('#2aa8a0'));
+      p.ellipse(x + 2, y + 3, 2, 2.5, hex('#a81a2a'));
+      p.rect(x, y + 5, 4, 1, hex('#a81a2a'));
     } else for (let k = 0; k < 4; k++) p.rect(x + 1 - Math.floor(k / 2), y + 2 + k, 2 + 2 * Math.floor(k / 2), 1, hex('#c8902a'));
   });
   p.rect(8, 43, 16, 3, BLEU);
@@ -353,9 +353,9 @@ export function bonsai(): Pix {
   p.rect(3, 44, 26, 1, shade(lac, 0.35));
   for (const x of [4, 26]) p.rect(x, 47, 2, 7, lac);
   // pot
-  p.rect(8, 35, 16, 3, hex('#4a7ad0'));
-  for (let k = 0; k < 6; k++) p.rect(9 + Math.floor(k / 2), 38 + k, 14 - 2 * Math.floor(k / 2), 1, hex('#2a52a0'));
-  p.rect(10, 39, 3, 2, hex('#7aa4f0'));
+  p.rect(8, 35, 16, 3, hex('#e0242e'));
+  for (let k = 0; k < 6; k++) p.rect(9 + Math.floor(k / 2), 38 + k, 14 - 2 * Math.floor(k / 2), 1, hex('#a81a2a'));
+  p.rect(10, 39, 3, 2, hex('#ff7a7a'));
   p.rect(10, 34, 12, 1, hex('#4a3424'));
   // tronc tordu
   const wood = hex('#7a4a2a');
@@ -435,8 +435,8 @@ export function tapisRouge(): Pix {
 export function tapisEtoile(): Pix {
   const p = new Pix(96, 96);
   p.ellipse(48, 48, 47, 47, GOLD);
-  p.ellipse(48, 48, 44, 44, hex('#1a1450'));
-  p.ellipse(48, 48, 39, 39, hex('#2a2078'));
+  p.ellipse(48, 48, 44, 44, hex('#7a1220'));
+  p.ellipse(48, 48, 39, 39, hex('#a81a2a'));
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
     p.rect(Math.round(48 + Math.cos(a) * 41.5) - 1, Math.round(48 + Math.sin(a) * 41.5) - 1, 2, 2, hex('#fff6c8'));
@@ -457,7 +457,7 @@ export function tapisEtoile(): Pix {
       }
       if (inside) p.set(x, y, x < 48 ? GOLD : shade(GOLD, -0.18));
     }
-  p.ellipse(48, 50, 7, 7, hex('#e8508a'));
-  p.ellipse(46, 48, 2.5, 2.5, hex('#ffa8c8'));
+  p.ellipse(48, 50, 7, 7, hex('#a81a2a'));
+  p.ellipse(46, 48, 2.5, 2.5, hex('#ffd0a0'));
   return p;
 }

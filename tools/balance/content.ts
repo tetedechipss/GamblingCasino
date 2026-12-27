@@ -36,6 +36,7 @@ export function loadContentFromDisk(): Content {
     statistiques: json('statistiques.json'),
     spectacles: json('spectacles.json'),
     tutoriel: json('tutoriel.json'),
+    prix: json('prix.json'),
     npcs,
   });
 }

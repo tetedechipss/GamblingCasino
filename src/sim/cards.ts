@@ -77,6 +77,7 @@ function offer(s: GameState, c: Content, ev: SimEvent[]): void {
     return;
   }
   s.offreCartes = cards;
+  s.meta.rerolls.pubsCartes = 0;
   ev.push({ type: 'carte-offre' });
 }
 
@@ -105,6 +106,7 @@ export function chooseCard(s: GameState, c: Content, id: string, ev: SimEvent[] 
   if (!s.offreCartes?.includes(id)) return { ok: false, reason: 'Cette carte n’est pas proposée' };
   s.cartes.push(id);
   s.offreCartes = null;
+  s.meta.rerolls.pubsCartes = 0;
   ev.push({ type: 'carte', carteId: id });
   if (s.cartesEnAttente > 0) {
     s.cartesEnAttente--;

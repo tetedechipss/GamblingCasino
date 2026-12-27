@@ -2,7 +2,7 @@
   "id": "influenceuse-sans-abonnes",
   "nom": "Influenceuse Sans Abonnés",
   "description": "Filme tout en direct pour ses zéro abonnés. Amène parfois quelqu'un.",
-  "lieux": [1, 2, 3, 4, 5],
+  "lieux": [3, 4, 5],
   "qualiteMin": 1,
   "poids": 6,
   "budget": 40,
@@ -10,16 +10,17 @@
   "patience": 80,
   "vitesse": 1,
   "jeuxPreferes": ["machine-a-sous", "roulette"],
+  "jeuxExclusifs": true,
   "comportement": "amene-ami",
   "grosseMise": 0.025,
   "repliques": {
-    "arrivee": ["Coucou les abonnés ! Enfin… l'abonné.", "Lien en bio, tout le monde !"],
-    "attente": ["Y a pas de réseau dans cette cave ?", "Ça fera un super contenu."],
-    "depart": ["Pensez à liker la cave !", "Je fais un live depuis le trottoir."],
+    "arrivee": ["Coucou les abonnés ! Live en direct du casino, à 100 $ de gains je fais un 67 devant le patron !"],
+    "attente": ["Y a pas de réseau ici ?"],
+    "depart": ["Pas beaucoup d'audience sur ce live..."],
     "jackpot": ["STORY ! STORY ! Quelqu’un filme ?!", "Ça, ça va faire au moins trois likes."],
-    "grossePerte": ["On coupe ça au montage.", "Désabonnez-vous, je le mérite."],
+    "grossePerte": ["NOOOON ! Pitié, mes followers, faites-moi une cagnotte !"],
     "jackpotVoisin": ["Attends, je filme ! … Raté.", "Tu veux bien refaire ça pour ma story ?"],
-    "sortie": ["Je vais devoir faire une cagnotte en ligne.", "Personne n'a filmé ça, hein ?"]
+    "sortie": ["Y'a personne qui va donner dans ma cagnotte en ligne...", "Personne n'a filmé ça, hein ?"]
   },
   "apparence": {
     "tete": "humain",

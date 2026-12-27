@@ -39,8 +39,8 @@ export const TREFLE: Theme = {
 export const VEGAS: Theme = {
   rebord: 8,
   bois: hex('#e8b43a'),
-  tapis: hex('#8a1244'),
-  trait: hex('#fff0b8'),
+  tapis: hex('#a8142a'),
+  trait: hex('#fffaf0'),
   pieds: hex('#a8761e'),
   ampoules: true,
   embleme: 'etoile',
@@ -433,8 +433,8 @@ export function fauteuilVegas(): Pix {
   p.rect(14, 21, 1, 6, shade(gold, 0.55));
   p.ellipse(16, 22, 12, 4.5, shade(gold, -0.2));
   p.ellipse(16, 20, 12, 4.5, gold);
-  p.ellipse(16, 19, 9.5, 3.4, hex('#6a1e9a'));
-  p.ellipse(14, 18, 4, 1.4, hex('#a04ad8'));
+  p.ellipse(16, 19, 9.5, 3.4, hex('#b01a2e'));
+  p.ellipse(14, 18, 4, 1.4, hex('#e8505a'));
   for (const x of [5, 10, 22, 27]) p.set(x, 21, hex('#ffffff'));
   p.outline(OUT);
   return p;

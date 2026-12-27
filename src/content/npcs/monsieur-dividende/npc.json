@@ -10,15 +10,16 @@
   "patience": 140,
   "vitesse": 0.8,
   "jeuxPreferes": ["roulette", "blackjack"],
+  "jeuxExclusifs": false,
   "comportement": "normal",
   "grosseMise": 0.1,
   "repliques": {
     "arrivee": ["Mon conseiller m’a dit de prendre des risques.", "Bonsoir. Je suis ici pour affaires."],
-    "attente": ["Le temps, c’est de l’argent. Le mien.", "Mon cours de bourse descend pendant que j’attends."],
+    "attente": ["Le temps, c’est de l’argent ! Dépêchez-vous !"],
     "depart": ["Excellent placement.", "Je repasserai au prochain trimestre."],
     "jackpot": ["Un rendement tout à fait acceptable.", "Je vais le réinvestir. Ici."],
-    "grossePerte": ["Une simple correction du marché.", "Je dirai à mon comptable que c’était une œuvre de charité."],
-    "jackpotVoisin": ["Statistiquement improbable. Agaçant.", "Mauvaise allocation de capital. De ma part."],
+    "grossePerte": ["NAAAAN !! MON COMPTE ÉPARGNE !!!"],
+    "jackpotVoisin": ["Statistiquement improbable. Agaçant.", "Mauvaise allocation de capital."],
     "sortie": ["Mes actionnaires vont me tuer.", "Ce n'est pas une perte, c'est une leçon. Très chère."]
   },
   "apparence": {

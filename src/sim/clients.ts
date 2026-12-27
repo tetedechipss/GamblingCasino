@@ -17,6 +17,7 @@ export interface LigneClient {
 /** Tous les clients, classés par lieu, puis rareté, puis qualité demandée, puis nom. */
 export function listerClients(s: GameState, c: Content): LigneClient[] {
   return Object.values(c.npcs)
+    .filter((npc) => !npc.cinematique)
     .map((npc) => ({ npc, lieu: npc.lieux[0] ?? 1, vu: (s.seen[npc.id] ?? 0) > 0, visites: s.seen[npc.id] ?? 0 }))
     .sort(
       (a, b) =>

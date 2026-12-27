@@ -2,7 +2,7 @@
 // Un client mal rempli est ignoré avec un message clair, sans jamais faire planter le jeu.
 import { CODES_EFFETS } from './mods.ts';
 import { ETAPES_TUTO, SUITES_TUTO } from './types.ts';
-import type { ActeurCineDef, ArriveeDef, CineDef, CineEtape, DecorCineDef, HistoireDef, MusiqueDef, CarteDef, EtapeTutoDef, SuiteTuto, TutorielDef, ComportementDef, SerieCarteDef, RareteCarte, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
+import type { Paliers, ArticleMagasin, MagasinDef, QueteDef, ActeurCineDef, ArriveeDef, CineDef, CineEtape, DecorCineDef, HistoireDef, MusiqueDef, CarteDef, EtapeTutoDef, SuiteTuto, TutorielDef, ComportementDef, SerieCarteDef, RareteCarte, Content, DemandeDef, Effet, FinDef, EquipmentDef, NoeudDef, NpcDef, Rarete, Regles, SpectacleDef, SpectaclesContent, StaffDef, TenueDef, Texts, TraitDef, VenueDef } from './types.ts';
 
 export interface RawNpc {
   /** Nom du dossier dans src/content/npcs/ */
@@ -31,6 +31,11 @@ export interface RawContent {
   tutoriel?: unknown;
   /** Page d'accueil et cinématiques (cinematiques.json). Absent : ni accueil ni cinématique. */
   histoire?: unknown;
+  /** Magasin à gemmes (magasin.json) et quêtes (quetes.json). Absents : valeurs par défaut / aucune quête. */
+  magasin?: unknown;
+  quetes?: unknown;
+  /** Prix et paliers d'amélioration (prix.json). Absent : les valeurs écrites dans equipment.json, venues.json et staff.json, et les paliers par défaut. */
+  prix?: unknown;
   npcs: RawNpc[];
 }
 
@@ -59,10 +64,12 @@ export const REGLES_PAR_DEFAUT: Regles = {
   flaneurs: { m2ParFlaneur: 12 },
   reputation: { base: 2, unite: 400 },
   tricheur: { patienceMult: 2.5, dureeExpulsion: 1, vol: 1.5 },
-  jackpot: { apresGains: 150, plafondSecondes: 30, ramassage: 3, voisinsQuiParlent: 3, rayonCurieux: 3, regardeCurieux: 1, course: 7, rayonCourse: 2, criPatron: 7, koPatron: 3 },
+  jackpot: { apresGains: 150, plafondSecondes: 30, ramassage: 3, voisinsQuiParlent: 3, rayonCurieux: 3, regardeCurieux: 1, course: 7, rayonCourse: 2, criPatron: 7, koPatron: 1 },
   grosseMise: { multBudget: 6, apres: [3, 10], duree: 7, ko: 3, attenteSol: 30, vitesseSortie: 0.5, courseePatron: 7, vitessePatron: 7.2 },
+  pointe: { periode: 300, duree: 120, arrivees: 5 },
   horsLigne: { part: 0.5, heuresMax: 8, arrierePlanMinutes: 5, lissage: 120 },
-  niveaux: { niveauMax: 6, prix: 2.5, multPrix: 2.2, bonusParNiveau: 0.5 },
+  pile: { secondesPleine: 5 },
+  texte: { vitesse: 3 },
   demandes: { delaiReponse: 30, afficheResultat: 7 },
 };
 
@@ -214,6 +221,8 @@ export function validateNpc(raw: RawNpc): { npc: NpcDef | null; errors: string[]
     const min = num('lieuMin', 1, DERNIER_LIEU, 1);
     for (let n = Math.round(min); n <= DERNIER_LIEU; n++) lieux.push(n);
   }
+  for (const k of ['boit', 'marie', 'cinematique'])
+    if (j[k] !== undefined && typeof j[k] !== 'boolean') errors.push(`${where} : « ${k} » doit être true ou false.`);
   if (j['jeuxExclusifs'] !== undefined && typeof j['jeuxExclusifs'] !== 'boolean')
     errors.push(`${where} : « jeuxExclusifs » doit être true ou false.`);
   const jeux = strList(j['jeuxPreferes'] ?? []);
@@ -233,7 +242,7 @@ export function validateNpc(raw: RawNpc): { npc: NpcDef | null; errors: string[]
     rarete: rarete ?? 'commun',
     lieux,
     qualiteMin: num('qualiteMin', 1, 5, 1),
-    poids: num('poids', 0, 100000),
+    poids: j['cinematique'] === true ? 0 : num('poids', 0, 100000),
     part: 0,
     budget: num('budget', 1, 1e12),
     generosite: num('generosite', 0.01, 1000),
@@ -242,6 +251,9 @@ export function validateNpc(raw: RawNpc): { npc: NpcDef | null; errors: string[]
     jeuxPreferes: jeux ?? [],
     jeuxExclusifs: j['jeuxExclusifs'] === true,
     comportement: typeof j['comportement'] === 'string' ? j['comportement'] : 'normal',
+    cinematique: j['cinematique'] === true,
+    boit: j['boit'] !== false,
+    marie: j['marie'] !== false,
     grosseMise: num('grosseMise', 0, 1, 0),
     repliques: {
       arrivee: lines('arrivee'),
@@ -313,6 +325,140 @@ export function prepareEquipment(d: EquipmentDef): EquipmentDef {
   return { ...d, places: d.places ?? [], largeur: w, hauteur: forme.length };
 }
 
+const nombre = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+export const MAGASIN_PAR_DEFAUT: MagasinDef = { pub: { gemmes: 3, delai: 45 }, reroll: { gemmes: 6, pubsParChoix: 2 }, articles: [] };
+
+const EFFETS_ARTICLE = ['accelerateur', 'argent', 'paquet', 'buff-employes', 'buff-equipements'];
+
+/** Lit magasin.json : un article abîmé est ignoré avec un avertissement. */
+export function magasinOf(raw: unknown, warnings: string[]): MagasinDef {
+  const r = isObj(raw) ? raw : {};
+  const pub = isObj(r['pub']) ? r['pub'] : {};
+  const rr = isObj(r['reroll']) ? r['reroll'] : {};
+  const articles: ArticleMagasin[] = [];
+  for (const a of Array.isArray(r['articles']) ? r['articles'] : []) {
+    if (!isObj(a) || typeof a['id'] !== 'string') {
+      warnings.push('magasin.json : un article sans « id » est ignoré.');
+      continue;
+    }
+    const e = isObj(a['effet']) ? a['effet'] : {};
+    const type = String(e['type']);
+    if (!EFFETS_ARTICLE.includes(type)) {
+      warnings.push(`magasin.json, article « ${a['id']} » : effet « ${type} » inconnu (possibles : ${EFFETS_ARTICLE.join(', ')}). Ignoré.`);
+      continue;
+    }
+    if (articles.some((q) => q.id === a['id'])) {
+      warnings.push(`magasin.json : l'article « ${a['id']} » existe deux fois.`);
+      continue;
+    }
+    const prix = Math.max(1, Math.round(nombre(a['prix'], 1)));
+    articles.push({
+      id: a['id'],
+      nom: String(a['nom'] ?? a['id']),
+      emoji: String(a['emoji'] ?? '💎'),
+      description: String(a['description'] ?? ''),
+      prix,
+      effet: { ...e, type } as unknown as ArticleMagasin['effet'],
+    });
+  }
+  return {
+    pub: { gemmes: Math.max(1, Math.round(nombre(pub['gemmes'], MAGASIN_PAR_DEFAUT.pub.gemmes))), delai: Math.max(0, nombre(pub['delai'], MAGASIN_PAR_DEFAUT.pub.delai)) },
+    reroll: {
+      gemmes: Math.max(1, Math.round(nombre(rr['gemmes'], MAGASIN_PAR_DEFAUT.reroll.gemmes))),
+      pubsParChoix: Math.max(0, Math.round(nombre(rr['pubsParChoix'], MAGASIN_PAR_DEFAUT.reroll.pubsParChoix))),
+    },
+    articles,
+  };
+}
+
+const CONDITIONS_QUETE = ['stat', 'collection', 'collection-totale', 'equipements', 'lieu', 'etoiles', 'revenu', 'cartes', 'reputation'];
+
+/** Lit quetes.json. */
+export function quetesOf(raw: unknown, warnings: string[]): QueteDef[] {
+  const liste = isObj(raw) && Array.isArray(raw['quetes']) ? raw['quetes'] : Array.isArray(raw) ? raw : [];
+  const out: QueteDef[] = [];
+  for (const q of liste) {
+    if (!isObj(q) || typeof q['id'] !== 'string') {
+      warnings.push('quetes.json : une quête sans « id » est ignorée.');
+      continue;
+    }
+    const cond = isObj(q['condition']) ? q['condition'] : {};
+    const type = String(cond['type']);
+    if (!CONDITIONS_QUETE.includes(type)) {
+      warnings.push(`quetes.json, quête « ${q['id']} » : condition « ${type} » inconnue (possibles : ${CONDITIONS_QUETE.join(', ')}). Ignorée.`);
+      continue;
+    }
+    if (out.some((x) => x.id === q['id'])) {
+      warnings.push(`quetes.json : la quête « ${q['id']} » existe deux fois.`);
+      continue;
+    }
+    out.push({
+      id: q['id'],
+      nom: String(q['nom'] ?? q['id']),
+      description: String(q['description'] ?? ''),
+      gemmes: Math.max(1, Math.round(nombre(q['gemmes'], 1))),
+      condition: { ...cond, type } as unknown as QueteDef['condition'],
+    });
+  }
+  return out;
+}
+
+export const PALIERS_PAR_DEFAUT: Paliers = {
+  croissance: 1.15,
+  jeux: [2.5, 5.5, 12.1, 26.62, 58.564].map((prix) => ({ prix, bonus: 0.5 })),
+  dealers: [150, 330, 726, 1597].map((prix) => ({ prix, revenu: 0.25 })),
+  jeuxPerso: {},
+};
+
+/**
+ * Applique prix.json par-dessus les définitions : prix des jeux, bail et multiplicateur de prix des lieux, prix et nombre maximum des employés.
+ * Une valeur absente du fichier garde celle de equipment.json / venues.json / staff.json (ou une valeur par défaut, avec un message).
+ */
+function appliquerPrix(raw: unknown, content: Pick<Content, 'equipment' | 'venues' | 'staff'>, warnings: string[]): Paliers {
+  const paliers: Paliers = structuredClone(PALIERS_PAR_DEFAUT);
+  const p = isObj(raw) ? raw : {};
+  const positif = (v: unknown, defaut: number, min = 0): number => (typeof v === 'number' && Number.isFinite(v) && v >= min ? v : defaut);
+  if (p['croissance'] !== undefined) paliers.croissance = positif(p['croissance'], paliers.croissance, 1);
+  const objet = (v: unknown): Record<string, unknown> => (isObj(v) ? v : {});
+  const eq = objet(p['equipements']);
+  for (const d of Object.values(content.equipment)) {
+    d.prix = Math.round(positif(eq[d.id], typeof d.prix === 'number' ? d.prix : NaN, 0));
+    if (!Number.isFinite(d.prix)) {
+      warnings.push(`prix.json : il manque le prix de « ${d.id} » (mis à 100).`);
+      d.prix = 100;
+    }
+  }
+  const lieux = objet(p['lieux']);
+  for (const v of Object.values(content.venues)) {
+    const l = objet(lieux[v.id]);
+    v.bail = Math.round(positif(l['bail'], v.bail ?? 0));
+    v.multPrix = positif(l['multPrix'], v.multPrix ?? 1, 0);
+  }
+  const emp = objet(p['employes']);
+  for (const d of Object.values(content.staff)) {
+    const e = objet(emp[d.id]);
+    d.prix = Math.round(positif(e['prix'], typeof d.prix === 'number' ? d.prix : 100));
+    d.multPrixEmbauche = positif(e['multPrixEmbauche'], typeof d.multPrixEmbauche === 'number' ? d.multPrixEmbauche : 1, 0);
+    const max = e['max'] !== undefined ? e['max'] : d.max;
+    if (typeof max === 'number' && Number.isFinite(max) && max >= 1) d.max = Math.floor(max);
+    else delete d.max;
+  }
+  if (Array.isArray(p['niveauxJeux']))
+    paliers.jeux = (p['niveauxJeux'] as unknown[]).filter(isObj).map((n) => ({ prix: positif(n['prix'], 1), bonus: positif(n['bonus'], 0) }));
+  if (Array.isArray(p['niveauxDealers']))
+    paliers.dealers = (p['niveauxDealers'] as unknown[]).filter(isObj).map((n) => ({ prix: Math.round(positif(n['prix'], 1)), revenu: positif(n['revenu'], 0) }));
+  if (isObj(p['niveauxJeuxPerso']))
+    for (const [id, liste] of Object.entries(p['niveauxJeuxPerso'])) {
+      if (!content.equipment[id]) {
+        warnings.push(`prix.json, niveauxJeuxPerso : « ${id} » n'existe pas.`);
+        continue;
+      }
+      if (Array.isArray(liste)) paliers.jeuxPerso[id] = liste.map((v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null));
+    }
+  return paliers;
+}
+
 export function buildContent(raw: RawContent): Content {
   const warnings: string[] = [];
   const npcs: Record<string, NpcDef> = {};
@@ -345,6 +491,7 @@ export function buildContent(raw: RawContent): Content {
       ]),
     ),
     staff: byId<StaffDef>(raw.staff, 'staff.json'),
+    paliers: PALIERS_PAR_DEFAUT,
     npcs,
     texts: {
       panne: [],
@@ -366,10 +513,13 @@ export function buildContent(raw: RawContent): Content {
     tenues: tenuesOf(raw.patron),
     fin: { ...FIN_PAR_DEFAUT, ...(isObj(raw.fin) ? (raw.fin as Partial<FinDef>) : {}) },
     scene: spectaclesOf(raw.spectacles),
+    magasin: magasinOf(raw.magasin, warnings),
+    quetes: quetesOf(raw.quetes, warnings),
     tutoriel: null,
     histoire: null,
     warnings,
   };
+  content.paliers = appliquerPrix(raw.prix, content, warnings);
   content.tutoriel = tutorielOf(raw.tutoriel, content, warnings);
   content.histoire = histoireOf(raw.histoire, content, warnings);
   const checkEffets = (what: string, effets: Effet[] | undefined) => {
@@ -555,7 +705,7 @@ function histoireOf(raw: unknown, c: Content, warnings: string[]): HistoireDef |
   const { acteurs, etapes } = lireScript(a, `${where}, accueil`);
   return {
     accueil: {
-      titre: typeof a['titre'] === 'string' ? a['titre'] : 'De la cave à Vegas',
+      titre: typeof a['titre'] === 'string' ? a['titre'] : 'Road to Vegas',
       sousTitre: typeof a['sousTitre'] === 'string' ? a['sousTitre'] : '',
       decor: String(a['decor']),
       acteurs,

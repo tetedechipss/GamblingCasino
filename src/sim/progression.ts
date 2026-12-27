@@ -1,6 +1,6 @@
 // Progression d'un lieu à l'autre : déménagement, Réputation et son arbre, traits de patron.
 // Tout ce qui survit au déménagement est dans `s.meta` (et la collection `s.seen`).
-import { createGame, fill, hireFree, venueOf } from './game.ts';
+import { createGame, hireFree, venueOf } from './game.ts';
 import { copieHistoire, declencherCine } from './histoire.ts';
 import { modsOf } from './mods.ts';
 import { drawWeighted } from './cards.ts';
@@ -23,23 +23,18 @@ export function reputationGain(s: GameState, c: Content): number {
 
 export interface MoveStatus {
   next: VenueDef | null;
-  fill: number;
-  fillNeeded: number;
   bail: number;
-  fillOk: boolean;
   moneyOk: boolean;
   ok: boolean;
   reputation: number;
 }
 
 export function moveStatus(s: GameState, c: Content): MoveStatus {
-  const v = venueOf(s, c);
   const next = nextVenue(s, c);
-  const f = fill(s, c);
   const bail = next?.bail ?? 0;
-  const fillOk = f >= v.remplissageDemenagement - 1e-9;
   const moneyOk = s.money >= bail;
-  return { next, fill: f, fillNeeded: v.remplissageDemenagement, bail, fillOk, moneyOk, ok: !!next && fillOk && moneyOk, reputation: reputationGain(s, c) };
+  // seul l'argent compte : le bail du lieu suivant
+  return { next, bail, moneyOk, ok: !!next && moneyOk, reputation: reputationGain(s, c) };
 }
 
 /** Prépare (une seule fois) les 3 traits de patron proposés pour le prochain déménagement. */
@@ -59,7 +54,6 @@ export function traitOffer(s: GameState, c: Content): string[] {
 export function demenager(s: GameState, c: Content, traitId: string | null): { ok: true; state: GameState } | { ok: false; reason: string } {
   const st = moveStatus(s, c);
   if (!st.next) return { ok: false, reason: 'Pas encore de lieu suivant' };
-  if (!st.fillOk) return { ok: false, reason: `Salle remplie à ${Math.floor(st.fill * 100)} % (il faut ${Math.round(st.fillNeeded * 100)} %)` };
   if (!st.moneyOk) return { ok: false, reason: `Il faut ${st.bail} $ pour le bail` };
   const offer = traitOffer(s, c);
   if (offer.length && (!traitId || !offer.includes(traitId))) return { ok: false, reason: 'Choisis un trait de patron' };
@@ -70,8 +64,10 @@ export function demenager(s: GameState, c: Content, traitId: string | null): { o
   n.cartes = [...s.cartes];
   n.offreCartes = s.offreCartes ? [...s.offreCartes] : null;
   n.cartesEnAttente = s.cartesEnAttente;
+  n.boosts = { ...s.boosts };
   n.meta = {
     ...s.meta,
+    rerolls: { ...s.meta.rerolls, pubsTraits: 0 },
     reputation: s.meta.reputation + st.reputation,
     reputationTotale: s.meta.reputationTotale + st.reputation,
     arbre: { ...s.meta.arbre },
@@ -103,8 +99,10 @@ export function arriverDirectement(s: GameState, c: Content, venueId: string): G
   n.nextUid = Math.max(n.nextUid, s.nextUid);
   n.seen = { ...s.seen };
   n.cartes = [...s.cartes];
+  n.boosts = { ...s.boosts };
   n.meta = {
     ...s.meta,
+    rerolls: { ...s.meta.rerolls, pubsTraits: 0 },
     arbre: { ...s.meta.arbre },
     traits: [...s.meta.traits],
     offreTraits: null,

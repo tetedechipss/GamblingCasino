@@ -35,14 +35,16 @@ describe('déménagement', () => {
     const s = newGame();
     const st = moveStatus(s, c);
     expect(st.next?.id).toBe('arriere-salle');
-    expect(st.fillOk).toBe(false);
     expect(st.moneyOk).toBe(false);
     expect(demenager(s, c, null).ok).toBe(false);
   });
-  it('on peut remplir la cave assez pour partir', () => {
-    const s = readyToMove();
-    expect(fill(s, c)).toBeGreaterThanOrEqual(c.venues['cave']!.remplissageDemenagement);
+  it('seul l’argent du bail compte : pas besoin de remplir la salle', () => {
+    const s = newGame();
+    s.equipment = [];
+    s.money = 20_000;
     expect(moveStatus(s, c).ok).toBe(true);
+    s.money = moveStatus(s, c).bail - 1;
+    expect(moveStatus(s, c).ok).toBe(false);
   });
   it('3 traits proposés, toujours les mêmes, jamais un trait déjà pris', () => {
     const s = readyToMove();

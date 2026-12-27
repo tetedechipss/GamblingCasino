@@ -205,17 +205,27 @@ describe('caissier', () => {
     const s = newGame();
     s.money = 1000;
     expect(hire(s, c, 'caissier').ok).toBe(true);
+    // on peut en embaucher plusieurs, jusqu'au maximum de prix.json
+    s.money = 1e9;
+    const max = c.staff['caissier']!.max!;
+    for (let i = 1; i < max; i++) expect(hire(s, c, 'caissier').ok).toBe(true);
     expect(hire(s, c, 'caissier').ok).toBe(false);
+    s.staff = s.staff.slice(0, 1);
+    s.money = 1000;
     hire(s, c, 'croupier');
     advance(s, c, 180);
     expect(s.stats.staffCollected).toBeGreaterThan(0);
   });
-  it('s’améliore jusqu’au niveau maximum', () => {
+  it('un dealer s’améliore jusqu’au niveau maximum, les autres employés non', () => {
     const s = newGame();
     s.money = 1e9;
     hire(s, c, 'caissier');
-    for (let i = 0; i < 10; i++) upgradeStaff(s, c, 'caissier');
-    expect(staffLevel(s, 'caissier')).toBe(c.staff['caissier']!.niveauMax);
+    const dealer = s.staff.find((m) => m.id === 'croupier') ?? (hire(s, c, 'croupier'), s.staff.find((m) => m.id === 'croupier')!);
+    const caissier = s.staff.find((m) => m.id === 'caissier')!;
+    expect(upgradeStaff(s, c, caissier.uid).ok).toBe(false);
+    expect(staffLevel(s, caissier)).toBe(1);
+    for (let i = 0; i < 20; i++) upgradeStaff(s, c, dealer.uid);
+    expect(staffLevel(s, dealer)).toBe(c.paliers.dealers.length + 1);
   });
 });
 
@@ -257,7 +267,7 @@ describe('clients spéciaux et collection', () => {
     expect(s.spawnTimer).toBeLessThan(2);
   });
   it('l’Influenceuse amène parfois quelqu’un', () => {
-    const only = { ...c, npcs: { 'influenceuse-sans-abonnes': c.npcs['influenceuse-sans-abonnes']! } };
+    const only = { ...c, npcs: { 'influenceuse-sans-abonnes': { ...c.npcs['influenceuse-sans-abonnes']!, lieux: [1], jeuxPreferes: [], jeuxExclusifs: false } } };
     const s = newGame(5);
     s.equipment.push({ uid: 50, defId: 'machine-a-sous', x: 12, y: 13, rot: 0, level: 1, pile: 0, prixPaye: 0, usure: 0, panne: false, reparation: 0, pleinDepuis: 0 });
     let said = 0;
@@ -276,7 +286,7 @@ describe('clients spéciaux et collection', () => {
 describe('salles et jeux des clients', () => {
   const solo = (id: string) => ({ ...c, npcs: { [id]: c.npcs[id]! } });
   it('un client « seulement les machines à sous » ne s’assoit jamais au blackjack', () => {
-    const only = solo('gerard-des-cartons');
+    const only = solo('josette-petite-monnaie');
     const s = newGame(3); // seulement le blackjack de départ
     for (let i = 0; i < 4000; i++) step(s, only);
     // pas de machine à sous : il ne vient même pas
@@ -292,7 +302,7 @@ describe('salles et jeux des clients', () => {
     expect(seated).toBeGreaterThan(0);
   });
   it('un client « de préférence » va ailleurs si son jeu manque', () => {
-    const only = solo('mamie-jackpot');
+    const only = { ...c, npcs: { 'mamie-jackpot': { ...c.npcs['mamie-jackpot']!, lieux: [1], jeuxExclusifs: false } } }; // de préférence (pas « seulement »)
     const s = newGame(3);
     let seated = 0;
     for (let i = 0; i < 4000; i++) {
@@ -349,7 +359,7 @@ describe('pannes et tricheurs', () => {
     return s;
   }
   it('une machine qui a beaucoup tourné tombe en panne et ne rapporte plus', () => {
-    const only = solo('kevin-beta-testeur'); // ne joue qu'aux machines à sous
+    const only = solo('josette-petite-monnaie'); // ne joue qu'aux machines à sous
     const s = withSlot();
     const slot = s.equipment[1]!;
     slot.usure = breakAfter(c, slot) - 0.5;
@@ -467,7 +477,8 @@ describe('jackpots et grosses mises', () => {
     return {
       ...c,
       equipment: { ...c.equipment, blackjack: { ...bj, jackpot: { chance, montant: 120 } } },
-      npcs: { [npcId]: grosseMise === undefined ? npc : { ...npc, grosseMise } },
+      // (le client est rendu disponible partout : ses salles et ses jeux se règlent dans l'atelier)
+      npcs: { [npcId]: { ...npc, lieux: [1, 2, 3, 4, 5], qualiteMin: 1, jeuxPreferes: [], jeuxExclusifs: false, ...(grosseMise === undefined ? {} : { grosseMise }) } },
     };
   }
   function jusquA(s: GameState, cc: Content, type: SimEvent['type'], max = 6000): SimEvent | undefined {
@@ -513,10 +524,10 @@ describe('jackpots et grosses mises', () => {
     expect(gagnant.fete).toBeUndefined();
     expect(gagnant.phase).toBe('court');
     // les curieux sont retournés à leur place
-    advance(s, cc, 4);
+    advance(s, cc, 3.5);
     for (const q of curieux) if (s.clients.includes(q)) expect(['vers-place', 'installe', 'joue', 'leve', 'depart']).toContain(q.phase);
     expect(curieux.some((q) => q.phase === 'joue')).toBe(true);
-    // 3 dernières secondes : le patron est par terre, et le joueur ne peut pas encore le relever
+    // dernière seconde (koPatron) : le patron est par terre, et le joueur ne peut pas encore le relever
     expect(s.patronKO).toBe(true);
     movePlayer(s, cc, 0.1, 0);
     expect(s.patronKO).toBe(true);
@@ -585,11 +596,11 @@ describe('jackpots et grosses mises', () => {
     expect(s.stats.grossesMises).toBe(ev.amount);
     const perdant = s.clients.find((q) => q.id === ev.clientId)!;
     expect(perdant.fete?.type).toBe('grosse-mise');
-    // le patron court de joie : le joueur ne le dirige plus
+    // le patron saute de joie sur place : le joueur ne le dirige plus, mais il ne court plus
     expect(s.patronCourse).toBeDefined();
     const p0 = { ...s.player };
     advance(s, cc, 1);
-    expect(Math.hypot(s.player.x - p0.x, s.player.y - p0.y)).toBeGreaterThan(0.5);
+    expect(Math.hypot(s.player.x - p0.x, s.player.y - p0.y)).toBeLessThan(1e-9);
     // pendant ce temps, pas de jackpot possible
     expect(spectacleEnCours(s)).toBe(true);
     // il hurle, s'évanouit ; le patron (loin de lui) ne le ramasse pas : il reste par terre

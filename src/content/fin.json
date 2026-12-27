@@ -1,6 +1,6 @@
 {
   "gain": 4500000000,
-  "titre": "De la cave à Vegas !",
+  "titre": "Road to Vegas !",
   "sousTitre": "Tu es parti d'une cave avec une table bancale. Te voilà patron du Mirage Doré, sur le Strip. Ta mère ne te croira jamais.",
   "lignes": [
     {"stat": "temps", "texte": "{n} de voyage, de la cave jusqu'au Strip", "format": "duree"},

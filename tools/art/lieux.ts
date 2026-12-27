@@ -138,52 +138,54 @@ export function lustre(): Pix {
 
 // ---------- Lieu 5 : Las Vegas ----------
 
-/** Moquette de casino de Las Vegas : violet profond, arabesques turquoise et or ; variantes : jeton perdu, paillettes. */
+/** Sol de casino de luxe : marbre ivoire en damier, bande de moquette rouge au centre, filets d'or ; variantes : jeton perdu, paillettes. */
 export function vegasFloor(variant: number): Pix {
   seed = 1901 + variant * 31;
   const p = new Pix(32, 32);
-  const base = hex('#2a1040');
-  p.rect(0, 0, 32, 32, base);
-  for (let i = 0; i < 30; i++) p.set(Math.floor(rnd() * 32), Math.floor(rnd() * 32), shade(base, 0.12));
-  // arabesques : deux arcs qui se raccordent d'une case à l'autre
-  for (let a = 0; a < Math.PI; a += 0.05) {
-    p.set(8 + Math.cos(a) * 8, 16 - Math.sin(a) * 8, hex('#1e5a68'));
-    p.set(24 + Math.cos(a) * 8, 16 + Math.sin(a) * 8, hex('#1e5a68'));
-  }
-  for (const [x, y] of [[8, 16], [24, 16], [0, 16], [16, 16]] as const) p.rect(x, y, 2, 2, hex('#a8802e'));
-  p.rect(15, 3, 2, 2, hex('#7a2a6a'));
+  const marbre = hex('#f4ecd8');
+  const marbre2 = hex('#e6dcc2');
+  p.rect(0, 0, 32, 32, marbre);
+  p.rect(0, 0, 16, 16, marbre2);
+  p.rect(16, 16, 16, 16, marbre2);
+  // veines du marbre
+  for (let i = 0; i < 14; i++) p.set(Math.floor(rnd() * 32), Math.floor(rnd() * 32), hex('#d4c8a8'));
+  // moquette rouge au centre, cernée d'or
+  p.rect(10, 10, 12, 12, hex('#f0bc3a'));
+  p.rect(11, 11, 10, 10, hex('#b01a2e'));
+  p.rect(15, 13, 2, 6, hex('#f0bc3a'));
+  p.rect(13, 15, 6, 2, hex('#f0bc3a'));
+  // filets d'or sur les bords de la case
+  p.rect(0, 0, 32, 1, hex('#e8c860'));
+  p.rect(0, 0, 1, 32, hex('#e8c860'));
   if (variant === 1) {
-    p.ellipse(22, 26, 3, 2, hex('#e83a3a'));
-    p.ellipse(22, 25, 3, 2, hex('#ff6a6a'));
-    p.rect(21, 25, 3, 1, hex('#ffffff'));
+    p.ellipse(22, 29, 3, 1.5, hex('#e83a3a'));
+    p.ellipse(22, 28, 3, 1.5, hex('#ff6a6a'));
+    p.rect(21, 28, 3, 1, hex('#ffffff'));
   }
-  if (variant === 2) for (let i = 0; i < 8; i++) p.set(Math.floor(rnd() * 32), Math.floor(rnd() * 32), hex('#fff2b0'));
+  if (variant === 2) for (let i = 0; i < 8; i++) p.set(Math.floor(rnd() * 32), Math.floor(rnd() * 32), hex('#ffffff'));
   return p;
 }
 
-/** Mur d'enseignes lumineuses : ampoules dorées, étoile et néons roses. */
+/** Mur de casino de luxe : lambris ivoire et dorures, panneaux de velours rouge, ampoules dorées. */
 export function vegasWall(): Pix {
   const p = new Pix(32, 32);
-  p.rect(0, 0, 32, 32, hex('#180a28'));
-  // cadre d'ampoules
-  for (let x = 1; x < 32; x += 4) {
-    p.set(x, 2, hex('#ffe070'));
-    p.set(x + 2, 16, hex('#ffe070'));
+  p.rect(0, 0, 32, 32, hex('#f2e8d0'));
+  // corniche dorée avec ampoules
+  p.rect(0, 0, 32, 4, hex('#d8a834'));
+  p.rect(0, 0, 32, 1, hex('#fff2b0'));
+  for (let x = 2; x < 32; x += 4) p.rect(x, 1, 2, 2, hex('#ffffff'));
+  // deux panneaux de velours rouge cadrés d'or
+  for (const x of [2, 18]) {
+    p.rect(x, 7, 12, 12, hex('#d8a834'));
+    p.rect(x + 1, 8, 10, 10, hex('#a8142a'));
+    p.rect(x + 2, 9, 8, 1, hex('#d8384a'));
+    p.rect(x + 5, 12, 2, 4, hex('#f0bc3a'));
   }
-  // étoile au néon
-  const pink = hex('#ff4ad8');
-  const cx = 9;
-  const cy = 9;
-  for (let k = 0; k < 5; k++) {
-    const a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
-    p.line(cx, cy, cx + Math.cos(a) * 5, cy + Math.sin(a) * 5, pink);
-  }
-  // néon turquoise en vague
-  for (let x = 17; x < 31; x++) p.set(x, 9 + Math.round(Math.sin(x / 1.6) * 2), hex('#4af0e8'));
-  // soubassement doré
-  p.rect(0, 18, 32, 14, hex('#4a2a10'));
-  p.rect(0, 18, 32, 2, hex('#e8b84a'));
-  for (let x = 2; x < 32; x += 8) p.rect(x, 22, 4, 8, hex('#5a3418'));
+  // lambris bas : blanc et or
+  p.rect(0, 21, 32, 2, hex('#d8a834'));
+  p.rect(0, 23, 32, 9, hex('#faf4e6'));
+  for (let x = 2; x < 32; x += 8) p.rect(x, 25, 4, 5, hex('#e6dcc2'));
+  p.rect(0, 22, 32, 1, hex('#fff2b0'));
   return p;
 }
 

@@ -2,11 +2,14 @@
 // Continuer (s'il y a une partie), Nouvelle partie et Options.
 import { useState } from 'preact/hooks';
 import type { Session } from '../app/session.ts';
+import { useStore } from './hooks.ts';
 
 export function Accueil({ session }: { session: Session }) {
   const [confirmer, setConfirmer] = useState(false);
+  // les Options s'ouvrent par-dessus : les boutons de l'accueil se cachent pour ne pas se mélanger avec elles
+  const panelOuvert = useStore(session.panel) !== 'none';
   const h = session.content.histoire;
-  const titre = h?.accueil.titre ?? 'De la cave à Vegas';
+  const titre = h?.accueil.titre ?? 'Road to Vegas';
   const sous = h?.accueil.sousTitre ?? '';
   const partie = session.aSauvegarde;
   const options = () => session.panel.set('options');
@@ -16,7 +19,7 @@ export function Accueil({ session }: { session: Session }) {
         <h1 data-testid="accueil-titre">{titre}</h1>
         {sous && <p class="accueil-sous">{sous}</p>}
       </div>
-      {!confirmer ? (
+      {panelOuvert ? null : !confirmer ? (
         <nav class="accueil-boutons" aria-label="Menu principal">
           {partie && (
             <button class="primary accueil-gros" onClick={() => session.continuer()} data-testid="accueil-continuer">

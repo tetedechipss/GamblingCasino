@@ -10,6 +10,7 @@
   "patience": 70,
   "vitesse": 1,
   "jeuxPreferes": ["machine-a-sous"],
+  "jeuxExclusifs": false,
   "comportement": "plombier",
   "grosseMise": 0.015,
   "repliques": {

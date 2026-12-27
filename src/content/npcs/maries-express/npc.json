@@ -14,21 +14,13 @@
   "comportement": "amene-ami",
   "grosseMise": 0.1,
   "repliques": {
-    "arrivee": [
-      "Vive les mariés ! C'est nous !",
-      "On s'est dit oui. Maintenant on dit oui à la roulette !",
-      "Tu veux être notre témoin ? Tu as une tête de témoin."
-    ],
-    "attente": [
-      "Chéri, ça fait déjà dix minutes qu'on est mariés, on s'ennuie.",
-      "Notre lune de miel dure jusqu'à minuit, dépêchez-vous.",
-      "On attend comme à la mairie. En moins long."
-    ],
-    "depart": ["On part en voyage de noces ! Au parking.", "Merci pour tout ! On reviendra pour le divorce."],
+    "arrivee": ["Vive les mariés ! C'est nous !", "On s'est dit oui."],
+    "attente": ["Chéri, ça fait déjà dix minutes qu'on est mariés, on s'ennuie."],
+    "depart": ["On part en voyage de noces ! Merci pour tout ! Je reviendrai avec l'argent du divorce !"],
     "jackpot": ["Le plus beau jour de notre vie ! Encore plus beau !", "On va pouvoir payer les alliances en vrai !"],
-    "grossePerte": ["On a misé la pièce montée !", "Pour le meilleur et surtout pour le pire…"],
-    "jackpotVoisin": ["Viens à notre mariage ! Il est fini, mais viens quand même !", "Bravo ! On t'invite à nos noces d'argent, dans 25 ans."],
-    "sortie": ["On se marie, on se ruine, c'est la tradition.", "Notre premier souvenir de couple : le videur."]
+    "grossePerte": ["QUOIIII !! JE DIVORCE !! JE VEUX PAS AVOIR DE DETTES !!"],
+    "jackpotVoisin": ["Viens à notre mariage ! Il est fini, mais viens quand même !"],
+    "sortie": ["Je savais que ce vieux mec me porterait la poisse..."]
   },
   "apparence": {
     "tete": "humain",

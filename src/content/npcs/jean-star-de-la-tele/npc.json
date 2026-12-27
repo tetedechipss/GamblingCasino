@@ -1,6 +1,6 @@
 {
   "id": "jean-star-de-la-tele",
-  "nom": "Jean, Star de la Télé",
+  "nom": "Nikos, Star de la Télé",
   "description": "Présentait un jeu télé en 1994. Le rappelle à tout le monde.",
   "lieux": [4, 5],
   "qualiteMin": 3,
@@ -9,17 +9,18 @@
   "generosite": 2,
   "patience": 110,
   "vitesse": 1,
-  "jeuxPreferes": ["roulette"],
+  "jeuxPreferes": [],
+  "jeuxExclusifs": false,
   "comportement": "normal",
   "grosseMise": 0.075,
   "repliques": {
-    "arrivee": ["Vous me reconnaissez ? Si, si, vous me reconnaissez.", "Bonsoiiiir la France !"],
+    "arrivee": ["Vous me reconnaissez ? Si, si, vous me reconnaissez.", "Bonsoiiiir The Voice !"],
     "attente": ["On reprend après la pub !", "En 1994, on ne me faisait pas attendre."],
     "depart": ["C’était Jean, et à la semaine prochaine !", "À vous les studios !"],
     "jackpot": ["ET C’EST GAGNÉ !", "Applaudissements, s’il vous plaît !"],
-    "grossePerte": ["Coupez ! On la refait.", "Ça, ça ne passera pas à l’antenne."],
+    "grossePerte": ["Coupez ! On la refait !", "Ça, ça ne passera pas à l’antenne !!!!"],
     "jackpotVoisin": ["Dans mon émission, c'était moi qui gagnais !", "Applaudissez ! Mais pas trop."],
-    "sortie": ["Je vais devoir faire de la télé-réalité.", "Coupez ! Coupez tout !"]
+    "sortie": ["Je vais devoir emprunter de l'argent à ce trimard de Laurent Pagny..."]
   },
   "apparence": {
     "tete": "humain",

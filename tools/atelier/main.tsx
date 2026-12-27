@@ -13,6 +13,8 @@ import { hasTransparency, looksLikeSheet, prepareImport, type ImportOptions, typ
 import { startRows, startScene, toCanvas } from './preview.ts';
 import { slugify } from './text.ts';
 import { OngletCartes } from './cartes.tsx';
+import { OngletPatron } from './patron.tsx';
+import { OngletPrix } from './prix.tsx';
 import './style.css';
 
 const API = '/api/atelier/clients';
@@ -56,6 +58,9 @@ interface Form {
   vitesse: string;
   jeuxPreferes: string[];
   jeuxExclusifs: boolean;
+  boit: boolean;
+  marie: boolean;
+  cinematique: boolean;
   comportement: string;
   arrivee: string;
   attente: string;
@@ -88,6 +93,9 @@ const EMPTY_FORM: Form = {
   vitesse: '1',
   jeuxPreferes: [],
   jeuxExclusifs: false,
+  boit: true,
+  marie: true,
+  cinematique: false,
   comportement: 'normal',
   arrivee: '',
   attente: '',
@@ -154,6 +162,9 @@ function formFromJson(id: string, j: Record<string, unknown>): Form {
     vitesse: n('vitesse', '1'),
     jeuxPreferes: Array.isArray(j['jeuxPreferes']) ? (j['jeuxPreferes'] as unknown[]).filter((x): x is string => typeof x === 'string') : [],
     jeuxExclusifs: j['jeuxExclusifs'] === true,
+    boit: j['boit'] !== false,
+    marie: j['marie'] !== false,
+    cinematique: j['cinematique'] === true,
     comportement: str('comportement', 'normal'),
     arrivee: ls('arrivee'),
     attente: ls('attente'),
@@ -197,6 +208,12 @@ function jsonFromForm(f: Form, base: Record<string, unknown> | null, apparence: 
       sortie: lines(f.sortie),
     },
   };
+  if (f.cinematique) out['cinematique'] = true;
+  else delete out['cinematique'];
+  if (f.boit) delete out['boit'];
+  else out['boit'] = false;
+  if (f.marie) delete out['marie'];
+  else out['marie'] = false;
   // habits de mariage : seulement si on a déplacé le cou
   const cou = Math.max(-10, Math.min(10, Math.round(num(f.mariageCou) || 0)));
   if (cou) out['mariage'] = { cou };
@@ -385,6 +402,31 @@ function Atelier() {
 
   const spriteRef = useRef<HTMLCanvasElement | null>(null);
   spriteRef.current = prepared.canvas;
+
+  async function supprimer(): Promise<void> {
+    if (!current) return;
+    const nom = form.nom.trim() || current;
+    if (!confirm(`Supprimer « ${nom} » pour de bon ?
+(Une copie est gardée dans le dossier .corbeille-atelier.)`)) return;
+    setBusy(true);
+    try {
+      const r = await fetch(API, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: current }) });
+      const res = (await r.json()) as { ok: boolean; erreurs?: string[] };
+      if (!res.ok) {
+        setMessage({ ok: false, lignes: res.erreurs ?? ['Suppression impossible.'] });
+        return;
+      }
+      const list = await refresh();
+      const next = list.find((q) => q.json);
+      if (next) open(next);
+      else startNew();
+      setMessage({ ok: true, lignes: [`« ${nom} » est supprimé.`] });
+    } catch {
+      setMessage({ ok: false, lignes: ["Le serveur de l'atelier ne répond pas. Relance « npm run npc »."] });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save(): Promise<void> {
     const isNew = current === null;
@@ -623,7 +665,7 @@ function Atelier() {
                     set({ jeuxPreferes: e.currentTarget.checked ? [...form.jeuxPreferes, g.id] : form.jeuxPreferes.filter((x) => x !== g.id) })
                   }
                 />
-                {g.nom}
+                {g.id === 'machine-a-sous' ? 'Machines à sous (la « machine de la tombola »)' : g.nom}
               </label>
             ))}
           </div>
@@ -639,6 +681,22 @@ function Atelier() {
               </label>
             </div>
           )}
+        </Field>
+        <Field label="Habitudes" help="Décoche pour que ce client ne le fasse jamais.">
+          <div class="checks">
+            <label class="check">
+              <input type="checkbox" checked={form.boit} onChange={(e) => set({ boit: e.currentTarget.checked })} data-testid="boit" />
+              Boit des verres
+            </label>
+            <label class="check">
+              <input type="checkbox" checked={form.marie} onChange={(e) => set({ marie: e.currentTarget.checked })} data-testid="marie" />
+              Peut se marier
+            </label>
+            <label class="check">
+              <input type="checkbox" checked={form.cinematique} onChange={(e) => set({ cinematique: e.currentTarget.checked })} data-testid="cinematique" />
+              Seulement dans les cinématiques (jamais client du casino)
+            </label>
+          </div>
         </Field>
         <Field label="Comportement" help={comportements.find((c) => c.id === form.comportement)?.description ?? ''}>
           <select value={form.comportement} onChange={(e) => set({ comportement: e.currentTarget.value })}>
@@ -726,6 +784,11 @@ function Atelier() {
           <button class="btn primary big" disabled={busy} onClick={save} data-testid="enregistrer">
             {busy ? 'Enregistrement…' : current ? 'Enregistrer les modifications' : 'Créer ce client'}
           </button>
+          {current && (
+            <button class="btn big" disabled={busy} onClick={supprimer} data-testid="supprimer">
+              Supprimer ce client
+            </button>
+          )}
           {current && !dirty && (
             <a class="btn big" href={`/?client=${current}`} target="jeu-test" data-testid="tester">
               Tester dans le jeu
@@ -964,11 +1027,23 @@ function Importer({ mode, onChange }: { mode: Extract<ImageMode, { kind: 'import
   );
 }
 
-/** Deux onglets : Personnages (l'atelier des clients) et Cartes (lecture seule). Les deux restent affichés en mémoire pour ne rien perdre en changeant d'onglet. */
+type OngletId = 'personnages' | 'cartes' | 'prix' | 'patron';
+const ONGLET_CLE = 'atelier/onglet';
+
+/** Trois onglets : Personnages (l'atelier des clients), Cartes (lecture seule) et Prix. Tous restent affichés en mémoire pour ne rien perdre en changeant d'onglet. */
 function Racine() {
-  // /atelier?onglet=cartes ouvre directement l'onglet Cartes (le « # » de l'adresse sert déjà à retenir le client ouvert)
-  const [onglet, setOnglet] = useState<'personnages' | 'cartes'>(new URLSearchParams(location.search).get('onglet') === 'cartes' ? 'cartes' : 'personnages');
-  const aller = setOnglet;
+  // /atelier?onglet=cartes (ou prix) ouvre directement cet onglet (le « # » de l'adresse sert déjà à retenir le client ouvert) ;
+  // sinon le dernier onglet utilisé (l'atelier se recharge tout seul quand un fichier du jeu change)
+  const voulu = new URLSearchParams(location.search).get('onglet') ?? (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(ONGLET_CLE) : null);
+  const [onglet, setOnglet] = useState<OngletId>(voulu === 'cartes' || voulu === 'prix' || voulu === 'patron' ? voulu : 'personnages');
+  const aller = (o: OngletId) => {
+    setOnglet(o);
+    try {
+      sessionStorage.setItem(ONGLET_CLE, o);
+    } catch {
+      // pas de stockage : tant pis
+    }
+  };
   return (
     <>
       <nav class="onglets" role="tablist">
@@ -978,12 +1053,24 @@ function Racine() {
         <button role="tab" class={onglet === 'cartes' ? 'on' : ''} aria-selected={onglet === 'cartes'} onClick={() => aller('cartes')} data-testid="onglet-cartes">
           🃏 Cartes
         </button>
+        <button role="tab" class={onglet === 'prix' ? 'on' : ''} aria-selected={onglet === 'prix'} onClick={() => aller('prix')} data-testid="onglet-prix">
+          💰 Prix
+        </button>
+        <button role="tab" class={onglet === 'patron' ? 'on' : ''} aria-selected={onglet === 'patron'} onClick={() => aller('patron')} data-testid="onglet-patron">
+          👔 Patron
+        </button>
       </nav>
       <div hidden={onglet !== 'personnages'}>
         <Atelier />
       </div>
       <div hidden={onglet !== 'cartes'}>
         <OngletCartes />
+      </div>
+      <div hidden={onglet !== 'prix'}>
+        <OngletPrix />
+      </div>
+      <div hidden={onglet !== 'patron'}>
+        <OngletPatron />
       </div>
     </>
   );

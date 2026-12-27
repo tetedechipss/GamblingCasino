@@ -1,25 +1,26 @@
 {
   "id": "papa-decouvert",
   "nom": "Papa Découvert",
-  "description": "Il est « parti acheter du pain ». Il y a trois heures.",
-  "lieux": [1, 2, 3],
+  "description": "Joueur compulsif qui n'hésite pas à parier l'avenir de ses gosses chaque soir.",
+  "lieux": [2, 3, 4, 5],
   "qualiteMin": 1,
   "poids": 6,
   "budget": 25,
   "generosite": 0.9,
   "patience": 70,
   "vitesse": 1.1,
-  "jeuxPreferes": [],
+  "jeuxPreferes": ["poker", "blackjack", "craps", "baccara", "roulette"],
+  "jeuxExclusifs": true,
   "comportement": "normal",
   "grosseMise": 0.075,
   "repliques": {
     "arrivee": ["Juste une partie, et après je rentre.", "Si ma femme appelle, je suis à la boulangerie."],
     "attente": ["La boulangerie ferme dans dix minutes…", "Mon téléphone vibre. Je ne regarde pas."],
     "depart": ["Bon, il me faut du pain, quelque part.", "Je dirai qu’il y avait la queue."],
-    "jackpot": ["Les vacances au camping sont sauvées !", "Je rapporte DEUX baguettes !"],
-    "grossePerte": ["Je vais dire que je me suis fait voler.", "Pas de vacances cette année, les enfants."],
+    "jackpot": ["Les vacances au camping sont sauvées !"],
+    "grossePerte": ["Je vais dire que je me suis fait voler.", "Pas de vacances cette année, les enfants..."],
     "jackpotVoisin": ["Le prochain jackpot sera pour moi !", "Avec ça, on partait à la mer…"],
-    "sortie": ["Ma femme va me tuer.", "Je dirai que le pain coûtait très cher."]
+    "sortie": ["Ma femme va me tuer... Don, fais-moi un prêt, je t'en supplie..."]
   },
   "apparence": {
     "tete": "humain",

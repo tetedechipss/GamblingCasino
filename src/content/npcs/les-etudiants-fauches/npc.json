@@ -11,6 +11,7 @@
   "vitesse": 1.1,
   "jeuxPreferes": ["machine-a-sous"],
   "comportement": "normal",
+  "cinematique": true,
   "grosseMise": 0.005,
   "repliques": {
     "arrivee": ["On devait réviser, mais bon.", "C’est pour un exposé de statistiques."],

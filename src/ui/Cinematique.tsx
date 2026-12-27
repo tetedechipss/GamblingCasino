@@ -2,15 +2,22 @@
 // sont dessinés par la scène « cine » de Phaser (src/game/cinematique.ts).
 import { useState } from 'preact/hooks';
 import type { Session } from '../app/session.ts';
+import { useStore } from './hooks.ts';
 
 export function Cinematique({ session }: { session: Session }) {
   const [confirmer, setConfirmer] = useState(false);
+  const vitesse = useStore(session.cineVitesse);
   const demander = (oui: boolean) => {
     setConfirmer(oui);
     session.cinePause.set(oui);
   };
   return (
     <div class="cine-couche" data-testid="cine">
+      {!confirmer && (
+        <button class={`cine-accelerer ${vitesse > 1 ? 'on' : ''}`} onClick={() => session.cineVitesse.set(vitesse > 1 ? 1 : 2)} aria-pressed={vitesse > 1} data-testid="cine-accelerer">
+          ⏩ Accélérer ×2
+        </button>
+      )}
       {!confirmer && (
         <button class="cine-passer" onClick={() => demander(true)} data-testid="cine-passer">
           Passer ⏭
